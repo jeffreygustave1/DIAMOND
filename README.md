@@ -1,17 +1,30 @@
 # DIAMOND
 
-DIAMOND is a browser-based personal AI workspace preview deployed at https://diamondchat.pages.dev.
+DIAMOND is a browser-based AI workspace deployed on Cloudflare Pages at https://diamondchat.pages.dev.
 
-## Run locally
+## Architecture
 
-Open `index.html` in a modern browser. Conversation history is stored locally in that browser using localStorage.
+- Static responsive frontend in `index.html`.
+- Pages Functions under `functions/api/` for AI chat, web research, and conversation retrieval.
+- Cloudflare Workers AI binding `AI`, using `@cf/zai-org/glm-4.7-flash`.
+- Cloudflare D1 binding `DB` backed by the `diamondchat-data` database.
+- Conversation history is stored in D1 and a local browser cache.
 
-## Current preview limitations
+## Features in this build
 
-- The live AI response backend is not connected yet. The interface currently displays a preview-mode notice after messages are sent.
-- Research and Library are interface placeholders and are not connected to live services.
-- Attachments are not implemented.
+- AI chat endpoint: `POST /api/chat`.
+- Web research endpoint: `POST /api/research`, which searches DuckDuckGo and asks the model to prepare a sourced brief.
+- Conversation history endpoint: `GET /api/conversations` and `GET /api/conversations?id=<id>`.
+- Text-based file attachments (.txt, .md, .csv, .json, .html, .xml, .log), limited to 2 MB in the browser UI.
+- Responsive sidebar, conversation search, and appearance setting.
+
+## Limits / next work
+
+- Workers AI free allocation is 10,000 Neurons per account per day; requests can fail after the allowance is exhausted.
+- This is currently a guest workspace, not an authenticated multi-user product. Do not enter passwords, payment data, or confidential information.
+- The Library is a placeholder. PDF/image parsing, account sign-in, synced multi-device user accounts, and stronger per-user abuse controls remain future work.
+- The supplied Diamond chat-bubble artwork was not found in the repository files available during this build. The current interface uses a temporary geometric diamond mark.
 
 ## Deployment
 
-The current live site is hosted on Cloudflare Pages at https://diamondchat.pages.dev. This repository currently contains the frontend source; it has not yet been connected as the Cloudflare Pages build source.
+Cloudflare Pages project: `diamondchat`, connected to GitHub repository `jeffreygustave1/DIAMOND` on branch `main`. Wrangler configuration is in `wrangler.toml`.
