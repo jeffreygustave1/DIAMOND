@@ -92,6 +92,7 @@ function renderAccount(){
   $("accountEmail").disabled=authenticated;$("accountPassword").hidden=authenticated;
   $("accountLogin").hidden=authenticated;$("accountRegister").hidden=authenticated;$("accountLogout").hidden=!authenticated;
   $("changePasswordForm").hidden=!authenticated;
+  $("accountExportPanel").hidden=!authenticated;
 }
 async function refreshAccount(){
   const r=await fetch("/api/auth/me",{cache:"no-store"});const d=await r.json();
