@@ -41,7 +41,7 @@ export async function onRequestPost({ request, env }) {
     if (totalImageChars > 14_000_000) return json({ error:"The selected media is too large. Please choose fewer or smaller images." },413);
     if (images.length) {
       const last = messages[messages.length-1];
-      const textContent = String(last.content || "") + (attachment ? "\\n\\nUser-provided attachment text:\\n" + attachment : "");
+      const textContent = String(last.content || "");
       last.content = [{ type:"text", text:textContent }, ...images.map(url => ({ type:"image_url", image_url:{ url } }))];
     }
     const model = images.length ? "@cf/qwen/qwen3.8-27b" : "@cf/zai-org/glm-4.7-flash";
