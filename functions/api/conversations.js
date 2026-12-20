@@ -34,3 +34,19 @@ export async function onRequestDelete({request,env}) {
   ]);
   return reply({ok:true,deleted:true,id});
 }
+
+export async function onRequestPatch({request,env}) {
+  if(!sameOrigin(request)) return reply({error:"Request origin could not be verified."},403);
+  if(!env.DB) return reply({error:"Conversation storage is not configured."},503);
+  const ownerId=await getSessionOwner(request,env);
+  if(!ownerId) return reply({error:"Your workspace session expired. Sign in again."},401);
+  let body;
+  try { body=await request.json(); } catch { return reply({error:"A valid JSON request is required."},400); }
+  const id=String(body.id||"");
+  const title=String(body.title||"").replace(/\s+/g," ").trim();
+  if(!id||id.length>80||!title||title.length>72) return reply({error:"Enter a conversation title of 1 to 72 characters."},400);
+  const result=await env.DB.prepare("UPDATE conversations SET title=?,updated_at=? WHERE id=? AND owner_id=?")
+    .bind(title,new Date().toISOString(),id,ownerId).run();
+  if(!result.meta?.changes) return reply({error:"Conversation not found."},404);
+  return reply({ok:true,id,title});
+}
