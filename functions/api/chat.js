@@ -1,8 +1,10 @@
 import {getSessionOwner} from "./_auth.js";
+import {sameOrigin} from "./auth/_shared.js";
 export async function onRequestPost({ request, env }) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
   const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers });
   try {
+    if (!sameOrigin(request)) return json({error:"Request origin could not be verified."},403);
     if (!env.DB || !env.AI) return json({ error: "DIAMOND services are not configured yet." }, 503);
     const body = await request.json();
     const ownerId = await getSessionOwner(request,env);

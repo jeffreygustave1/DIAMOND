@@ -1,4 +1,5 @@
 import {getSessionOwner} from "./_auth.js";
+import {sameOrigin} from "./auth/_shared.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 export async function onRequestGet({request,env}) {
   if(!env.DB) return json({error:"Library storage is unavailable."},503);
@@ -9,6 +10,7 @@ export async function onRequestGet({request,env}) {
 }
 export async function onRequestPost({request,env}) {
   try {
+    if(!sameOrigin(request)) return json({error:"Request origin could not be verified."},403);
     if(!env.DB) return json({error:"Library storage is unavailable."},503);
     const b=await request.json(), ownerId=await getSessionOwner(request,env), title=String(b.title||"").trim().slice(0,120), content=String(b.content||"").trim();
     if(!ownerId) return json({error:"Your guest session expired. Refresh the page to start a new workspace."},401);
@@ -21,6 +23,7 @@ export async function onRequestPost({request,env}) {
 }
 export async function onRequestDelete({request,env}) {
   try {
+    if(!sameOrigin(request)) return json({error:"Request origin could not be verified."},403);
     if(!env.DB) return json({error:"Library storage is unavailable."},503);
     const b=await request.json(), ownerId=await getSessionOwner(request,env), id=String(b.id||"");
     if(!ownerId||!id) return json({error:"A valid item and active workspace are required."},400);
