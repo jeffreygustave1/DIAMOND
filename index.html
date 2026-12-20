@@ -36,7 +36,7 @@ $("searchBtn").onclick=async()=>{
       const response=await fetch("/api/conversation-search?q="+encodeURIComponent(query),{cache:"no-store"});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||"Conversation search failed.");
-      matches=data.matches||[];
+      matches=data.results||[];
     }else{
       const needle=query.toLowerCase();
       matches=chats.filter(c=>c.title.toLowerCase().includes(needle)||(c.messages||[]).some(m=>String(m.content||m.text||"").toLowerCase().includes(needle))).map(c=>({id:c.id,title:c.title,snippet:"Saved in this browser"}));
