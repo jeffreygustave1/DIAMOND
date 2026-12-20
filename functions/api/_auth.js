@@ -8,14 +8,27 @@ async function digest(value){
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
   return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
-export async function getSessionOwner(request,env){
+export async function getSession(request,env){
   if(!env.DB)return null;
   const token=readCookie(request);
   if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))return null;
   const hash=await digest(token);
-  const row=await env.DB.prepare("SELECT owner_id FROM guest_sessions WHERE token_hash=? AND expires_at>?").bind(hash,new Date().toISOString()).first();
-  return row?.owner_id||null;
+  return await env.DB.prepare("SELECT owner_id,user_id,token_hash FROM guest_sessions WHERE token_hash=? AND expires_at>?").bind(hash,new Date().toISOString()).first();
 }
+export async function getSessionOwner(request,env){
+  const session=await getSession(request,env);
+  return session?.owner_id||null;
+}
+export async function createAccountSession(env,userId){
+  const bytes=crypto.getRandomValues(new Uint8Array(32));
+  let binary="";for(const b of bytes)binary+=String.fromCharCode(b);
+  const token=btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const hash=await digest(token),now=new Date();
+  const expires=new Date(now.getTime()+30*24*60*60*1000).toISOString();
+  await env.DB.prepare("INSERT INTO guest_sessions (token_hash,owner_id,user_id,created_at,expires_at) VALUES (?,?,?,?,?)").bind(hash,userId,userId,now.toISOString(),expires).run();
+  return {token,hash,expires};
+}
+export function expiredSessionCookie(){return COOKIE+"=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax";}
 export async function createGuestSession(env){
   const bytes=crypto.getRandomValues(new Uint8Array(32));
   let binary="";for(const b of bytes)binary+=String.fromCharCode(b);
