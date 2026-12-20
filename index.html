@@ -88,5 +88,6 @@ $("accountOpen").onclick=()=>{$("accountPanel").hidden=!$("accountPanel").hidden
 $("accountLogin").onclick=()=>accountAction("login");
 $("accountRegister").onclick=()=>accountAction("register");
 $("accountLogout").onclick=()=>accountAction("logout");
-async function initializeWorkspace(){try{const r=await fetch("/api/session",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start a guest workspace.");ownerId="server-session";await refreshAccount();await loadCloudHistory();}catch(e){$("status").textContent=e.message||"Workspace unavailable.";}}\nrenderHistory();initializeWorkspace();
+async function initializeWorkspace(){try{const r=await fetch("/api/session",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start a guest workspace.");ownerId="server-session";await refreshAccount();await loadCloudHistory();}catch(e){$("status").textContent=e.message||"Workspace unavailable.";}}
+renderHistory();initializeWorkspace();
 </script></body></html>
