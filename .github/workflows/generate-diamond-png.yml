@@ -1,0 +1,30 @@
+name: Generate transparent Diamond PNG
+on:
+  push:
+    branches: [main]
+    paths:
+      - "diamond-logo.svg"
+      - ".github/workflows/generate-diamond-png.yml"
+permissions:
+  contents: write
+jobs:
+  png:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cairosvg
+      - name: Render transparent PNG
+        run: |
+          python - <<'PY'
+          import cairosvg
+          cairosvg.svg2png(url="diamond-logo.svg", write_to="diamond-logo.png", output_width=1024, output_height=1024)
+          PY
+      - name: Commit PNG asset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add diamond-logo.png
+          git diff --cached --quiet || (git commit -m "Generate transparent diamond logo PNG" && git push)
