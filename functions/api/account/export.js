@@ -16,6 +16,7 @@ export async function onRequestGet({request,env}){
     if(!session?.user_id)return reply({error:"Sign in to export your account data."},401);
 
     const ownerId=session.owner_id;
+    const account=await env.DB.prepare("SELECT email FROM users WHERE id=?").bind(session.user_id).first();
     const [conversations,library]=await Promise.all([
       env.DB.prepare("SELECT id,title,created_at,updated_at FROM conversations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100").bind(ownerId).all(),
       env.DB.prepare("SELECT id,title,content,created_at,updated_at FROM library_items WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100").bind(ownerId).all()
@@ -31,7 +32,7 @@ export async function onRequestGet({request,env}){
       product:"DIAMOND",
       exportVersion:1,
       exportedAt:new Date().toISOString(),
-      account:{email:session.user_id},
+      account:{email:account?.email||""},
       limits:{conversations:100,messagesPerConversation:500,libraryItems:100},
       conversations:messagesByConversation,
       library:library.results||[]
