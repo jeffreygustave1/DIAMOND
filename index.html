@@ -144,8 +144,20 @@ $("saveTwinkleGif").onclick=async()=>{
     if(!window.GIF){
       await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/gif.js.optimized/dist/gif.js";script.onload=resolve;script.onerror=()=>reject(new Error("The GIF encoder could not load. Please try again."));document.head.appendChild(script)});
     }
-    const img=new Image();img.crossOrigin="anonymous";img.src="/diamond-logo.png";await img.decode();
+    const img=document.querySelector(".welcome .gem img, .brand .gem img");
+    if(!img)throw new Error("The DIAMOND logo could not be found.");
+    if(!img.complete||!img.naturalWidth){
+      await new Promise((resolve,reject)=>{
+        const onLoad=()=>{cleanup();resolve()};
+        const onError=()=>{cleanup();reject(new Error("The DIAMOND logo image could not be loaded."))};
+        const cleanup=()=>{img.removeEventListener("load",onLoad);img.removeEventListener("error",onError)};
+        img.addEventListener("load",onLoad,{once:true});img.addEventListener("error",onError,{once:true});
+        if(img.complete&&img.naturalWidth)onLoad();
+      });
+    }
+    if(!img.naturalWidth||!img.naturalHeight)throw new Error("The DIAMOND logo image is not readable.");
     const size=256,canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;const ctx=canvas.getContext("2d");
+    if(!ctx)throw new Error("Your browser could not prepare the animation canvas.");
     const gif=new GIF({workers:2,quality:10,width:size,height:size,workerScript:"https://cdn.jsdelivr.net/npm/gif.js.optimized/dist/gif.worker.js",transparent:0x000000});
     for(let i=0;i<12;i++){
       const phase=i/12*Math.PI*2;
