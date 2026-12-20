@@ -10,8 +10,8 @@ export async function onRequestPost({ request, env }) {
     const id = String(body.conversationId || crypto.randomUUID()).slice(0, 80);
     const now = new Date().toISOString();
     const title = message.replace(/\s+/g, " ").slice(0, 72);
-    await env.DB.prepare("INSERT OR IGNORE INTO conversations (id,title,created_at,updated_at) VALUES (?,?,?,?)").bind(id,title,now,now).run();
-    await env.DB.prepare("UPDATE conversations SET updated_at=? WHERE id=?").bind(now,id).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO conversations (id,title,owner_id,created_at,updated_at) VALUES (?,?,?,?,?)").bind(id,title,ownerId,now,now).run();
+    await env.DB.prepare("UPDATE conversations SET updated_at=? WHERE id=? AND owner_id=?").bind(now,id,ownerId).run();\n    const owns = await env.DB.prepare("SELECT id FROM conversations WHERE id=? AND owner_id=?").bind(id,ownerId).first();\n    if (!owns) return json({ error: "Conversation not found in this browser session." }, 404);
     await env.DB.prepare("INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,"user",message,now).run();
     const rows = await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 16").bind(id).all();
     const messages = (rows.results || []).reverse().map(x => ({ role:x.role, content:x.content }));
