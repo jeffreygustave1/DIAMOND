@@ -81,7 +81,6 @@ async function accountAction(action){
     await refreshAccount();$("accountPassword").value="";
     if(action==="register"||action==="login"){
       chats=[];current=null;localStorage.setItem("dc-chats","[]");renderHistory();renderMessages();
-      await loadCloudHistory();
     }
     if(action==="register")accountNotice="Account created. Email ownership is not verified yet. Keep your password safe because password recovery is not available yet.";
     else if(action==="login")accountNotice="Signed in. Your saved conversations and Library are loading from your account workspace.";
