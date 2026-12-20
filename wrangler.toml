@@ -1,0 +1,11 @@
+name = "diamondchat"
+compatibility_date = "2026-12-20"
+pages_build_output_dir = "."
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "diamondchat-data"
+database_id = "dbefe934-ead5-4c1c-8dc2-74632875b8cb"
