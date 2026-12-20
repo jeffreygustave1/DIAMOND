@@ -1,0 +1,26 @@
+import {getSession,createAccountSession,sessionCookie} from "../_auth.js";
+import {json,sameOrigin,passwordHash,rateLimit} from "./_shared.js";
+export async function onRequestPost({request,env}){
+  if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
+  if(!env.DB)return json({error:"Account storage is unavailable."},503);
+  try{
+    const body=await request.json(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return json({error:"Enter a valid email address."},400);
+    if(password.length<12||password.length>128)return json({error:"Use a password between 12 and 128 characters."},400);
+    if(!await rateLimit(request,env,email,"register"))return json({error:"Too many attempts. Please wait 15 minutes and try again."},429);
+    const existing=await getSession(request,env);
+    const oldOwner=existing?.owner_id||null;
+    const id=crypto.randomUUID(),now=new Date().toISOString(),derived=await passwordHash(password);
+    try{await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(id,email,derived.hash,derived.salt,now,now).run();}
+    catch{return json({error:"An account with that email may already exist. Try signing in instead."},409);}
+    if(oldOwner){
+      await env.DB.batch([
+        env.DB.prepare("UPDATE conversations SET owner_id=? WHERE owner_id=?").bind(id,oldOwner),
+        env.DB.prepare("UPDATE library_items SET owner_id=? WHERE owner_id=?").bind(id,oldOwner),
+        env.DB.prepare("DELETE FROM guest_sessions WHERE token_hash=?").bind(existing.token_hash)
+      ]);
+    }
+    const session=await createAccountSession(env,id);
+    return json({ok:true,authenticated:true,email,notice:"Account created. Email ownership is not yet verified."},201,{"set-cookie":sessionCookie(session.token)});
+  }catch{return json({error:"Account creation failed. Please try again."},500);}
+}
