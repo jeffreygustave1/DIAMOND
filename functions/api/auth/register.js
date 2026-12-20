@@ -9,6 +9,7 @@ export async function onRequestPost({request,env}){
     if(password.length<12||password.length>128)return json({error:"Use a password between 12 and 128 characters."},400);
     if(!await rateLimit(request,env,email,"register"))return json({error:"Too many attempts. Please wait 15 minutes and try again."},429);
     const existing=await getSession(request,env);
+    if(existing?.user_id)return json({error:"You are already signed in. Sign out before creating another account."},409);
     const oldOwner=existing?.owner_id||null;
     const id=crypto.randomUUID(),now=new Date().toISOString(),derived=await passwordHash(password);
     try{await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(id,email,derived.hash,derived.salt,now,now).run();}
@@ -21,6 +22,6 @@ export async function onRequestPost({request,env}){
       ]);
     }
     const session=await createAccountSession(env,id);
-    return json({ok:true,authenticated:true,email,notice:"Account created. Email ownership is not yet verified."},201,{"set-cookie":sessionCookie(session.token)});
+    return json({ok:true,authenticated:true,email,notice:"Account created. Email ownership is not yet verified."},201,{"set-cookie":sessionCookie(session.token,2592000)});
   }catch{return json({error:"Account creation failed. Please try again."},500);}
 }
