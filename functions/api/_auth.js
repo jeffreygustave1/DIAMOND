@@ -38,6 +38,6 @@ export async function createGuestSession(env){
   await env.DB.prepare("INSERT INTO guest_sessions (token_hash,owner_id,created_at,expires_at) VALUES (?,?,?,?)").bind(hash,ownerId,now.toISOString(),expires).run();
   return {ownerId,token};
 }
-export function sessionCookie(token){
-  return COOKIE+"="+token+"; Path=/; Max-Age=7776000; HttpOnly; Secure; SameSite=Lax";
+export function sessionCookie(token,maxAge=7776000){
+  return COOKIE+"="+token+"; Path=/; Max-Age="+maxAge+"; HttpOnly; Secure; SameSite=Lax";
 }
