@@ -12,9 +12,10 @@ export async function onRequestPost({request,env}){
     const derived=await passwordHash(password,user.password_salt);
     if(!equalHex(derived.hash,user.password_hash))return json({error:"Email or password is incorrect."},401);
     const old=await getSession(request,env);
-    if(old)await env.DB.prepare("DELETE FROM guest_sessions WHERE token_hash=?").bind(old.token_hash).run();
+    if(old&&!old.user_id){await env.DB.batch([env.DB.prepare("UPDATE conversations SET owner_id=? WHERE owner_id=?").bind(user.id,old.owner_id),env.DB.prepare("UPDATE library_items SET owner_id=? WHERE owner_id=?").bind(user.id,old.owner_id),env.DB.prepare("DELETE FROM guest_sessions WHERE token_hash=?").bind(old.token_hash)]);}
+    else if(old)await env.DB.prepare("DELETE FROM guest_sessions WHERE token_hash=?").bind(old.token_hash).run();
     const session=await createAccountSession(env,user.id);
     await clearRateLimit(request,env,email,"login");
-    return json({ok:true,authenticated:true,email:user.email},200,{"set-cookie":sessionCookie(session.token)});
+    return json({ok:true,authenticated:true,email:user.email},200,{"set-cookie":sessionCookie(session.token,2592000)});
   }catch{return json({error:"Sign-in failed. Please try again."},500);}
 }
