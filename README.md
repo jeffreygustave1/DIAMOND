@@ -23,7 +23,7 @@ DIAMOND is a browser-based AI workspace deployed on Cloudflare Pages at https://
 - Workers AI free allocation is 10,000 Neurons per account per day; requests can fail after the allowance is exhausted.
 - This is currently a guest workspace, not an authenticated multi-user product. Do not enter passwords, payment data, or confidential information.
 - The Library is a placeholder. PDF/image parsing, account sign-in, synced multi-device user accounts, and stronger per-user abuse controls remain future work.
-- The supplied Diamond chat-bubble artwork was not found in the repository files available during this build. The current interface uses a temporary geometric diamond mark.
+- The supplied Golden Diamond Chat Bubble artwork is integrated into the DIAMOND icon treatment.
 
 ## Deployment
 
