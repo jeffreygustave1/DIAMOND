@@ -1,0 +1,20 @@
+import {getSession,createAccountSession,sessionCookie} from "../_auth.js";
+import {json,sameOrigin,passwordHash,equalHex,rateLimit,clearRateLimit} from "./_shared.js";
+export async function onRequestPost({request,env}){
+  if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
+  if(!env.DB)return json({error:"Account storage is unavailable."},503);
+  try{
+    const body=await request.json(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+    if(!email||email.length>254||!password||password.length>128)return json({error:"Enter your email and password."},400);
+    if(!await rateLimit(request,env,email,"login"))return json({error:"Too many sign-in attempts. Please wait 15 minutes and try again."},429);
+    const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    if(!user)return json({error:"Email or password is incorrect."},401);
+    const derived=await passwordHash(password,user.password_salt);
+    if(!equalHex(derived.hash,user.password_hash))return json({error:"Email or password is incorrect."},401);
+    const old=await getSession(request,env);
+    if(old)await env.DB.prepare("DELETE FROM guest_sessions WHERE token_hash=?").bind(old.token_hash).run();
+    const session=await createAccountSession(env,user.id);
+    await clearRateLimit(request,env,email,"login");
+    return json({ok:true,authenticated:true,email:user.email},200,{"set-cookie":sessionCookie(session.token)});
+  }catch{return json({error:"Sign-in failed. Please try again."},500);}
+}
