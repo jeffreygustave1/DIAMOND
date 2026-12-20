@@ -10,7 +10,7 @@
 </head>
 <body><div class="app"><aside class="sidebar" id="sidebar"><div class="brand"><span class="gem" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M6 11 11 5h10l5 6-10 16L6 11Z" stroke="currentColor" stroke-width="1.7"/><path d="m6 11 10 1 10-1M11 5l5 7 5-7M16 12v15" stroke="currentColor" stroke-width="1.2"/></svg></span> DIAMOND</div><button class="new" id="new">＋ &nbsp; New chat</button><nav class="nav"><button id="searchBtn">⌕ &nbsp; Search conversations</button><button id="research">◈ &nbsp; Research the web</button><button id="library">▤ &nbsp; Library</button></nav><div class="label">Recent conversations</div><div class="history" id="history"></div><div class="profile"><button id="accountOpen" style="background:none;border:0;color:#d0c5b8;cursor:pointer">◇ &nbsp; Guest workspace</button><button id="settings" style="background:none;border:0;color:#d0c5b8;cursor:pointer">⚙</button></div></aside><div class="overlay" id="overlay"></div><main class="main"><header class="top"><button id="menu">☰ &nbsp; <span>DIAMOND</span></button><small>PERSONAL AI WORKSPACE</small><button id="topSettings">Settings ⚙</button></header><section class="center" id="center"><div class="welcome" id="welcome"><div class="gem"><svg viewBox="0 0 32 32" fill="none"><path d="M6 11 11 5h10l5 6-10 16L6 11Z" stroke="currentColor" stroke-width="1.7"/><path d="m6 11 10 1 10-1M11 5l5 7 5-7M16 12v15" stroke="currentColor" stroke-width="1.2"/></svg></div><h1>Where ideas become clear.</h1><p>Ask a question, explore a topic, or start with one of these.</p><div class="suggestions"><button data-prompt="Help me plan a productive week.">✦ &nbsp; Plan my week</button><button data-prompt="Explain a complex topic in simple terms.">◈ &nbsp; Explain something</button><button data-prompt="Research the latest trends in technology.">⌕ &nbsp; Explore a topic</button><button data-prompt="Help me brainstorm a creative idea.">✧ &nbsp; Brainstorm ideas</button></div></div><div class="messages" id="messages"></div></section><div class="composer"><textarea id="prompt" placeholder="Message DIAMOND..." rows="2"></textarea><div class="attachment" id="attachmentName"></div><div class="compose-foot"><div class="tools"><label class="file-label" for="file">＋ Attach file</label><input id="file" type="file" accept=".txt,.md,.csv,.json,.html,.xml,.log" hidden><button id="researchInline">⌕ Research</button></div><button class="send" id="send">Send ↑</button></div></div><div class="status" id="status" role="status" aria-live="polite"></div><p class="fine">DIAMOND · AI responses can make mistakes. Verify important information.</p></main></div><div class="panel" id="panel" hidden><h3>Settings</h3><label>Appearance<select id="appearance"><option value="dark">Dark</option><option value="light">Light</option></select></label><label>Conversation storage<select disabled><option>Cloud database + this browser</option></select></label><p style="font-size:11px;color:#a99d8f;line-height:1.6">Conversations are saved to your DIAMOND workspace. Avoid sharing passwords, payment details, or other secrets in chat.</p></div><div class="panel" id="accountPanel" hidden><h3 id="accountTitle">Member account</h3><p id="accountMessage" style="font-size:12px;color:#b7aa9b;line-height:1.5">Create an account to keep your workspace when you change devices.</p><label>Email address<input id="accountEmail" type="email" autocomplete="email" placeholder="you@example.com"></label><label>Password<input id="accountPassword" type="password" autocomplete="current-password" placeholder="At least 12 characters"></label><div class="auth-actions"><button id="accountLogin">Sign in</button><button id="accountRegister" class="secondary">Create account</button><button id="accountLogout" class="secondary" hidden>Sign out</button></div><p class="auth-help">Passwords are securely hashed. Email verification and password recovery are not yet available, so use an email address you control and keep your password safe.</p></div>
 <script>
-const $=id=>document.getElementById(id);let ownerId="";let authenticated=false,accountEmail="";let chats=JSON.parse(localStorage.getItem("dc-chats")||"[]"),current=null,attachmentText="",attachmentFile=null,busy=false;
+const $=id=>document.getElementById(id);let ownerId="";let authenticated=false,accountEmail="",accountNotice="";let chats=JSON.parse(localStorage.getItem("dc-chats")||"[]"),current=null,attachmentText="",attachmentFile=null,busy=false;
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("dc-chats",JSON.stringify(chats));renderHistory()}
 function renderHistory(){$("history").innerHTML=chats.slice().reverse().map(c=>'<button class="'+(current&&c.id===current.id?'active':'')+'" data-chat="'+esc(c.id)+'">'+esc(c.title)+'</button>').join("")}
@@ -60,7 +60,7 @@ async function loadCloudHistory(){let cloudIds=new Set();try{const r=await fetch
 function renderAccount(){
   $("accountOpen").textContent=authenticated?"◇  "+accountEmail:"◇  Guest workspace";
   $("accountTitle").textContent=authenticated?"Your DIAMOND account":"Member account";
-  $("accountMessage").textContent=authenticated?"You are signed in. Your cloud conversations and Library belong to this account.":"Create an account to keep your workspace when you change devices.";
+  $("accountMessage").textContent=accountNotice||(authenticated?"You are signed in. Your cloud conversations and Library belong to this account.":"Create an account to keep your workspace when you change devices.");
   $("accountEmail").disabled=authenticated;$("accountPassword").hidden=authenticated;
   $("accountLogin").hidden=authenticated;$("accountRegister").hidden=authenticated;$("accountLogout").hidden=!authenticated;
 }
@@ -71,17 +71,17 @@ async function refreshAccount(){
 async function accountAction(action){
   const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
   if(action!=="logout"&&(!email||!password)){ $("accountMessage").textContent="Enter your email address and password.";return; }
-  $("accountMessage").textContent=action==="login"?"Signing in…":action==="register"?"Creating your account…":"Signing out…";
+  accountNotice=action==="login"?"Signing in…":action==="register"?"Creating your account…":"Signing out…";renderAccount();
   $("accountLogin").disabled=$("accountRegister").disabled=$("accountLogout").disabled=true;
   try{
     const r=await fetch("/api/auth/"+action,{method:"POST",headers:{"content-type":"application/json"},body:action==="logout"?"{}":JSON.stringify({email,password})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||"Account request failed.");
     await refreshAccount();$("accountPassword").value="";
-    if(action==="register")$("accountMessage").textContent="Account created. Email ownership is not verified yet. Keep your password safe because password recovery is not available yet.";
-    else if(action==="login")$("accountMessage").textContent="Signed in. Your workspace is now linked to this account.";
-    else $("accountMessage").textContent="Signed out. DIAMOND has returned to guest mode.";
+    if(action==="register")accountNotice="Account created. Email ownership is not verified yet. Keep your password safe because password recovery is not available yet.";
+    else if(action==="login")accountNotice="Signed in. Your workspace is now linked to this account.";
+    else accountNotice="Signed out. DIAMOND has returned to guest mode.";
     await loadCloudHistory();
-  }catch(e){$("accountMessage").textContent=e.message}
+  }catch(e){accountNotice=e.message}
   finally{$("accountLogin").disabled=$("accountRegister").disabled=$("accountLogout").disabled=false;renderAccount();}
 }
 $("accountOpen").onclick=()=>{$("accountPanel").hidden=!$("accountPanel").hidden;$("panel").hidden=true;};
