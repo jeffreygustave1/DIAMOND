@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-<defs><radialGradient id="bg"><stop stop-color="#444"/><stop offset="1" stop-color="#242424"/></radialGradient><filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-<rect width="1024" height="1024" fill="url(#bg)"/>
+<defs><filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+
 <g fill="none" stroke="#eee" stroke-width="1.25" opacity=".72">
 <path d="M230 221L510 221 791 221 975 406 975 452 791 692 510 897 230 692 45 452 45 406Z"/>
 <path d="M230 221L45 406 181 452 355 452 510 452 665 452 840 452 975 406M230 221L181 452 355 452 510 612 665 452 840 452 791 221M510 221L510 452 510 612 510 781 510 897M791 221L840 452 665 452 588 680 510 781 434 680 355 452 181 452 45 452M230 221L355 452 434 680 510 897M791 221L665 452 588 680 510 897M45 406L197 376 290 332 335 308 360 327 410 368 510 369 610 368 660 327 686 308 731 332 823 376 975 406"/>
