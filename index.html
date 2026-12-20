@@ -25,7 +25,35 @@ $("send").onclick=send;$("prompt").addEventListener("keydown",e=>{if(e.key==="En
 $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>2*1024*1024){$("status").textContent="Please attach a text file smaller than 2 MB.";return}try{attachmentText=await f.text();$("attachmentName").textContent="Attached: "+f.name+" ("+Math.ceil(f.size/1024)+" KB)";}catch{$("status").textContent="That file could not be read as text."}};
 function toggle(){$("sidebar").classList.toggle("open");$("overlay").classList.toggle("show")} $("menu").onclick=toggle;$("overlay").onclick=toggle;function settings(){$("panel").hidden=!$("panel").hidden} $("settings").onclick=settings;$("topSettings").onclick=settings;
 $("appearance").onchange=e=>{if(e.target.value==="light"){document.documentElement.style.setProperty("--bg","#f4f0eb");document.documentElement.style.setProperty("--panel","#e9e2da");document.documentElement.style.setProperty("--text","#25201b");document.documentElement.style.setProperty("--line","#d6c9bc");}else{document.documentElement.style.setProperty("--bg","#151413");document.documentElement.style.setProperty("--panel","#100f0e");document.documentElement.style.setProperty("--text","#f2efeb");document.documentElement.style.setProperty("--line","#302b28")}};
-$("searchBtn").onclick=()=>{const q=prompt("Search conversation titles");if(q){const found=chats.find(c=>c.title.toLowerCase().includes(q.toLowerCase()));if(found)selectChat(found.id);else $("status").textContent="No matching conversation found."}};async function openLibrary(){
+$("searchBtn").onclick=async()=>{
+  const q=prompt("Search your conversations");
+  if(!q||!q.trim())return;
+  const query=q.trim();
+  $("status").textContent="Searching your conversations…";
+  try{
+    let matches=[];
+    if(authenticated){
+      const response=await fetch("/api/conversation-search?q="+encodeURIComponent(query),{cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||"Conversation search failed.");
+      matches=data.matches||[];
+    }else{
+      const needle=query.toLowerCase();
+      matches=chats.filter(c=>c.title.toLowerCase().includes(needle)||(c.messages||[]).some(m=>String(m.content||m.text||"").toLowerCase().includes(needle))).map(c=>({id:c.id,title:c.title,snippet:"Saved in this browser"}));
+    }
+    if(!matches.length){$("status").textContent="No matching conversations found.";return;}
+    const choices=matches.slice(0,30).map((m,i)=>(i+1)+". "+m.title+"\n"+String(m.snippet||"").slice(0,150)).join("\n\n");
+    const choice=prompt("Found "+matches.length+" matching conversation(s). Enter a number to open one:\n\n"+choices);
+    if(choice===null)return;
+    const index=Number(choice)-1;
+    if(!Number.isInteger(index)||index<0||index>=Math.min(matches.length,30)){$("status").textContent="Enter a valid result number.";return;}
+    const match=matches[index];
+    if(!chats.some(c=>c.id===match.id))chats.unshift({id:match.id,title:match.title,messages:[],localOnly:false});
+    renderHistory();
+    await selectChat(match.id);
+    $("status").textContent="Opened: "+match.title;
+  }catch(error){$("status").textContent=error.message||"Conversation search is unavailable."}
+};async function openLibrary(){
   const status=$("status"); status.textContent="Loading your Library…";
   try{
     const r=await fetch("/api/library?ownerId="+encodeURIComponent(ownerId));
