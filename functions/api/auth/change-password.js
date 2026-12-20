@@ -16,8 +16,9 @@ export async function onRequestPost({request,env}){
     if(!await rateLimit(request,env,user.email,"password-change"))return json({error:"Too many attempts. Please wait 15 minutes and try again."},429);
     const current=await passwordHash(currentPassword,user.password_salt);
     if(!equalHex(current.hash,user.password_hash))return json({error:"Your current password is incorrect."},401);
+    const reused=await passwordHash(newPassword,user.password_salt);
+    if(equalHex(reused.hash,user.password_hash))return json({error:"Choose a password you have not used for this account."},400);
     const next=await passwordHash(newPassword);
-    if(equalHex(next.hash,user.password_hash))return json({error:"Choose a password you have not used for this account."},400);
     const now=new Date().toISOString();
     await env.DB.batch([
       env.DB.prepare("UPDATE users SET password_hash=?,password_salt=?,updated_at=? WHERE id=?").bind(next.hash,next.salt,now,user.id),
