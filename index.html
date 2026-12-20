@@ -56,7 +56,7 @@ $("searchBtn").onclick=()=>{const q=prompt("Search conversation titles");if(q){c
   }catch(e){status.textContent=e.message||"Library unavailable."}
 }
 $("library").onclick=openLibrary;
-async function loadCloudHistory(){let cloudIds=new Set();try{const r=await fetch("/api/conversations");if(r.ok){const d=await r.json();for(const item of (d.conversations||[])){cloudIds.add(item.id);if(!chats.some(x=>x.id===item.id))chats.push({id:item.id,title:item.title,messages:[],localOnly:false})}for(const c of chats)c.localOnly=!cloudIds.has(c.id);save()}}catch{}if(chats.length)selectChat(chats[chats.length-1].id)}
+async function loadCloudHistory(){let cloudIds=new Set();try{const r=await fetch("/api/conversations");if(r.ok){const d=await r.json();for(const item of (d.conversations||[])){cloudIds.add(item.id);if(!chats.some(x=>x.id===item.id))chats.push({id:item.id,title:item.title,messages:[],localOnly:false})}for(const c of chats)c.localOnly=!cloudIds.has(c.id);save()}}catch{}if(chats.length)selectChat(chats[0].id)}
 function renderAccount(){
   $("accountOpen").textContent=authenticated?"◇  "+accountEmail:"◇  Guest workspace";
   $("accountTitle").textContent=authenticated?"Your DIAMOND account":"Member account";
