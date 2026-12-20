@@ -8,6 +8,7 @@ async function digest(value){
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
   return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
+export async function hashSecret(value){return digest(value);}
 export async function getSession(request,env){
   if(!env.DB)return null;
   const token=readCookie(request);
