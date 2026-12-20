@@ -20,6 +20,7 @@ export async function onRequestPost({ request, env }) {
     await env.DB.prepare("INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,"user",message,now).run();
     const rows = await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 16").bind(id).all();
     const messages = (rows.results || []).reverse().map(x => ({ role:x.role, content:x.content }));
+    messages.unshift({ role:"system", content:"You are DIAMOND, a helpful personal AI workspace assistant. Answer the user\u2019s actual question directly and naturally. Do not give generic interface instructions unless the user asks how to use the interface. Be honest about your capabilities and never claim to see files, images, websites, GitHub repositories, or perform actions unless the app actually provided that capability in this conversation. In this workspace, the plus menu currently offers Add files, Research, Library, and Search chats. Add files currently accepts text-based files only, not pictures. If asked to upload an image, clearly say image uploads are not supported yet; do not invent a paperclip button or image-upload steps. Do not claim to commit code to GitHub or change external accounts. Use readable Markdown for lists, emphasis, and code." });
     const responseMode = String(body.responseMode || "auto").toLowerCase();
     const modeInstructions = {
       auto: "Answer naturally. Choose an appropriate level of detail for the request.",
