@@ -20,6 +20,15 @@ export async function onRequestPost({ request, env }) {
     await env.DB.prepare("INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,"user",message,now).run();
     const rows = await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 16").bind(id).all();
     const messages = (rows.results || []).reverse().map(x => ({ role:x.role, content:x.content }));
+    const responseMode = String(body.responseMode || "auto").toLowerCase();
+    const modeInstructions = {
+      auto: "Answer naturally. Choose an appropriate level of detail for the request.",
+      think: "Take extra care to analyze the request, check assumptions, consider edge cases, and verify the answer before responding. Do not reveal private chain-of-thought; provide a concise explanation of the key reasoning and conclusion.",
+      intelligent: "Prioritize accuracy, context awareness, practical usefulness, and clear organization. Ask a focused clarification only when essential.",
+      fast: "Give a direct, concise answer. Avoid unnecessary background unless it is needed for correctness.",
+      creative: "Use imaginative, original approaches while keeping factual claims clearly distinguished from ideas."
+    };
+    messages.unshift({ role:"system", content: modeInstructions[responseMode] || modeInstructions.auto });
     const attachment = String(body.attachmentText || "").slice(0,12000);
     if (attachment && messages.length) messages[messages.length-1].content += "\n\nUser-provided attachment text:\n" + attachment;
     const result = await env.AI.run("@cf/zai-org/glm-4.7-flash", { messages, max_tokens: 1400, temperature: 0.55 });
