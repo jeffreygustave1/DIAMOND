@@ -31,8 +31,8 @@ $("searchBtn").onclick=()=>{const q=prompt("Search conversation titles");if(q){c
     const r=await fetch("/api/library?ownerId="+encodeURIComponent(ownerId));
     const d=await r.json(); if(!r.ok) throw new Error(d.error||"Library unavailable.");
     const items=d.items||[];
-    const listing=items.length?items.map((x,i)=>(i+1)+". "+x.title).join("\\n"):"Your Library is empty.";
-    const action=prompt("DIAMOND LIBRARY\\n\\n"+listing+"\\n\\nEnter N to save a new note, a number to open it, or D plus a number to delete it.");
+    const listing=items.length?items.map((x,i)=>(i+1)+". "+x.title).join("\n"):"Your Library is empty.";
+    const action=prompt("DIAMOND LIBRARY\n\n"+listing+"\n\nEnter N to save a new note, a number to open it, or D plus a number to delete it.");
     if(!action)return;
     if(action.trim().toLowerCase()==="n"){
       const title=prompt("Give this Library item a title:"); if(!title)return;
@@ -41,7 +41,7 @@ $("searchBtn").onclick=()=>{const q=prompt("Search conversation titles");if(q){c
       const result=await saved.json(); if(!saved.ok)throw new Error(result.error||"Could not save item.");
       status.textContent="Saved to your Library."; return;
     }
-    const del=action.trim().match(/^d\\s*(\\d+)$/i);
+    const del=action.trim().match(/^d\s*(\d+)$/i);
     if(del){
       const item=items[Number(del[1])-1]; if(!item)throw new Error("That Library number does not exist.");
       if(confirm("Delete “"+item.title+"” from your Library?")){
@@ -51,7 +51,7 @@ $("searchBtn").onclick=()=>{const q=prompt("Search conversation titles");if(q){c
       } return;
     }
     const item=items[Number(action.trim())-1]; if(!item)throw new Error("That Library number does not exist.");
-    alert(item.title+"\\n\\n"+item.content);
+    alert(item.title+"\n\n"+item.content);
     status.textContent="Opened Library item: "+item.title;
   }catch(e){status.textContent=e.message||"Library unavailable."}
 }
