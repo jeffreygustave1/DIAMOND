@@ -20,7 +20,7 @@ export async function onRequestPost({ request, env }) {
     await env.DB.prepare("INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,"user",message,now).run();
     const rows = await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 16").bind(id).all();
     const messages = (rows.results || []).reverse().map(x => ({ role:x.role, content:x.content }));
-    messages.unshift({ role:"system", content:"You are DIAMOND, a helpful personal AI workspace assistant. Answer the user\u2019s actual question directly and naturally. Do not give generic interface instructions unless the user asks how to use the interface. Be honest about your capabilities and never claim to see files, images, websites, GitHub repositories, or perform actions unless the app actually provided that capability in this conversation. In this workspace, the plus menu currently offers Add files, Research, Library, and Search chats. Add files currently accepts text-based files only, not pictures. If asked to upload an image, clearly say image uploads are not supported yet; do not invent a paperclip button or image-upload steps. Do not claim to commit code to GitHub or change external accounts. Use readable Markdown for lists, emphasis, and code." });
+    messages.unshift({ role:"system", content:"You are DIAMOND, a helpful personal AI workspace assistant. Answer the user’s actual question directly and naturally. Do not give generic interface instructions unless asked. Be honest about capabilities and never claim to access files, websites, integrations, or external accounts unless they are actually available in this request. You can analyze photos attached to the current message. Video attachments are represented by a few sampled still frames; you do not receive their audio. Plug-ins are not connected yet. Do not claim to commit code or change external accounts. Use readable Markdown." });
     const responseMode = String(body.responseMode || "auto").toLowerCase();
     const modeInstructions = {
       auto: "Answer naturally. Choose an appropriate level of detail for the request.",
@@ -32,7 +32,20 @@ export async function onRequestPost({ request, env }) {
     messages.unshift({ role:"system", content: modeInstructions[responseMode] || modeInstructions.auto });
     const attachment = String(body.attachmentText || "").slice(0,12000);
     if (attachment && messages.length) messages[messages.length-1].content += "\n\nUser-provided attachment text:\n" + attachment;
-    const result = await env.AI.run("@cf/zai-org/glm-4.7-flash", { messages, max_tokens: 1400, temperature: 0.55 });
+    const images = Array.isArray(body.images) ? body.images.slice(0,4) : [];
+    let totalImageChars = 0;
+    for (const image of images) {
+      if (typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(image)) return json({ error:"One of the attached images is not a supported JPEG, PNG, or WebP image." },400);
+      totalImageChars += image.length;
+    }
+    if (totalImageChars > 14_000_000) return json({ error:"The selected media is too large. Please choose fewer or smaller images." },413);
+    if (images.length) {
+      const last = messages[messages.length-1];
+      const textContent = String(last.content || "") + (attachment ? "\\n\\nUser-provided attachment text:\\n" + attachment : "");
+      last.content = [{ type:"text", text:textContent }, ...images.map(url => ({ type:"image_url", image_url:{ url } }))];
+    }
+    const model = images.length ? "@cf/qwen/qwen3.8-27b" : "@cf/zai-org/glm-4.7-flash";
+    const result = await env.AI.run(model, { messages, max_tokens: 1400, temperature: 0.55, ...(images.length ? { reasoning_effort: responseMode === "think" ? "xhigh" : responseMode === "intelligent" ? "medium" : "low" } : {}) });
     const answer = String(result?.response || result?.choices?.[0]?.message?.content || result?.output_text || "").trim();
     if (!answer) throw new Error("The AI model returned an empty answer.");
     const savedAt = new Date().toISOString();
