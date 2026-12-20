@@ -10,6 +10,19 @@ export async function onRequestPost({ request, env }) {
     const message = String(body.message || "").trim();
     if (!message) return json({ error: "Write a message first." }, 400);
     if (message.length > 16000) return json({ error: "That message is too long. Please keep it under 16,000 characters." }, 413);
+    // DIAMOND PERSISTENT MEMORY: keep explicit user memories across conversations.
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS user_memories (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
+    const rememberMatch = message.match(/^(?:please\\s+)?(?:remember|save|keep in mind|don't forget|do not forget)(?:\\s+that)?[,: ]+(.{3,1800})$/i);
+    const forgetMatch = message.match(/^(?:please\\s+)?(?:forget|delete|remove)\\s+(?:that\\s+)?memory(?:\\s+about)?\\s+(.{2,300})$/i);
+    if (rememberMatch) {
+      const memory = rememberMatch[1].trim();
+      const existing = await env.DB.prepare("SELECT id FROM user_memories WHERE owner_id=? AND lower(content)=lower(?)").bind(ownerId,memory).first();
+      if (existing) await env.DB.prepare("UPDATE user_memories SET updated_at=? WHERE id=? AND owner_id=?").bind(new Date().toISOString(),existing.id,ownerId).run();
+      else await env.DB.prepare("INSERT INTO user_memories (id,owner_id,content,created_at,updated_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),ownerId,memory,new Date().toISOString(),new Date().toISOString()).run();
+    }
+    if (forgetMatch) await env.DB.prepare("DELETE FROM user_memories WHERE owner_id=? AND lower(content) LIKE lower(?)").bind(ownerId,"%"+forgetMatch[1].trim()+"%").run();
+    const memoryRows = await env.DB.prepare("SELECT content FROM user_memories WHERE owner_id=? ORDER BY updated_at DESC LIMIT 60").bind(ownerId).all();
+    const savedMemories = (memoryRows.results || []).map(x => "- " + x.content).join("\\n");
     const id = String(body.conversationId || crypto.randomUUID()).slice(0, 80);
     const now = new Date().toISOString();
     const title = message.replace(/\s+/g, " ").slice(0, 72);
@@ -21,7 +34,8 @@ export async function onRequestPost({ request, env }) {
     const rows = await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 16").bind(id).all();
     const messages = (rows.results || []).reverse().map(x => ({ role:x.role, content:x.content }));
     messages.unshift({ role:"system", content:"You are DIAMOND, a helpful personal AI workspace assistant. Answer the user’s actual question directly and naturally. Do not give generic interface instructions unless asked. Be honest about capabilities and never claim to access files, websites, integrations, or external accounts unless they are actually available in this request. You can analyze photos attached to the current message. Video attachments are represented by a few sampled still frames; you do not receive their audio. Plug-ins are not connected yet. Do not claim to commit code or change external accounts. Use readable Markdown." });
-    const responseMode = String(body.responseMode || "auto").toLowerCase();
+    if (savedMemories) messages.unshift({ role:"system", content:"DIAMOND SAVED USER MEMORIES (persistent across chats; use when relevant, do not claim to remember anything not listed):\\n"+savedMemories });
+        const responseMode = String(body.responseMode || "auto").toLowerCase();
     const modeInstructions = {
       auto: "Answer naturally. Choose an appropriate level of detail for the request.",
       think: "Take extra care to analyze the request, check assumptions, consider edge cases, and verify the answer before responding. Do not reveal private chain-of-thought; provide a concise explanation of the key reasoning and conclusion.",
