@@ -78,8 +78,12 @@ async function accountAction(action){
     const d=await r.json();if(!r.ok)throw new Error(d.error||"Account request failed.");
     if(action==="logout"){chats=[];current=null;localStorage.removeItem("dc-chats");renderHistory();renderMessages();const fresh=await fetch("/api/session",{cache:"no-store"});if(!fresh.ok)throw new Error("Guest workspace could not be restarted.");}
     await refreshAccount();$("accountPassword").value="";
+    if(action==="register"||action==="login"){
+      chats=[];current=null;localStorage.setItem("dc-chats","[]");renderHistory();renderMessages();
+      await loadCloudHistory();
+    }
     if(action==="register")accountNotice="Account created. Email ownership is not verified yet. Keep your password safe because password recovery is not available yet.";
-    else if(action==="login")accountNotice="Signed in. Your workspace is now linked to this account.";
+    else if(action==="login")accountNotice="Signed in. Your saved conversations and Library are loading from your account workspace.";
     else accountNotice="Signed out. DIAMOND has returned to guest mode.";
     await loadCloudHistory();
   }catch(e){accountNotice=e.message}
