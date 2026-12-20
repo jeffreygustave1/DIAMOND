@@ -24,7 +24,7 @@ DIAMOND is a browser-based AI workspace deployed on Cloudflare Pages at https://
 ## Limits / next work
 
 - Workers AI free allocation is 10,000 Neurons per account per day; requests can fail after the allowance is exhausted.
-- Member registration and sign-in are implemented with server-issued account sessions. Conversations and Library entries are stored in D1 by workspace owner and can be loaded on another device after signing in.
+- Member registration and sign-in are implemented with server-issued account sessions. Conversations and Library entries are stored in D1 by workspace owner and can be loaded on another device after signing in.\n- AI chat, Library write/delete actions, and research requests reject cross-origin requests; research also requires an active guest or member workspace session.
 - After registration or sign-in, the browser reloads the account's cloud conversation list instead of leaving the previous guest/device cache on screen.
 - Email verification and password recovery are not yet available. Members must keep their password safe. PDF/image parsing and stronger per-user abuse controls remain future work.
 - The supplied Golden Diamond Chat Bubble artwork is integrated into the DIAMOND icon treatment.
