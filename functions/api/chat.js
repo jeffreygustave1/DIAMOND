@@ -4,6 +4,8 @@ export async function onRequestPost({ request, env }) {
   try {
     if (!env.DB || !env.AI) return json({ error: "DIAMOND services are not configured yet." }, 503);
     const body = await request.json();
+    const ownerId = String(body.ownerId || "");
+    if (!/^[a-f0-9-]{36}$/i.test(ownerId)) return json({ error: "Refresh the page to initialize your private guest workspace." }, 400);
     const message = String(body.message || "").trim();
     if (!message) return json({ error: "Write a message first." }, 400);
     if (message.length > 16000) return json({ error: "That message is too long. Please keep it under 16,000 characters." }, 413);
@@ -11,12 +13,14 @@ export async function onRequestPost({ request, env }) {
     const now = new Date().toISOString();
     const title = message.replace(/\s+/g, " ").slice(0, 72);
     await env.DB.prepare("INSERT OR IGNORE INTO conversations (id,title,owner_id,created_at,updated_at) VALUES (?,?,?,?,?)").bind(id,title,ownerId,now,now).run();
-    await env.DB.prepare("UPDATE conversations SET updated_at=? WHERE id=? AND owner_id=?").bind(now,id,ownerId).run();\n    const owns = await env.DB.prepare("SELECT id FROM conversations WHERE id=? AND owner_id=?").bind(id,ownerId).first();\n    if (!owns) return json({ error: "Conversation not found in this browser session." }, 404);
+    const owns = await env.DB.prepare("SELECT id FROM conversations WHERE id=? AND owner_id=?").bind(id,ownerId).first();
+    if (!owns) return json({ error: "Conversation not found in this browser session." }, 404);
+    await env.DB.prepare("UPDATE conversations SET updated_at=? WHERE id=? AND owner_id=?").bind(now,id,ownerId).run();
     await env.DB.prepare("INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,"user",message,now).run();
     const rows = await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 16").bind(id).all();
     const messages = (rows.results || []).reverse().map(x => ({ role:x.role, content:x.content }));
     const attachment = String(body.attachmentText || "").slice(0,12000);
-    if (attachment) messages[messages.length-1].content += "\n\nUser-provided attachment text:\n" + attachment;
+    if (attachment && messages.length) messages[messages.length-1].content += "\n\nUser-provided attachment text:\n" + attachment;
     const result = await env.AI.run("@cf/zai-org/glm-4.7-flash", { messages, max_tokens: 1400, temperature: 0.55 });
     const answer = String(result?.response || result?.choices?.[0]?.message?.content || result?.output_text || "").trim();
     if (!answer) throw new Error("The AI model returned an empty answer.");
