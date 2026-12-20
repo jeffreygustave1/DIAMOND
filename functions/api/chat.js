@@ -1,11 +1,12 @@
+import {getSessionOwner} from "./_auth.js";
 export async function onRequestPost({ request, env }) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
   const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers });
   try {
     if (!env.DB || !env.AI) return json({ error: "DIAMOND services are not configured yet." }, 503);
     const body = await request.json();
-    const ownerId = String(body.ownerId || "");
-    if (!/^[a-f0-9-]{36}$/i.test(ownerId)) return json({ error: "Refresh the page to initialize your private guest workspace." }, 400);
+    const ownerId = await getSessionOwner(request,env);
+    if (!ownerId) return json({ error: "Your guest session expired. Refresh the page to start a new workspace." }, 401);
     const message = String(body.message || "").trim();
     if (!message) return json({ error: "Write a message first." }, 400);
     if (message.length > 16000) return json({ error: "That message is too long. Please keep it under 16,000 characters." }, 413);
