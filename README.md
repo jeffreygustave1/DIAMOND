@@ -15,6 +15,9 @@ DIAMOND is a browser-based AI workspace deployed on Cloudflare Pages at https://
 - AI chat endpoint: `POST /api/chat`.
 - Web research endpoint: `POST /api/research`, which searches DuckDuckGo and asks the model to prepare a sourced brief.
 - Conversation history endpoint: `GET /api/conversations` and `GET /api/conversations?id=<id>`.
+- Member account endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`.
+- Account passwords are hashed with PBKDF2-HMAC-SHA-256 (310,000 iterations) and random salts. Sessions use random, hashed, HTTP-only, Secure, SameSite=Lax cookies. Authentication attempts are rate-limited.
+- Library entries can be saved, listed, opened, and deleted through `/api/library`; guest content is migrated when a guest registers or signs into an account.
 - Text-based file attachments (.txt, .md, .csv, .json, .html, .xml, .log), limited to 2 MB in the browser UI.
 - Responsive sidebar, conversation search, and appearance setting.
 
