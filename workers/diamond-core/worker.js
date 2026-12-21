@@ -26,11 +26,11 @@ function modelText(result) {
 }
 
 function normalizeImages(body) {
-  const images = Array.isArray(body?.images) ? body.images.slice(0, MAX_IMAGES) : [];
+  const images = Array.isArray(body?.images) ? body.images.slice() : [];
   const screenPermission = body?.screenShareActive === true || body?.screenshotAttached === true;
   const legacyScreenImage = screenPermission && typeof body?.screenImage === "string" ? body.screenImage : "";
   if (legacyScreenImage && !images.includes(legacyScreenImage)) images.unshift(legacyScreenImage);
-  return { images: images.slice(0, MAX_IMAGES), screenPermission };
+  return { images, screenPermission };
 }
 
 export default {
