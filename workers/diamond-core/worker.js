@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.21.1";
+const ENGINE_VERSION = "2026.12.21.2";
 const MAX_MESSAGE = 32000;
 const MAX_HISTORY_ITEMS = 8;
 const MAX_HISTORY_CHARS = 24000;
@@ -11,18 +11,26 @@ const VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 const clean = value => typeof value === "string" ? value.trim() : "";
 const imagePattern = /^data:image\/(?:jpeg|png|webp);base64,/i;
 
+function responseText(value) {
+  if (typeof value === "string") return clean(value);
+  if (Array.isArray(value)) {
+    return value.map(part => typeof part === "string" ? part : clean(part?.text)).filter(Boolean).join("\n").trim();
+  }
+  return "";
+}
+
 function modelText(result) {
   let current = result;
   for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
     for (const key of ["answer", "caption", "description", "response", "output_text", "text"]) {
-      const value = clean(current[key]);
+      const value = responseText(current[key]);
       if (value) return value;
     }
-    const reasoning = clean(current.reasoning?.text);
-    if (reasoning) return reasoning;
+    const choiceText = responseText(current.choices?.[0]?.message?.content ?? current.choices?.[0]?.text);
+    if (choiceText) return choiceText;
     current = current.result ?? current.data ?? current.output;
   }
-  return clean(typeof result === "string" ? result : "") || clean(result?.choices?.[0]?.message?.content);
+  return responseText(result);
 }
 
 function normalizeImages(body) {

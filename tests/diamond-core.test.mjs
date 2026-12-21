@@ -25,6 +25,28 @@ test("health endpoint advertises shared engine capabilities", async () => {
   assert.equal(data.capabilities.multipleImages, true);
 });
 
+test("never returns model reasoning as a user-facing answer", async () => {
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Explain this", mode: "think" })
+  }), { AI: { async run() { return { reasoning: { text: "PRIVATE INTERNAL REASONING" } }; } } });
+  const data = await response.json();
+  assert.equal(response.status, 502);
+  assert.doesNotMatch(JSON.stringify(data), /PRIVATE INTERNAL REASONING/);
+});
+
+test("extracts ordinary answer content from nested chat-completion responses", async () => {
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Explain this" })
+  }), { AI: { async run() { return { result: { choices: [{ message: { content: [{ type: "text", text: "A safe answer." }] } }] } }; } } });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.answer, "A safe answer.");
+});
+
 test("accepts a long prompt through the shared engine", async () => {
   const ai = fakeAI();
   const response = await worker.fetch(new Request("https://core.test/ask", {
