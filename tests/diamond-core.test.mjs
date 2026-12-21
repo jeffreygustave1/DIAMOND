@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../workers/diamond-core/worker.js";
@@ -80,4 +81,11 @@ test("rejects more than four images instead of silently truncating", async () =>
   }), { AI: ai.binding });
   assert.equal(response.status, 413);
   assert.equal(ai.calls.length, 0);
+});
+
+test("DiamondChat stays on the shared engine and cannot drift to a local model", async () => {
+  const chatSource = await readFile(new URL("../functions/api/chat.js", import.meta.url), "utf8");
+  assert.match(chatSource, /env\.ASSISTANT\.fetch/);
+  assert.doesNotMatch(chatSource, /env\.AI\.run/);
+  assert.doesNotMatch(chatSource, /@cf\/(?:qwen|zai-org)\//);
 });
