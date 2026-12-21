@@ -129,8 +129,22 @@ async function readLimited(response, maxBytes) {
 
 function extractPage(html) {
   const titleTag = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-  const descriptionTag = html.match(/<meta\b(?=[^>]*\bname=["']description["'])([^>]*)>/i);
-  const description = descriptionTag ? attribute(descriptionTag[1], "content") : "";
+  const metaTags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(match => match[0]);
+  const metaValue = keys => {
+    for (const tag of metaTags) {
+      const key = tag.match(/\b(?:name|property)=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      if (!keys.includes(key)) continue;
+      const value = tag.match(/\bcontent=["']([^"']+)["']/i)?.[1] || "";
+      if (value) return value;
+    }
+    return "";
+  };
+  const description = metaValue(["description", "og:description", "twitter:description"]);
+  const publishedAt = parsePublishedDate(metaValue(["article:published_time", "datepublished", "date"]));
+  const updatedAt = parsePublishedDate(metaValue(["article:modified_time", "datemodified", "last-modified"]));
+  const jsonDate = html.match(/"datePublished"\s*:\s*"([^"]+)"/i)?.[1];
+  const jsonUpdated = html.match(/"dateModified"\s*:\s*"([^"]+)"/i)?.[1];
+  const timeDate = html.match(/<time\b[^>]*\bdatetime=["']([^"']+)["']/i)?.[1];
   const mainTag = html.match(/<(?:main|article)\b[^>]*>([\s\S]*?)<\/(?:main|article)>/i);
   let body = mainTag ? mainTag[1] : html;
   body = body
@@ -138,16 +152,12 @@ function extractPage(html) {
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/section|\/article)\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, " ");
-  const text = clean(body);
-  const jsonDate = html.match(/"datePublished"\\s*:\\s*"([^"]+)"/i)?.[1];
-  const jsonUpdated = html.match(/"dateModified"\\s*:\\s*"([^"]+)"/i)?.[1];
-  const timeDate = html.match(/<time\\b[^>]*\\bdatetime=["']([^"']+)["']/i)?.[1];
   return {
     pageTitle: clean(titleTag?.[1] || "").slice(0, 240),
     description: clean(description).slice(0, 500),
     publishedAt: publishedAt || parsePublishedDate(jsonDate) || parsePublishedDate(timeDate),
     updatedAt: updatedAt || parsePublishedDate(jsonUpdated),
-    text: text.slice(0, 10000)
+    text: clean(body).slice(0, 10000)
   };
 }
 
@@ -197,7 +207,7 @@ export async function onRequestPost({ request, env }) {
       return json({ error: "The shared DIAMOND engine is not connected to this environment." }, 503);
     }
 
-    const freshnessIntent = /\\b(latest|recent|today|yesterday|this week|this month|current|newest|breaking|202[5-9]|2030)\\b/i.test(query);
+    const freshnessIntent = /\b(latest|recent|today|yesterday|this week|this month|current|newest|breaking|202[5-9]|2030)\b/i.test(query);
     const searchQueries = [...new Set([
       query,
       query + " official sources",
