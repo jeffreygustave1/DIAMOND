@@ -249,7 +249,7 @@ export async function onRequestPost({ request, env }) {
     const retrievedPageCount = enriched.filter(source => source.retrieval === "full-page-excerpt").length;
     return json({
       answer,
-      sources: enriched.map(({ url, title, snippet, searchQuery, retrieval, pageTitle }) =>
+      sources: enriched.map(({ url, title, snippet, searchQuery, provider, retrieval, pageTitle }) =>
         ({ url, title, snippet, searchQuery, provider, retrieval, pageTitle })),
       engine: "diamond-core",
       sourceCount: enriched.length,
