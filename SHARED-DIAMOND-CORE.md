@@ -24,6 +24,8 @@ Changes to the shared assistant's core prompt, model selection, response modes, 
 
 Preview and production service bindings are configured independently in Cloudflare Pages settings. Do not add a global `[[services]]` entry to `wrangler.toml`, because that would override the preview-specific service target.
 
+Cloudflare Pages bindings: preview uses `diamondsite-assistant-dev`; production uses `diamondsite-assistant`. The preview and production bindings are configured separately in the Pages deployment settings.
+
 ## Verification
 
 Before enabling this on production, verify:
