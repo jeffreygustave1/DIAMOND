@@ -11,16 +11,16 @@ function clean(value) {
     .trim();
 }
 
-function attribute(tag, name) {
-  const match = tag.match(new RegExp("\\b" + name + "=[\\"']([^\\"']*)[\\"']", "i"));
-  return match ? match[1] : "";
+function attribute(tag) {
+  const match = tag.match(/\bhref=(?:"([^"]*)"|'([^']*)')/i);
+  return match ? (match[1] || match[2] || "") : "";
 }
 
 function parseResults(html, searchQuery) {
   const links = [...html.matchAll(/<a\b([^>]*\bclass=["'][^"']*\bresult__a\b[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
   const snippets = [...html.matchAll(/<a\b([^>]*\bclass=["'][^"']*\bresult__snippet\b[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
   return links.map((match, index) => {
-    let href = attribute(match[1], "href").replace(/&amp;/g, "&");
+    let href = attribute(match[1]).replace(/&amp;/g, "&");
     try {
       const parsed = new URL(href, "https://duckduckgo.com");
       href = parsed.searchParams.get("uddg") || parsed.href;
@@ -55,7 +55,6 @@ export async function onRequestPost({ request, env }) {
       return json({ error: "The shared DIAMOND engine is not connected to this environment." }, 503);
     }
 
-    // Fan out across complementary search angles so research is not limited to one narrow result page.
     const searchQueries = [...new Set([query, query + " official sources", query + " research and analysis"])];
     const responses = await Promise.all(searchQueries.map(async searchQuery => {
       try {
