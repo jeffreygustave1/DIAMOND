@@ -1,36 +1,55 @@
-# Shared DIAMOND AI Core
+# Shared DIAMOND Core
 
-DiamondChat and DiamondSite use the same production assistant engine.
+This repository is the single source of truth for DIAMOND's shared intelligence.
 
-## Routing
+## One engine, many product surfaces
 
-- DiamondChat Pages Function: `/api/chat`
-- DiamondSite Pages Function: `/api/assistant`
-- Shared production Worker: `diamondsite-assistant`
-- Shared preview Worker: `diamondsite-assistant-dev`
+- Production engine: Cloudflare Worker `diamondsite-assistant`.
+- Preview engine: Cloudflare Worker `diamondsite-assistant-dev`.
+- DiamondChat calls the shared Worker through its `ASSISTANT` service binding.
+- DiamondSite calls the same Worker through its `ASSISTANT` service binding.
+- Future websites should integrate with this engine rather than copying model prompts, model routing, or vision logic into a separate backend.
 
-DiamondChat sends supported standard requests through the `ASSISTANT` service binding. Its own D1 database remains responsible for conversations and persistent user memories. Requests outside the shared Worker limits (messages over 4,000 characters, multiple images, or images over 4 MB) temporarily use DiamondChat's existing local AI fallback.
+Product-specific interfaces, accounts, memory stores, search indexes, browser tools, and specialist context may remain separate. Shared reasoning, response modes, vision handling, safety rules, and model selection belong here and should be changed only in this core.
 
-DiamondSite keeps its browser research, source-reading, citations, and search tools. Those specialist capabilities are not replaced by this shared assistant connection.
+## Automatic latest-version rollout
 
-## Synchronization rule
+Cloudflare Workers Builds is connected to this GitHub repository and watches `main`: 
+- A merged change to the shared engine is built and deployed to the production Worker automatically.
+- Pull request / branch previews deploy to `diamondsite-assistant-dev`.
+- Both DiamondChat and DiamondSite already bind to these same production/preview Worker names, so they receive the current engine without separate AI deployments.
+- Build validation runs `npm test && npm run check` before deployment.
+- Worker source changes should be made in `workers/diamond-core/worker.js`. Do not add a second model implementation to a product frontend.
 
-Changes to the shared assistant's core prompt, model selection, response modes, and supported multimodal behavior belong in the shared assistant Worker. Both products consume that Worker. Product-specific UI, account storage, and specialist tools remain in their respective projects.
+A frontend's own Pages deployment is still needed when its UI or request adapter changes. Shared intelligence changes do not require separate AI changes in each product.
 
-## Deployment bindings
+## Current shared contract
 
-- Production: `ASSISTANT -> diamondsite-assistant`
-- Preview: `ASSISTANT -> diamondsite-assistant-dev`
+POST `/ask` JSON:
+- `message`: required, up to 32,000 characters.
+- `mode`: `auto`, `fast`, `think`, `intelligent`, `creative`, or `precise`.
+- `history`: up to 8 user/assistant messages, with a bounded combined context.
+- `memory`: up to 12 relevant memory strings.
+- `images`: up to 4 JPEG, PNG, or WebP data URLs, with a 14-million-character combined limit.
+- `screenImage`: backward-compatible single-image field, accepted only when `screenShareActive` or `screenshotAttached` is true.
+- `screenShareActive`: must be explicitly true to activate live-screen semantics.
+- `screenshotAttached`: explicit signal for an attached screenshot.
+- `screenContext`: optional context used only when image/screen permission is explicitly enabled.
 
-Preview and production service bindings are configured independently in Cloudflare Pages settings. Do not add a global `[[services]]` entry to `wrangler.toml`, because that would override the preview-specific service target.
+GET `/health` returns the deployed engine version and capabilities.
 
-Cloudflare Pages bindings: preview uses `diamondsite-assistant-dev`; production uses `diamondsite-assistant`. The preview and production bindings are configured separately in the Pages deployment settings.
+## Adding another website
 
-## Verification
+For a Cloudflare Worker backend, add a service binding named `ASSISTANT` pointing to:
+- Production: `diamondsite-assistant`
+- Preview: `diamondsite-assistant-dev`
 
-Before enabling this on production, verify:
-1. DiamondChat preview can answer a normal text prompt through the preview service binding.
-2. DiamondSite preview can answer the same prompt through its assistant route.
-3. Conversation persistence and saved memories remain intact in DiamondChat.
-4. Image analysis still works in both products.
-5. Requests outside the shared endpoint limits use the documented fallback.
+Call `env.ASSISTANT.fetch("https://diamond-core-internal/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })`. Pass the user's request, relevant history and memories, and any specialist evidence the product has retrieved. Do not send a screen image unless the user explicitly enabled screen sharing or attached that image.
+
+The Worker is intentionally not an unauthenticated public browser API. Do not expose Cloudflare service credentials or API secrets in frontend JavaScript. Non-Cloudflare sites need a trusted backend or a separately authenticated public gateway before they can call the engine.
+
+## Deployment and local checks
+
+The root `wrangler.toml` defines production and preview Worker names. Cloudflare Workers Builds uses the existing account build token and deploys the production Worker from `main` and preview Worker from branches.
+
+Run `npm test` and `npm run check`. Tests use a fake Workers AI binding and do not make live model calls.
