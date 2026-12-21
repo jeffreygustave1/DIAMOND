@@ -50,6 +50,6 @@ The Worker is intentionally not an unauthenticated public browser API. Do not ex
 
 ## Deployment and local checks
 
-The root `wrangler.toml` defines production and preview Worker names. Cloudflare Workers Builds uses the existing account build token and deploys the production Worker from `main` and preview Worker from branches.
+The root `wrangler.toml` defines production and preview Worker names. Cloudflare Workers Builds uses the existing account build token and deploys the production Worker from `main` and preview Worker from branches. Its deploy command runs `workers/diamond-core/deploy.mjs`, which uploads the canonical Worker module through the Cloudflare API while preserving the Worker’s existing AI binding and other script settings. This avoids Wrangler’s Pages-project detection in the shared frontend repository.
 
 Run `npm test` and `npm run check`. Tests use a fake Workers AI binding and do not make live model calls.
