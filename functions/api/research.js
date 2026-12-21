@@ -53,8 +53,48 @@ function parseResults(html, searchQuery) {
     const title = clean(match[2]);
     const snippet = clean(snippets[index]?.[2] || "");
     if (!parsedUrl || !title || !snippet) return null;
-    return { url: parsedUrl.href, title: title.slice(0, 240), snippet: snippet.slice(0, 1200), searchQuery };
+    return { url: parsedUrl.href, title: title.slice(0, 240), snippet: snippet.slice(0, 1200), searchQuery, provider: "duckduckgo" };
   }).filter(Boolean);
+}
+
+function xmlValue(block, name) {
+  const match = block.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + name + ">", "i"));
+  if (!match) return "";
+  return clean(match[1].replace(/^<!\\[CDATA\\[|\\]\\]>$/g, ""));
+}
+
+function parseRssResults(xml, searchQuery) {
+  return [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(match => {
+    const item = match[1];
+    const title = xmlValue(item, "title");
+    const description = xmlValue(item, "description");
+    let link = xmlValue(item, "link");
+    try {
+      const wrapped = new URL(link);
+      if (wrapped.hostname.endsWith("bing.com") && wrapped.searchParams.has("url")) {
+        link = wrapped.searchParams.get("url") || link;
+      }
+    } catch {}
+    const url = safePublicUrl(link);
+    if (!url || !title) return null;
+    return { url: url.href, title: title.slice(0, 240), snippet: description.slice(0, 1200), searchQuery, provider: "bing-rss" };
+  }).filter(Boolean);
+}
+
+async function searchBingRss(searchQuery) {
+  try {
+    const url = "https://www.bing.com/search?q=" + encodeURIComponent(searchQuery) + "&format=rss&mkt=en-US";
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(5500),
+      headers: { "user-agent": "Mozilla/5.0 (compatible; DIAMONDResearch/3.0)", "accept": "application/rss+xml,application/xml;q=0.9" }
+    });
+    if (!response.ok) return [];
+    const type = response.headers.get("content-type") || "";
+    if (!/xml|rss/i.test(type)) return [];
+    return parseRssResults(await readLimited(response, 250000), searchQuery);
+  } catch {
+    return [];
+  }
 }
 
 async function readLimited(response, maxBytes) {
@@ -139,7 +179,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const searchQueries = [...new Set([query, query + " official sources", query + " research and analysis"])];
-    const responses = await Promise.all(searchQueries.map(async searchQuery => {
+    const responses = await Promise.all([...searchQueries.map(async searchQuery => {
       try {
         const response = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(searchQuery), {
           signal: AbortSignal.timeout(5500),
@@ -150,14 +190,19 @@ export async function onRequestPost({ request, env }) {
       } catch {
         return [];
       }
-    }));
+    }), searchBingRss(query)]);
 
     const seen = new Set();
     const sources = [];
+    const domainCounts = new Map();
     for (const result of responses.flat()) {
       const key = result.url.replace(/#.*$/, "").replace(/\/$/, "").toLowerCase();
       if (seen.has(key)) continue;
+      const domain = new URL(result.url).hostname.replace(/^www\\./, "");
+      const domainCount = domainCounts.get(domain) || 0;
+      if (domainCount >= 3) continue;
       seen.add(key);
+      domainCounts.set(domain, domainCount + 1);
       sources.push(result);
       if (sources.length >= 18) break;
     }
@@ -170,7 +215,7 @@ export async function onRequestPost({ request, env }) {
     const evidence = enriched.map((source, index) => [
       "[" + (index + 1) + "] " + source.title,
       "URL: " + source.url,
-      "Search angle: " + source.searchQuery,
+      "Search provider: " + source.provider,\n      "Search angle: " + source.searchQuery,
       "Retrieval: " + source.retrieval,
       source.pageDescription ? "Page description: " + source.pageDescription : "",
       source.pageText ? "Retrieved page text: " + source.pageText : "Search-result summary: " + source.snippet
@@ -204,7 +249,7 @@ export async function onRequestPost({ request, env }) {
     return json({
       answer,
       sources: enriched.map(({ url, title, snippet, searchQuery, retrieval, pageTitle }) =>
-        ({ url, title, snippet, searchQuery, retrieval, pageTitle })),
+        ({ url, title, snippet, searchQuery, provider, retrieval, pageTitle })),
       engine: "diamond-core",
       sourceCount: enriched.length,
       retrievedPageCount
