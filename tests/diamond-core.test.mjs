@@ -69,3 +69,15 @@ test("rejects an enabled screen share without a frame", async () => {
   }), { AI: fakeAI().binding });
   assert.equal(response.status, 422);
 });
+
+test("rejects more than four images instead of silently truncating", async () => {
+  const ai = fakeAI();
+  const image = "data:image/png;base64,AAAA";
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Compare these", images: [image, image, image, image, image] })
+  }), { AI: ai.binding });
+  assert.equal(response.status, 413);
+  assert.equal(ai.calls.length, 0);
+});
