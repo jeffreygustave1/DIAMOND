@@ -101,7 +101,7 @@ test("web research retrieves bounded page evidence and summarizes only through t
     const target = String(url);
     if (target.includes("www.bing.com/search")) {
       bingCalls.push(target);
-      return new Response(`<rss><channel><item><title>Bing source one</title><link>https://bing-one.example/story</link><description>Bing evidence one</description></item><item><title>Bing source two</title><link>https://bing-two.example/report</link><description>Bing evidence two</description></item></channel></rss>`, { status: 200, headers: { "content-type": "application/rss+xml" } });
+      return new Response(`<rss><channel><item><title>Bing source one</title><link>https://www.bing.com/news/apiclick.aspx?url=https%3A%2F%2Fbing-one.example%2Fstory</link><description>Bing evidence one</description></item><item><title>Bing source two</title><link>https://bing-two.example/report</link><description>Bing evidence two</description></item></channel></rss>`, { status: 200, headers: { "content-type": "application/rss+xml" } });
     }
     if (target.includes("html.duckduckgo.com")) {
       searchCalls.push(target);
@@ -143,6 +143,7 @@ test("web research retrieves bounded page evidence and summarizes only through t
     assert.equal(pageCalls.length, 6);
     assert.equal(data.sourceCount, 8);
     assert.equal(data.sources.filter(source => source.provider === "bing-rss").length, 2);
+    assert.equal(data.sources.some(source => source.url === "https://bing-one.example/story"), true);
     assert.equal(data.retrievedPageCount, 6);
     assert.equal(data.sources[0].retrieval, "full-page-excerpt");
     assert.equal(data.sources[0].pageTitle, "Retrieved source title");
