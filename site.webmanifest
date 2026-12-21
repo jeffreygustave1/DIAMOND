@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "Diamond AI",
+  "short_name": "DIAMOND AI",
+  "description": "Diamond AI personal AI workspace",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#11100f",
+  "theme_color": "#11100f",
+  "icons": [
+    {"src": "/diamond-logo.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"}
+  ]
+}
