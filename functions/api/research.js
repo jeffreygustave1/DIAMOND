@@ -195,7 +195,11 @@ export async function onRequestPost({ request, env }) {
     const seen = new Set();
     const sources = [];
     const domainCounts = new Map();
-    for (const result of responses.flat()) {
+    const interleaved = [];
+    for (let index = 0; index < Math.max(...responses.map(items => items.length)); index++) {
+      for (const items of responses) if (items[index]) interleaved.push(items[index]);
+    }
+    for (const result of interleaved) {
       const key = result.url.replace(/#.*$/, "").replace(/\/$/, "").toLowerCase();
       if (seen.has(key)) continue;
       const domain = new URL(result.url).hostname.replace(/^www\./, "");
