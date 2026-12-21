@@ -30,8 +30,13 @@ function safePublicUrl(value) {
     if (url.port && !["80", "443"].includes(url.port)) return null;
     if (!host || host === "localhost" || host.endsWith(".localhost") ||
         host.endsWith(".local") || host.endsWith(".internal") ||
-        host.endsWith(".test") || host.endsWith(".invalid")) return null;
-    if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || host.includes(":")) return null;
+        host.endsWith(".test") || host.endsWith(".invalid") ||
+        host.endsWith(".lan") || host.endsWith(".home.arpa") ||
+        host.endsWith(".intranet") || host.endsWith(".private")) return null;
+    // Reject alternate numeric IPv4 spellings in addition to normal dotted IPv4.
+    if (/^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(host) ||
+        /^(?:0x[0-9a-f]+|[0-9]+)(?:\\.(?:0x[0-9a-f]+|[0-9]+)){0,3}$/i.test(host) ||
+        host.includes(":")) return null;
     return url;
   } catch {
     return null;
@@ -59,7 +64,7 @@ function parseResults(html, searchQuery) {
     const parsedUrl = safePublicUrl(href);
     const title = clean(match[2]);
     const snippet = clean(snippets[index]?.[2] || "");
-    if (!parsedUrl || !title || !snippet) return null;
+    if (!parsedUrl || !title) return null;
     const dateMatch = (match[1] + " " + match[2]).match(/(?:published|updated|date)[^>]*(?:datetime|content)=(?:"([^"]+)"|'([^']+)')/i);
     return { url: parsedUrl.href, title: title.slice(0, 240), snippet: snippet.slice(0, 1200), searchQuery, provider: "duckduckgo", publishedAt: parsePublishedDate(dateMatch?.[1] || dateMatch?.[2]) };
   }).filter(Boolean);
