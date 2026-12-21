@@ -60,11 +60,11 @@ function parseResults(html, searchQuery) {
 function xmlValue(block, name) {
   const match = block.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + name + ">", "i"));
   if (!match) return "";
-  return clean(match[1].replace(/^<!\\[CDATA\\[|\\]\\]>$/g, ""));
+  return clean(match[1].replace(/^<!\[CDATA\[|\]\]>$/g, ""));
 }
 
 function parseRssResults(xml, searchQuery) {
-  return [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(match => {
+  return [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(match => {
     const item = match[1];
     const title = xmlValue(item, "title");
     const description = xmlValue(item, "description");
@@ -198,7 +198,7 @@ export async function onRequestPost({ request, env }) {
     for (const result of responses.flat()) {
       const key = result.url.replace(/#.*$/, "").replace(/\/$/, "").toLowerCase();
       if (seen.has(key)) continue;
-      const domain = new URL(result.url).hostname.replace(/^www\\./, "");
+      const domain = new URL(result.url).hostname.replace(/^www\./, "");
       const domainCount = domainCounts.get(domain) || 0;
       if (domainCount >= 3) continue;
       seen.add(key);
