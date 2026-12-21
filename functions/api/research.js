@@ -215,7 +215,8 @@ export async function onRequestPost({ request, env }) {
     const evidence = enriched.map((source, index) => [
       "[" + (index + 1) + "] " + source.title,
       "URL: " + source.url,
-      "Search provider: " + source.provider,\n      "Search angle: " + source.searchQuery,
+      "Search provider: " + source.provider,
+      "Search angle: " + source.searchQuery,
       "Retrieval: " + source.retrieval,
       source.pageDescription ? "Page description: " + source.pageDescription : "",
       source.pageText ? "Retrieved page text: " + source.pageText : "Search-result summary: " + source.snippet
