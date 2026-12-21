@@ -147,6 +147,8 @@ test("web research retrieves bounded page evidence and summarizes only through t
     assert.equal(data.retrievedPageCount, 6);
     assert.equal(data.sources[0].retrieval, "full-page-excerpt");
     assert.equal(data.sources[0].pageTitle, "Retrieved source title");
+    assert.equal(data.sources[3].provider, "bing-rss");
+    assert.equal(data.sources[3].retrieval, "full-page-excerpt");
     assert.equal(data.engine, "diamond-core");
     assert.equal(sharedCalls.length, 1);
     assert.equal(sharedCalls[0].payload.mode, "intelligent");
