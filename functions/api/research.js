@@ -7,7 +7,7 @@ function clean(value) {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&nbsp;/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
@@ -17,8 +17,8 @@ function attribute(tag, name) {
 }
 
 function parseResults(html, searchQuery) {
-  const links = [...html.matchAll(/<a\\b([^>]*\\bclass=["'][^"']*\\bresult__a\\b[^"']*["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)];
-  const snippets = [...html.matchAll(/<a\\b([^>]*\\bclass=["'][^"']*\\bresult__snippet\\b[^"']*["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+  const links = [...html.matchAll(/<a\b([^>]*\bclass=["'][^"']*\bresult__a\b[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+  const snippets = [...html.matchAll(/<a\b([^>]*\bclass=["'][^"']*\bresult__snippet\b[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
   return links.map((match, index) => {
     let href = attribute(match[1], "href").replace(/&amp;/g, "&");
     try {
@@ -29,7 +29,7 @@ function parseResults(html, searchQuery) {
     }
     let parsedUrl;
     try { parsedUrl = new URL(href); } catch { return null; }
-    if (!["http:", "https:"].includes(parsedUrl.protocol) || /(^|\\.)duckduckgo\\.com$/i.test(parsedUrl.hostname)) return null;
+    if (!["http:", "https:"].includes(parsedUrl.protocol) || /(^|\.)duckduckgo\.com$/i.test(parsedUrl.hostname)) return null;
     const title = clean(match[2]);
     const snippet = clean(snippets[index]?.[2] || "");
     if (!title || !snippet) return null;
@@ -72,7 +72,7 @@ export async function onRequestPost({ request, env }) {
     const seen = new Set();
     const sources = [];
     for (const result of responses.flat()) {
-      const key = result.url.replace(/#.*$/, "").replace(/\\/$/, "").toLowerCase();
+      const key = result.url.replace(/#.*$/, "").replace(/\/$/, "").toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
       sources.push(result);
@@ -81,11 +81,11 @@ export async function onRequestPost({ request, env }) {
     if (!sources.length) return json({ error: "No useful search results were returned. Try a more specific phrase." }, 502);
 
     const evidence = sources.map((source, index) =>
-      "[" + (index + 1) + "] " + source.title + "\\n" +
-      "URL: " + source.url + "\\n" +
-      "Search angle: " + source.searchQuery + "\\n" +
+      "[" + (index + 1) + "] " + source.title + "\n" +
+      "URL: " + source.url + "\n" +
+      "Search angle: " + source.searchQuery + "\n" +
       "Search-result summary (not the full page): " + source.snippet
-    ).join("\\n\\n");
+    ).join("\n\n");
     const prompt = [
       "Research the user's question using the supplied web-search evidence.",
       "Write a useful, well-structured answer rather than a generic summary.",
@@ -96,7 +96,7 @@ export async function onRequestPost({ request, env }) {
       "User query: " + query,
       "Web-search evidence:",
       evidence
-    ].join("\\n\\n");
+    ].join("\n\n");
 
     const shared = await env.ASSISTANT.fetch("https://diamond-core-internal/ask", {
       method: "POST",
