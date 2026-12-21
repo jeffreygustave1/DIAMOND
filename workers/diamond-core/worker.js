@@ -14,7 +14,7 @@ const imagePattern = /^data:image\/(?:jpeg|png|webp);base64,/i;
 function responseText(value) {
   if (typeof value === "string") return clean(value);
   if (Array.isArray(value)) {
-    return value.map(part => typeof part === "string" ? part : clean(part?.text)).filter(Boolean).join("\\n").trim();
+    return value.map(part => typeof part === "string" ? part : clean(part?.text)).filter(Boolean).join("\n").trim();
   }
   return "";
 }
