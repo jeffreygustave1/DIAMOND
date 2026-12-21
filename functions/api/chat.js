@@ -58,9 +58,37 @@ export async function onRequestPost({ request, env }) {
       const textContent = String(last.content || "");
       last.content = [{ type:"text", text:textContent }, ...images.map(url => ({ type:"image_url", image_url:{ url } }))];
     }
-    const model = images.length ? "@cf/qwen/qwen3.8-27b" : "@cf/zai-org/glm-4.7-flash";
-    const result = await env.AI.run(model, { messages, max_tokens: 1400, temperature: 0.55, ...(images.length ? { reasoning_effort: responseMode === "think" ? "xhigh" : responseMode === "intelligent" ? "medium" : "low" } : {}) });
-    const answer = String(result?.response || result?.choices?.[0]?.message?.content || result?.output_text || "").trim();
+    let answer = "";
+    // Shared DIAMOND core: DiamondChat and DiamondSite use the same assistant Worker
+    // for standard requests. Keep the local model as a safe fallback for requests
+    // outside the shared endpoint's current limits (long prompts / multiple images).
+    const sharedEligible = Boolean(env.ASSISTANT && typeof env.ASSISTANT.fetch === "function")
+      && message.length + attachment.length + 40 <= 4000
+      && images.length <= 1
+      && (!images.length || images[0].length <= 4_000_000);
+    if (sharedEligible) {
+      const priorHistory = messages.filter(x => x.role === "user" || x.role === "assistant").slice(0, -1).slice(-8);
+      const shared = await env.ASSISTANT.fetch("https://diamondchat-internal/ask", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          message: message + (attachment ? "\n\nUser-provided attachment text:\n" + attachment : ""),
+          mode: ["auto","fast","think","intelligent","creative","precise"].includes(responseMode) ? responseMode : "auto",
+          history: priorHistory,
+          memory: (memoryRows.results || []).map(x => String(x.content).slice(0, 500)),
+          screenshotAttached: images.length === 1,
+          screenImage: images[0] || ""
+        })
+      });
+      let data = {};
+      try { data = await shared.json(); } catch {}
+      if (!shared.ok) throw new Error(data?.error || "The shared DIAMOND engine is temporarily unavailable.");
+      answer = String(data?.answer || "").trim();
+    } else {
+      const model = images.length ? "@cf/qwen/qwen3.8-27b" : "@cf/zai-org/glm-4.7-flash";
+      const result = await env.AI.run(model, { messages, max_tokens: 1400, temperature: 0.55, ...(images.length ? { reasoning_effort: responseMode === "think" ? "xhigh" : responseMode === "intelligent" ? "medium" : "low" } : {}) });
+      answer = String(result?.response || result?.choices?.[0]?.message?.content || result?.output_text || "").trim();
+    }
     if (!answer) throw new Error("The AI model returned an empty answer.");
     const savedAt = new Date().toISOString();
     await env.DB.prepare("INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,"assistant",answer,savedAt).run();
