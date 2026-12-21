@@ -63,7 +63,7 @@ export async function onRequestPost({ request, env }) {
     // for standard requests. Keep the local model as a safe fallback for requests
     // outside the shared endpoint's current limits (long prompts / multiple images).
     const sharedEligible = Boolean(env.ASSISTANT && typeof env.ASSISTANT.fetch === "function")
-      && message.length <= 4000
+      && message.length + attachment.length + 40 <= 4000
       && images.length <= 1
       && (!images.length || images[0].length <= 4_000_000);
     if (sharedEligible) {
@@ -72,7 +72,7 @@ export async function onRequestPost({ request, env }) {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          message: message + (attachment ? "\\n\\nUser-provided attachment text:\\n" + attachment : ""),
+          message: message + (attachment ? "\n\nUser-provided attachment text:\n" + attachment : ""),
           mode: ["auto","fast","think","intelligent","creative","precise"].includes(responseMode) ? responseMode : "auto",
           history: priorHistory,
           memory: (memoryRows.results || []).map(x => String(x.content).slice(0, 500)),
