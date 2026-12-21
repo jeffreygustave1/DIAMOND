@@ -9,7 +9,3 @@ binding = "AI"
 binding = "DB"
 database_name = "diamondchat-data"
 database_id = "dbefe934-ead5-4c1c-8dc2-74632875b8cb"
-
-[[services]]
-binding = "ASSISTANT"
-service = "diamondsite-assistant"
