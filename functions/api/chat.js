@@ -3,7 +3,7 @@ export async function onRequestPost({ request, env }) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
   const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers });
   try {
-    if (!env.DB || !env.AI) return json({ error: "DIAMOND services are not configured yet." }, 503);
+    if (!env.DB) return json({ error: "DIAMOND storage is not configured yet." }, 503);
     const body = await request.json();
     const ownerId = await getSessionOwner(request,env);
     if (!ownerId) return json({ error: "Your guest session expired. Refresh the page to start a new workspace." }, 401);
@@ -22,7 +22,6 @@ export async function onRequestPost({ request, env }) {
     }
     if (forgetMatch) await env.DB.prepare("DELETE FROM user_memories WHERE owner_id=? AND lower(content) LIKE lower(?)").bind(ownerId,"%"+forgetMatch[1].trim()+"%").run();
     const memoryRows = await env.DB.prepare("SELECT content FROM user_memories WHERE owner_id=? ORDER BY updated_at DESC LIMIT 60").bind(ownerId).all();
-    const savedMemories = (memoryRows.results || []).map(x => "- " + x.content).join("\n");
     const id = String(body.conversationId || crypto.randomUUID()).slice(0, 80);
     const now = new Date().toISOString();
     const title = message.replace(/\s+/g, " ").slice(0, 72);
@@ -32,33 +31,54 @@ export async function onRequestPost({ request, env }) {
     await env.DB.prepare("UPDATE conversations SET updated_at=? WHERE id=? AND owner_id=?").bind(now,id,ownerId).run();
     await env.DB.prepare("INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,"user",message,now).run();
     const rows = await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 16").bind(id).all();
-    const messages = (rows.results || []).reverse().map(x => ({ role:x.role, content:x.content }));
-    messages.unshift({ role:"system", content:"You are DIAMOND, a helpful personal AI workspace assistant. Answer the user’s actual question directly and naturally. Do not give generic interface instructions unless asked. Be honest about capabilities and never claim to access files, websites, integrations, or external accounts unless they are actually available in this request. You can analyze photos attached to the current message. Video attachments are represented by a few sampled still frames; you do not receive their audio. Plug-ins are not connected yet. Do not claim to commit code or change external accounts. Use readable Markdown. Use readable Markdown. You have persistent DIAMOND memory: when the user explicitly asks you to remember or save a fact, confirm it was saved; when asked what you remember, summarize only the supplied saved memories; never claim you saved something unless the memory is present in the supplied list. Do not save sensitive personal information such as health, religion, political beliefs, sexuality, or secrets." });
-    if (savedMemories) messages.unshift({ role:"system", content:"DIAMOND SAVED USER MEMORIES (persistent across chats; use when relevant, do not claim to remember anything not listed):\n"+savedMemories });
+    const history = (rows.results || []).reverse()
+      .filter(x => x.role === "user" || x.role === "assistant")
+      .slice(0, -1)
+      .slice(-8)
+      .map(x => ({ role: x.role, content: String(x.content || "").slice(0, 6000) }));
     const responseMode = String(body.responseMode || "auto").toLowerCase();
-    const modeInstructions = {
-      auto: "Answer naturally. Choose an appropriate level of detail for the request.",
-      think: "Take extra care to analyze the request, check assumptions, consider edge cases, and verify the answer before responding. Do not reveal private chain-of-thought; provide a concise explanation of the key reasoning and conclusion.",
-      intelligent: "Prioritize accuracy, context awareness, practical usefulness, and clear organization. Ask a focused clarification only when essential.",
-      fast: "Give a direct, concise answer. Avoid unnecessary background unless it is needed for correctness.",
-      creative: "Use imaginative, original approaches while keeping factual claims clearly distinguished from ideas."
-    };
-    messages.unshift({ role:"system", content: modeInstructions[responseMode] || modeInstructions.auto });
     const attachment = String(body.attachmentText || "").slice(0,12000);
-    if (attachment && messages.length) messages[messages.length-1].content += "\n\nUser-provided attachment text:\n" + attachment;
-    const images = Array.isArray(body.images) ? body.images.slice(0,4) : [];
+    const rawImages = Array.isArray(body.images) ? body.images : [];
+    if (rawImages.length > 4) return json({ error: "Choose up to four images per message." }, 413);
+    const images = rawImages.slice();
     let totalImageChars = 0;
     for (const image of images) {
-      if (typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(image)) return json({ error:"One of the attached images is not a supported JPEG, PNG, or WebP image." },400);
+      if (typeof image !== "string" || !/^data:image\\/(jpeg|png|webp);base64,/i.test(image)) {
+        return json({ error:"One of the attached images is not a supported JPEG, PNG, or WebP image." },400);
+      }
       totalImageChars += image.length;
     }
-    if (totalImageChars > 14_000_000) return json({ error:"The selected media is too large. Please choose fewer or smaller images." },413);
-    if (images.length) {
-      const last = messages[messages.length-1];
-      const textContent = String(last.content || "");
-      last.content = [{ type:"text", text:textContent }, ...images.map(url => ({ type:"image_url", image_url:{ url } }))];
+    const screenShareActive = body.screenShareActive === true;
+    const screenImage = screenShareActive && typeof body.screenImage === "string" ? body.screenImage : "";
+    if (screenImage && !/^data:image\\/(jpeg|png|webp);base64,/i.test(screenImage)) {
+      return json({ error:"The shared screen image format is not supported." },400);
+    }
+    if (screenImage && !images.includes(screenImage)) totalImageChars += screenImage.length;
+    if (totalImageChars > 14000000) return json({ error:"The selected media is too large. Please choose fewer or smaller images." },413);
+    if (!env.ASSISTANT || typeof env.ASSISTANT.fetch !== "function") {
+      return json({ error:"The shared DIAMOND engine is not connected to this environment." },503);
     }
     let answer = "";
+    const shared = await env.ASSISTANT.fetch("https://diamond-core-internal/ask", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        message: message + (attachment ? "\\n\\nUser-provided attachment text:\\n" + attachment : ""),
+        mode: ["auto","fast","think","intelligent","creative","precise"].includes(responseMode) ? responseMode : "auto",
+        history,
+        memory: (memoryRows.results || []).map(x => String(x.content).slice(0, 500)),
+        images,
+        screenshotAttached: images.length > 0,
+        screenShareActive,
+        screenImage,
+        screenContext: screenShareActive && typeof body.screenContext === "string" ? body.screenContext.slice(0,1800) : ""
+      })
+    });
+    let sharedData = {};
+    try { sharedData = await shared.json(); } catch {}
+    if (!shared.ok) return json({ error: sharedData?.error || "The shared DIAMOND engine is temporarily unavailable." }, shared.status);
+    answer = String(sharedData?.answer || "").trim();
+
     // Shared DIAMOND core: DiamondChat and DiamondSite use the same assistant Worker
     // for standard requests. Keep the local model as a safe fallback for requests
     // outside the shared endpoint's current limits (long prompts / multiple images).
