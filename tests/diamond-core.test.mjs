@@ -101,7 +101,7 @@ test("web research retrieves bounded page evidence and summarizes only through t
     const target = String(url);
     if (target.includes("www.bing.com/search")) {
       bingCalls.push(target);
-      return new Response(`<rss><channel><item><title>Bing source one</title><link>https://www.bing.com/news/apiclick.aspx?url=https%3A%2F%2Fbing-one.example%2Fstory</link><description>Bing evidence one</description></item><item><title>Bing source two</title><link>https://bing-two.example/report</link><description>Bing evidence two</description></item></channel></rss>`, { status: 200, headers: { "content-type": "application/rss+xml" } });
+      return new Response(`<rss><channel><item><title>Bing source one</title><link>https://www.bing.com/news/apiclick.aspx?url=https%3A%2F%2Fbing-one.example%2Fstory</link><description>Bing evidence one</description><pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate></item><item><title>Bing source two</title><link>https://bing-two.example/report</link><description>Bing evidence two</description></item></channel></rss>`, { status: 200, headers: { "content-type": "application/rss+xml" } });
     }
     if (target.includes("html.duckduckgo.com")) {
       searchCalls.push(target);
@@ -116,7 +116,7 @@ test("web research retrieves bounded page evidence and summarizes only through t
     }
     pageCalls.push({ url: target, options });
     return new Response(
-      '<html><head><title>Retrieved source title</title><meta name="description" content="Page description"></head><body><nav>Navigation</nav><main><h1>Primary finding</h1><p>Full page evidence is more detailed than the search snippet.</p><script>ignore this</script></main></body></html>',
+      '<html><head><title>Retrieved source title</title><meta name="description" content="Page description"><meta property="article:published_time" content="2026-12-20T10:00:00Z"></head><body><nav>Navigation</nav><main><h1>Primary finding</h1><p>Full page evidence is more detailed than the search snippet.</p><script>ignore this</script></main></body></html>',
       { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }
     );
   };
@@ -147,6 +147,7 @@ test("web research retrieves bounded page evidence and summarizes only through t
     assert.equal(data.retrievedPageCount, 6);
     assert.equal(data.sources[0].retrieval, "full-page-excerpt");
     assert.equal(data.sources[0].pageTitle, "Retrieved source title");
+    assert.equal(data.sources[0].publishedAt, "2026-12-20T10:00:00.000Z");
     assert.equal(data.sources[3].provider, "bing-rss");
     assert.equal(data.sources[3].retrieval, "full-page-excerpt");
     assert.equal(data.engine, "diamond-core");
@@ -192,6 +193,50 @@ test("web research refuses unsafe source URLs and still returns search evidence"
     assert.equal(response.status, 200);
     assert.equal(calls.some(url => url.includes("127.0.0.1")), false);
     assert.equal(data.sources.some(source => source.url.includes("127.0.0.1")), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("time-sensitive research adds a freshness search angle and exposes verified dates", async () => {
+  const originalFetch = globalThis.fetch;
+  const searchCalls = [];
+  let sharedPrompt = "";
+  globalThis.fetch = async url => {
+    const target = String(url);
+    if (target.includes("html.duckduckgo.com")) {
+      searchCalls.push(target);
+      return new Response(
+        '<a class="result__a" href="https://fresh' + searchCalls.length + '.example/story">Fresh source</a><a class="result__snippet">Recent source excerpt</a>',
+        { status: 200, headers: { "content-type": "text/html" } }
+      );
+    }
+    if (target.includes("www.bing.com/search")) {
+      return new Response("<rss><channel></channel></rss>", { status: 200, headers: { "content-type": "application/rss+xml" } });
+    }
+    return new Response('<html><head><title>Fresh page</title><meta property="article:published_time" content="2026-12-19T12:00:00Z"></head><main><p>Current evidence.</p></main></html>', {
+      status: 200, headers: { "content-type": "text/html" }
+    });
+  };
+  try {
+    const response = await researchRequest({
+      request: new Request("https://diamondchat.test/api/research", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "latest AI search developments" })
+      }),
+      env: { ASSISTANT: { async fetch(url, options) {
+        sharedPrompt = JSON.parse(options.body).message;
+        return Response.json({ answer: "Fresh research [1]." });
+      } } }
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(searchCalls.length, 4);
+    assert.equal(data.sources[0].publishedAt, "2026-12-19T12:00:00.000Z");
+    assert.match(sharedPrompt, /Check publication and update dates/);
+    assert.match(sharedPrompt, /Published: 2026-12-19T12:00:00.000Z/);
   } finally {
     globalThis.fetch = originalFetch;
   }
