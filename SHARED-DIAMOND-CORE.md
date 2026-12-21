@@ -19,7 +19,7 @@ Cloudflare Workers Builds is connected to this GitHub repository and watches `ma
 - Pull request / branch previews deploy to `diamondsite-assistant-dev`.
 - Both DiamondChat and DiamondSite already bind to these same production/preview Worker names, so they receive the current engine without separate AI deployments.
 - Build validation runs `npm test && npm run check` before deployment.
-- Worker source changes should be made in `workers/diamond-core/worker.js`. Do not add a second model implementation to a product frontend.
+- Worker source changes should be made in `workers/diamond-core/worker.js`. Do not add a second model implementation to a product frontend. An integration test also fails if DiamondChat is changed to call a local Workers AI model instead of the shared service binding.
 
 A frontend's own Pages deployment is still needed when its UI or request adapter changes. Shared intelligence changes do not require separate AI changes in each product.
 
