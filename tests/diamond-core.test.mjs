@@ -171,7 +171,12 @@ test("web research refuses unsafe source URLs and still returns search evidence"
     if (target.includes("html.duckduckgo.com")) {
       const index = calls.filter(item => item.includes("html.duckduckgo.com")).length;
       return new Response(
-        '<a class="result__a" href="http://127.0.0.1/admin">Unsafe result</a><a class="result__snippet">Unsafe snippet</a>' +
+        '<a class="result__a" href="http://127.0.0.1/admin">Unsafe loopback</a><a class="result__snippet">Unsafe</a>' +
+        '<a class="result__a" href="http://2130706433/admin">Unsafe integer IPv4</a><a class="result__snippet">Unsafe</a>' +
+        '<a class="result__a" href="http://0x7f000001/admin">Unsafe hexadecimal IPv4</a><a class="result__snippet">Unsafe</a>' +
+        '<a class="result__a" href="http://0177.0.0.1/admin">Unsafe octal IPv4</a><a class="result__snippet">Unsafe</a>' +
+        '<a class="result__a" href="http://router.local/admin">Unsafe local domain</a><a class="result__snippet">Unsafe</a>' +
+        '<a class="result__a" href="http://service.internal/admin">Unsafe internal domain</a><a class="result__snippet">Unsafe</a>' +
         '<a class="result__a" href="https://safe' + index + '.example/page">Safe result ' + index + '</a><a class="result__snippet">Safe snippet</a>',
         { status: 200, headers: { "content-type": "text/html" } }
       );
@@ -191,8 +196,8 @@ test("web research refuses unsafe source URLs and still returns search evidence"
     });
     const data = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(calls.some(url => url.includes("127.0.0.1")), false);
-    assert.equal(data.sources.some(source => source.url.includes("127.0.0.1")), false);
+    assert.equal(calls.some(url => /127\\.0\\.0\\.1|2130706433|0x7f000001|0177\\.0\\.0\\.1|router\\.local|service\\.internal/i.test(url)), false);
+    assert.equal(data.sources.some(source => /127\\.0\\.0\\.1|2130706433|0x7f000001|0177\\.0\\.0\\.1|router\\.local|service\\.internal/i.test(source.url)), false);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -237,6 +242,48 @@ test("time-sensitive research adds a freshness search angle and exposes verified
     assert.equal(data.sources[0].publishedAt, "2026-12-19T12:00:00.000Z");
     assert.match(sharedPrompt, /Check publication and update dates/);
     assert.match(sharedPrompt, /Published: 2026-12-19T12:00:00.000Z/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("keeps valid search results even when a provider omits the snippet", async () => {
+  const originalFetch = globalThis.fetch;
+  const sharedCalls = [];
+  globalThis.fetch = async url => {
+    const target = String(url);
+    if (target.includes("html.duckduckgo.com")) {
+      return new Response('<a class="result__a" href="https://snippetless.example/article">A result without a snippet</a>', {
+        status: 200, headers: { "content-type": "text/html" }
+      });
+    }
+    if (target.includes("www.bing.com/search")) {
+      return new Response("<rss><channel></channel></rss>", {
+        status: 200, headers: { "content-type": "application/rss+xml" }
+      });
+    }
+    return new Response("<html><title>Snippetless source</title><main><p>Retrieved evidence.</p></main></html>", {
+      status: 200, headers: { "content-type": "text/html" }
+    });
+  };
+  try {
+    const response = await researchRequest({
+      request: new Request("https://diamondchat.test/api/research", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "snippetless research" })
+      }),
+      env: { ASSISTANT: { async fetch(url, options) {
+        sharedCalls.push(JSON.parse(options.body));
+        return Response.json({ answer: "Evidence answer [1]." });
+      } } }
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.sourceCount, 1);
+    assert.equal(data.sources[0].url, "https://snippetless.example/article");
+    assert.equal(data.retrievedPageCount, 1);
+    assert.equal(sharedCalls.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }
