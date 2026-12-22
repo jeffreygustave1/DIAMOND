@@ -1,0 +1,67 @@
+/* Shared DiamondChat logo fit rules.
+   Each integration sizes its own frame; the original animated GIF scales inside that frame.
+   Preserve the source aspect ratio, transparency and animation. */
+img[src*="/api/brand-logo"]{
+  display:block!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  filter:none!important;
+}
+.gem:has(> img[src*="/api/brand-logo"]){
+  display:grid!important;
+  place-items:center!important;
+  min-width:0!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.gem > img[src*="/api/brand-logo"]{
+  width:100%!important;
+  height:100%!important;
+  position:static!important;
+  transform:none!important;
+}
+.ai-launch{
+  position:relative!important;
+  display:grid!important;
+  place-items:center!important;
+  overflow:hidden!important;
+}
+.ai-launch > img[src*="/api/brand-logo"]{
+  position:absolute!important;
+  inset:4px!important;
+  width:calc(100% - 8px)!important;
+  height:calc(100% - 8px)!important;
+  max-width:calc(100% - 8px)!important;
+  max-height:calc(100% - 8px)!important;
+  transform:none!important;
+  pointer-events:none!important;
+}
+.ai-spark{
+  display:grid!important;
+  place-items:center!important;
+  overflow:hidden!important;
+}
+.ai-spark > img[src*="/api/brand-logo"]{
+  width:calc(100% - 6px)!important;
+  height:calc(100% - 6px)!important;
+  max-width:calc(100% - 6px)!important;
+  max-height:calc(100% - 6px)!important;
+  object-fit:contain!important;
+}
+.app-logo-chat[src*="/api/brand-logo"]{
+  width:min(100%,32px)!important;
+  height:auto!important;
+  max-width:32px!important;
+  max-height:32px!important;
+  aspect-ratio:16/9;
+  object-fit:contain!important;
+}
+@media(prefers-reduced-motion:reduce){
+  img[src*="/api/brand-logo"]{animation:none!important}
+}
