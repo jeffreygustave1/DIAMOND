@@ -15,6 +15,8 @@ img[src*=".gif?"]{
 }
 
 /* Fill the logo's own responsive slot, while preserving each GIF's aspect ratio. */
+img.gem[src*=".gif"],
+.browser-brand img[src*=".gif"],
 .gem img[src*=".gif"],
 .brand-gem-image[src*=".gif"],
 .landing-support-gem[src*=".gif"],
