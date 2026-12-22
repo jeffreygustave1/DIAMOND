@@ -8,6 +8,8 @@ This repository is the single source of truth for DIAMOND's shared intelligence.
 - Preview engine: Cloudflare Worker `diamondsite-assistant-dev`.
 - DiamondChat calls the shared Worker through its `ASSISTANT` service binding.
 - DiamondSite calls the same Worker through its `ASSISTANT` service binding.
+- Diamond Lounge routes its assistant text and image-understanding requests through the same Worker; its search/research adapter and image-generation tool remain product-specific.
+- Diamond Bot website-support widgets route generated replies through the same Worker while retaining per-site identity, moderation limits, conversations, and usage accounting.
 - Future websites should integrate with this engine rather than copying model prompts, model routing, or vision logic into a separate backend.
 
 Product-specific interfaces, accounts, memory stores, search indexes, browser tools, and specialist context may remain separate. Shared reasoning, response modes, vision handling, safety rules, and model selection belong here and should be changed only in this core.
@@ -36,7 +38,7 @@ POST `/ask` JSON:
 - `screenshotAttached`: explicit signal for an attached screenshot.
 - `screenContext`: optional context used only when image/screen permission is explicitly enabled.
 
-GET `/health` returns the deployed engine version and capabilities.
+GET `/health` returns the deployed engine version and capabilities. The internal `/ask` contract also accepts an optional bounded `systemContext` string for product-specific instructions and retrieved evidence; product adapters remain responsible for labeling untrusted content.
 
 ## Adding another website
 

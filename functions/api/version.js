@@ -1,10 +1,10 @@
-const RELEASE = "2026.12.21.2";
+const RELEASE = "2026.12.21.3";
 
 export async function onRequestGet() {
   return Response.json({
     product: "DiamondChat",
     release: RELEASE,
-    engineVersion: "2026.12.21.2",
+    engineVersion: "2026.12.21.3",
     sharedAssistant: "diamondsite-assistant",
     logo: "https://diamondchat.pages.dev/api/brand-logo",
     compatibility: 1
