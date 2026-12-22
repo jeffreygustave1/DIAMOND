@@ -20,7 +20,7 @@ export async function onRequestPost({ request, env }) {
     if (!profileResponse.ok) return json({ error: "DIAMOND could not verify this account. Please sign in again." }, 401);
     const profile = await profileResponse.json();
     const sub = String(profile.sub || "");
-    const diamondId = String(profile[DIAMOND_ID_CLAIM] || "");
+    const diamondId = String(profile[DIAMOND_ID_CLAIM] || profile.preferred_username || "");
     if (!sub || !/^[A-Za-z0-9._-]{3,32}$/.test(diamondId)) {
       return json({ error: "This DIAMOND account does not have a valid DIAMOND ID." }, 401);
     }
