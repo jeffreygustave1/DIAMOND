@@ -1,14 +1,19 @@
 {
   "id": "/",
-  "name": "Diamond AI",
-  "short_name": "DIAMOND AI",
-  "description": "Diamond AI personal AI workspace",
+  "name": "DiamondChat",
+  "short_name": "DiamondChat",
+  "description": "DiamondChat AI workspace",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#11100f",
   "theme_color": "#11100f",
   "icons": [
-    {"src": "/diamond-logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+    {
+      "src": "/diamond-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }
