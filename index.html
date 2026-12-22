@@ -22,30 +22,10 @@
 @media(max-width:720px){.sidebar-hide,.sidebar-show{display:none!important}}
 
 
-/* DIAMOND logo: restore the original breathing halo and independent sparkle twinkles. */
-.gem{isolation:isolate}
-.gem img{position:relative;z-index:1;animation:diamondBreathing 3.8s ease-in-out infinite;transform-origin:50% 50%}
-.gem::before,.gem::after{content:"✦";position:absolute;z-index:2;pointer-events:none;color:#e8f7ff;text-shadow:0 0 4px #fff,0 0 9px #9edcff,0 0 17px #58baff;opacity:0;line-height:1}
-.gem::before{font-size:10px;right:-3px;top:0;animation:diamondTwinkle 2.7s ease-in-out infinite}
-.gem::after{content:"✧";font-size:13px;left:-5px;bottom:0;animation:diamondTwinkle 3.1s ease-in-out .9s infinite}
-@keyframes diamondBreathing{
-  0%,100%{filter:drop-shadow(0 0 2px rgba(180,224,255,.42)) drop-shadow(0 0 5px rgba(91,177,255,.28));}
-  50%{filter:drop-shadow(0 0 5px rgba(232,248,255,.95)) drop-shadow(0 0 11px rgba(111,194,255,.82)) drop-shadow(0 0 19px rgba(69,151,255,.48));}
-}
-@keyframes diamondTwinkle{
-  0%,100%{opacity:0;transform:scale(.45) rotate(-18deg)}
-  38%{opacity:.95;transform:scale(1.12) rotate(12deg)}
-  54%{opacity:.28;transform:scale(.75) rotate(24deg)}
-  68%{opacity:1;transform:scale(1.22) rotate(0deg)}
-}
-@media(prefers-reduced-motion:reduce){
-  .gem img,.gem::before,.gem::after{animation:none!important}
-  .gem img{filter:drop-shadow(0 0 6px rgba(140,205,255,.65))}
-}
-
-/* DiamondChat logo: preserve the supplied animated GIF exactly, with no added effects. */
-.gem{isolation:auto}
-.gem img{position:relative;z-index:auto;animation:none!important;filter:none!important;box-shadow:none!important}
+/* DiamondChat logo: no border, outline, glow, shadow, haze, or decorative overlays. Keep the original GIF animation untouched. */
+.gem,.gem img{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;filter:none!important}
+.gem{isolation:auto;border-radius:0!important;overflow:visible}
+.gem img{display:block;position:relative;z-index:auto;animation:none!important;object-fit:contain}
 .gem::before,.gem::after{content:none!important;display:none!important}
 
 </style>
