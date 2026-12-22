@@ -1,0 +1,86 @@
+import { getSession, createAccountSession, sessionCookie, hashSecret } from "../_auth.js";
+import { json, sameOrigin, passwordHash } from "./_shared.js";
+
+const USERINFO_URL = "https://diamondbot.pages.dev/api/auth/oauth2/userinfo";
+const DIAMOND_ID_CLAIM = "https://diamondbot.pages.dev/claims/diamond_id";
+
+export async function onRequestPost({ request, env }) {
+  if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
+  if (!env.DB) return json({ error: "Account storage is unavailable." }, 503);
+
+  try {
+    const body = await request.json();
+    const accessToken = String(body.accessToken || "");
+    if (!/^[A-Za-z0-9_-]{24,256}$/.test(accessToken)) return json({ error: "A valid DIAMOND access token is required." }, 400);
+
+    const profileResponse = await fetch(USERINFO_URL, {
+      headers: { authorization: `Bearer ${accessToken}` },
+      cf: { cacheTtl: 0 },
+    });
+    if (!profileResponse.ok) return json({ error: "DIAMOND could not verify this account. Please sign in again." }, 401);
+    const profile = await profileResponse.json();
+    const sub = String(profile.sub || "");
+    const diamondId = String(profile[DIAMOND_ID_CLAIM] || "");
+    if (!sub || !/^[A-Za-z0-9._-]{3,32}$/.test(diamondId)) {
+      return json({ error: "This DIAMOND account does not have a valid DIAMOND ID." }, 401);
+    }
+
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS diamond_identity_links (
+      sub TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL UNIQUE,
+      diamond_id TEXT NOT NULL,
+      linked_at TEXT NOT NULL
+    )`).run();
+
+    const oldSession = await getSession(request, env);
+    const link = await env.DB.prepare("SELECT user_id, diamond_id FROM diamond_identity_links WHERE sub=?").bind(sub).first();
+    if (link && oldSession?.user_id && oldSession.user_id !== link.user_id) {
+      return json({ error: "This DIAMOND ID is already linked to a different DiamondChat account. Sign out of the current account before continuing." }, 409);
+    }
+
+    let userId = link?.user_id || oldSession?.user_id || "";
+    if (!userId) {
+      const syntheticEmail = `diamond-${(await hashSecret(sub)).slice(0, 48)}@identity.invalid`;
+      const existingUser = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(syntheticEmail).first();
+      userId = existingUser?.id || crypto.randomUUID();
+      if (!existingUser) {
+        const randomPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}`;
+        const derived = await passwordHash(randomPassword);
+        const now = new Date().toISOString();
+        await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,?,?,?)")
+          .bind(userId, syntheticEmail, derived.hash, derived.salt, now, now).run();
+      }
+    }
+
+    if (!link) {
+      await env.DB.prepare("INSERT INTO diamond_identity_links (sub,user_id,diamond_id,linked_at) VALUES (?,?,?,?)")
+        .bind(sub, userId, diamondId, new Date().toISOString()).run();
+    } else if (link.diamond_id !== diamondId) {
+      await env.DB.prepare("UPDATE diamond_identity_links SET diamond_id=? WHERE sub=?").bind(diamondId, sub).run();
+    }
+
+    if (oldSession && !oldSession.user_id) {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE conversations SET owner_id=? WHERE owner_id=?").bind(userId, oldSession.owner_id),
+        env.DB.prepare("UPDATE library_items SET owner_id=? WHERE owner_id=?").bind(userId, oldSession.owner_id),
+        env.DB.prepare("DELETE FROM guest_sessions WHERE token_hash=?").bind(oldSession.token_hash),
+      ]);
+    } else if (oldSession) {
+      await env.DB.prepare("DELETE FROM guest_sessions WHERE token_hash=?").bind(oldSession.token_hash).run();
+    }
+
+    const session = await createAccountSession(env, userId);
+    return json({
+      ok: true,
+      authenticated: true,
+      provider: "diamond",
+      diamondId,
+      name: String(profile.name || diamondId),
+    }, 200, { "set-cookie": sessionCookie(session.token, 2592000) });
+  } catch (error) {
+    if (/unique|constraint/i.test(String(error?.message || error))) {
+      return json({ error: "This DIAMOND ID or DiamondChat account is already linked elsewhere." }, 409);
+    }
+    return json({ error: "Could not connect this DIAMOND ID to DiamondChat. Please try again." }, 500);
+  }
+}
