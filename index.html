@@ -97,7 +97,7 @@ function renderAccount(){
   $("accountTitle").textContent=authenticated?(accountDiamondId?"Your DIAMOND ID":"Your DIAMOND account"):"Member account";
   $("accountMessage").textContent=accountNotice||(authenticated?(accountDiamondId?"You are signed in with your DIAMOND ID. Your DiamondChat workspace is linked to this identity.":"You are signed in. Your cloud conversations and Library belong to this account."):"Use your DIAMOND ID across the Diamond ecosystem, or create a local email account.");
   $("accountEmail").disabled=authenticated;$("accountEmail").closest("label").hidden=!!accountDiamondId;
-  $("accountPassword").hidden=authenticated;$("accountPassword").closest("label").hidden=!!accountDiamondId;
+  $("accountPassword").hidden=authenticated;$("accountPassword").closest("label").hidden=authenticated;
   $("accountLogin").hidden=authenticated;$("accountRegister").hidden=authenticated;$("accountLogout").hidden=!authenticated;
   $("diamondIdButton").hidden=authenticated&&!!accountDiamondId;
 }
