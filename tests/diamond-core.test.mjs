@@ -340,3 +340,27 @@ test("keeps host-product context optional and subordinate to general-purpose ass
   assert.match(system, /Use DIAMOND product knowledge only when the request concerns DIAMOND/i);
   assert.match(system, /TRUSTED PRODUCT INTEGRATION CONTEXT/);
 });
+
+
+test("returns a correlation ID for successful requests", async () => {
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Hello" })
+  }), { AI: fakeAI().binding });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(data.requestId, /^[0-9a-f-]{36}$/i);
+  assert.equal(response.headers.get("x-request-id"), data.requestId);
+});
+
+test("rejects oversized request bodies before JSON parsing", async () => {
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-length": "20000001" },
+    body: "{}"
+  }), { AI: fakeAI().binding });
+  const data = await response.json();
+  assert.equal(response.status, 413);
+  assert.match(data.error, /too large/i);
+});
