@@ -310,3 +310,33 @@ test("keeps valid search results even when a provider omits the snippet", async 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("acts as a general-purpose assistant rather than limiting answers to the host website", async () => {
+  const ai = fakeAI();
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Explain photosynthesis and help me write a Python script", mode: "intelligent" })
+  }), { AI: ai.binding });
+  assert.equal(response.status, 200);
+  const system = ai.calls[0].options.messages[0].content;
+  assert.match(system, /full-spectrum assistant, not a website-only support bot/i);
+  assert.match(system, /Never reject or narrow a request merely because it is unrelated/i);
+  assert.match(system, /science, technology, history, education, mathematics, writing, programming/i);
+  assert.match(system, /product surface is context, not a topic restriction/i);
+  assert.match(system, /Do not pretend to have capabilities/i);
+});
+
+test("keeps host-product context optional and subordinate to general-purpose assistance", async () => {
+  const ai = fakeAI();
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "What causes ocean tides?", systemContext: "The current host is DiamondChat." })
+  }), { AI: ai.binding });
+  assert.equal(response.status, 200);
+  const system = ai.calls[0].options.messages[0].content;
+  assert.match(system, /Use DIAMOND product knowledge only when the request concerns DIAMOND/i);
+  assert.match(system, /TRUSTED PRODUCT INTEGRATION CONTEXT/);
+});

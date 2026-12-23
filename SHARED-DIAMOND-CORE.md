@@ -12,7 +12,7 @@ This repository is the single source of truth for DIAMOND's shared intelligence.
 - Diamond Bot website-support widgets route generated replies through the same Worker while retaining per-site identity, moderation limits, conversations, and usage accounting.
 - Future websites should integrate with this engine rather than copying model prompts, model routing, or vision logic into a separate backend.
 
-Product-specific interfaces, accounts, memory stores, search indexes, browser tools, and specialist context may remain separate. Shared reasoning, response modes, vision handling, safety rules, and model selection belong here and should be changed only in this core.
+Product-specific interfaces, accounts, memory stores, search indexes, browser tools, and specialist context may remain separate. Shared reasoning, response modes, vision handling, safety rules, and model selection belong here and should be changed only in this core. DIAMOND is a general-purpose assistant: being embedded in a website does not restrict its subject matter. Host-product context is optional and subordinate to the member's actual request. It should assist across general knowledge, education, writing, coding, mathematics, planning, analysis, creativity, and everyday questions, subject to the tools and evidence actually available.
 
 ## Automatic latest-version rollout
 
