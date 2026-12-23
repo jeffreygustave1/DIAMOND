@@ -9,3 +9,8 @@ binding = "AI"
 binding = "DB"
 database_name = "diamondchat-data"
 database_id = "dbefe934-ead5-4c1c-8dc2-74632875b8cb"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "diamondchat-preview"
+database_id = "f0300cc0-8021-4165-892c-6fefc9f000fb"
