@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("screen sharing requires an explicit user-activated getDisplayMedia call", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="plusScreen" aria-pressed="false"/);
+  assert.match(html, /async function startScreenShare\(\)/);
+  assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:5\},audio:false\}\)/);
+  assert.match(html, /Screen sharing was not allowed\. Nothing was captured\./);
+});
+
+test("screen sharing sends one captured frame only with explicit active state", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /async function captureScreenFrame\(\)/);
+  assert.match(html, /screenShareActive:!!screenImage,screenImage/);
+  assert.match(html, /One user-authorized screen frame captured at send time\./);
+  assert.match(html, /one frame is sent only when you send a message/);
+});
+
+test("screen sharing stops when the user toggles it off or browser permission ends", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /function stopScreenShare\(\)/);
+  assert.match(html, /track\.addEventListener\("ended",\(\)=>\{if\(screenShareStream===stream\)stopScreenShare\(\)\}/);
+  assert.match(html, /if\(screenShareStream\)\{stopScreenShare\(\);return\}/);
+});
+
+test("the chat request never claims screen access without a captured frame", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /screenShareActive:!!screenImage/);
+  assert.match(html, /if\(!screenImage\)\{stopScreenShare\(\)/);
+});
