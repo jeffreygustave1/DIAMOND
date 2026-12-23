@@ -110,3 +110,29 @@ test("request guard leaves unrelated routes unchanged", async () => {
   assert.equal(response.status, 200);
   assert.equal(continued, true);
 });
+
+test("research endpoint enforces its limit when Content-Length is absent", async () => {
+  let continued = false;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(16 * 1024 + 1));
+      controller.close();
+    }
+  });
+  const streamed = new Request("https://diamondchat.test/api/research", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "cookie": "diamond_guest=" + "a".repeat(43)
+    },
+    body: stream,
+    duplex: "half"
+  });
+  const response = await onRequest({
+    request: streamed,
+    env: sessionEnv(),
+    next: async () => { continued = true; return new Response("unexpected"); }
+  });
+  assert.equal(response.status, 413);
+  assert.equal(continued, false);
+});
