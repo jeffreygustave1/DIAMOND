@@ -54,13 +54,22 @@ export default {
       }, { headers });
     }
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers });
+    const requestId = crypto.randomUUID();
+    headers["X-Request-ID"] = requestId;
     const unavailable = (message = "DIAMOND is temporarily unavailable. Please try again shortly.", status = 503) =>
-      Response.json({ error: message, engine: "diamond-core", version: ENGINE_VERSION }, { status, headers });
+      Response.json({ error: message, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { status, headers });
     if (!env.AI) return unavailable("DIAMOND is not connected to its AI service right now.");
 
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > 20_000_000) return unavailable("Request is too large. Reduce the message or attached media.", 413);
     let body;
-    try { body = await request.json(); }
-    catch { return unavailable("DIAMOND received an invalid request.", 400); }
+    try {
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > 20_000_000) {
+        return unavailable("Request is too large. Reduce the message or attached media.", 413);
+      }
+      body = JSON.parse(rawBody);
+    } catch { return unavailable("DIAMOND received an invalid request.", 400); }
 
     const message = clean(body?.message);
     const requestedMode = clean(body?.mode).toLowerCase();
@@ -173,7 +182,7 @@ export default {
         answer = modelText(result);
       }
       return answer
-        ? Response.json({ answer, mode, engine: "diamond-core", version: ENGINE_VERSION }, { headers })
+        ? Response.json({ answer, mode, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { headers })
         : unavailable("DIAMOND's response service returned no text.", 502);
     } catch (error) {
       console.error("DIAMOND request failed", String(error?.message || error).slice(0, 300));
