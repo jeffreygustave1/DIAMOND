@@ -1,6 +1,9 @@
 import { getSessionOwner } from "./api/_auth.js";
 
-const MAX_RESEARCH_BODY_BYTES = 16 * 1024;
+const ROUTES = new Map([
+  ["/api/chat", { maxBytes: 20 * 1024 * 1024, label: "Chat" }],
+  ["/api/research", { maxBytes: 16 * 1024, label: "Research" }]
+]);
 
 function json(data, status, requestId) {
   return Response.json(data, {
@@ -12,9 +15,9 @@ function json(data, status, requestId) {
   });
 }
 
-async function bodyWithinLimit(request) {
+async function bodyWithinLimit(request, maxBytes) {
   const declaredLength = Number(request.headers.get("content-length") || 0);
-  if (declaredLength > MAX_RESEARCH_BODY_BYTES) return false;
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return false;
   if (!request.body) return true;
 
   const reader = request.clone().body.getReader();
@@ -24,7 +27,7 @@ async function bodyWithinLimit(request) {
       const { done, value } = await reader.read();
       if (done) return true;
       total += value.byteLength;
-      if (total > MAX_RESEARCH_BODY_BYTES) {
+      if (total > maxBytes) {
         await reader.cancel();
         return false;
       }
@@ -36,29 +39,32 @@ async function bodyWithinLimit(request) {
 
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/research" || request.method !== "POST") return next();
+  const policy = request.method === "POST" ? ROUTES.get(url.pathname) : null;
+  if (!policy) return next();
 
   const requestId = crypto.randomUUID();
   if (!env.DB) {
-    return json({ error: "Research workspace authentication is unavailable.", requestId }, 503, requestId);
+    return json({ error: policy.label + " workspace authentication is unavailable.", requestId }, 503, requestId);
   }
 
   let ownerId = null;
   try {
     ownerId = await getSessionOwner(request, env);
   } catch {
-    return json({ error: "Your research session could not be verified.", requestId }, 503, requestId);
+    return json({ error: "Your DIAMOND workspace session could not be verified.", requestId }, 503, requestId);
   }
   if (!ownerId) {
-    return json({ error: "Start or refresh your DIAMOND workspace before using research.", requestId }, 401, requestId);
+    return json({ error: "Start or refresh your DIAMOND workspace before continuing.", requestId }, 401, requestId);
   }
 
   try {
-    if (!(await bodyWithinLimit(request))) {
-      return json({ error: "Research request is too large. Keep it under 16 KB.", requestId }, 413, requestId);
+    if (!(await bodyWithinLimit(request, policy.maxBytes))) {
+      const limit = policy.maxBytes / (1024 * 1024);
+      const size = limit >= 1 ? limit + " MB" : (policy.maxBytes / 1024) + " KB";
+      return json({ error: policy.label + " request is too large. Keep it under " + size + ".", requestId }, 413, requestId);
     }
   } catch {
-    return json({ error: "The research request body could not be read.", requestId }, 400, requestId);
+    return json({ error: "The " + policy.label.toLowerCase() + " request body could not be read.", requestId }, 400, requestId);
   }
 
   const response = await next();
