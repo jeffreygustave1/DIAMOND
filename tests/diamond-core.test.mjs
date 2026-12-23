@@ -310,3 +310,26 @@ test("keeps valid search results even when a provider omits the snippet", async 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("returns a correlation ID for successful requests", async () => {
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Hello" })
+  }), { AI: fakeAI().binding });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(data.requestId, /^[0-9a-f-]{36}$/i);
+  assert.equal(response.headers.get("x-request-id"), data.requestId);
+});
+
+test("rejects oversized request bodies before JSON parsing", async () => {
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-length": "20000001" },
+    body: "{}"
+  }), { AI: fakeAI().binding });
+  const data = await response.json();
+  assert.equal(response.status, 413);
+  assert.match(data.error, /too large/i);
+});
