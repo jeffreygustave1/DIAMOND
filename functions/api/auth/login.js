@@ -17,5 +17,5 @@ export async function onRequestPost({request,env}){
     const session=await createAccountSession(env,user.id);
     await clearRateLimit(request,env,email,"login");
     return json({ok:true,authenticated:true,email:user.email},200,{"set-cookie":sessionCookie(session.token,2592000)});
-  }catch{return json({error:"Sign-in failed. Please try again."},500);}
+  }catch(error){if(/D1_ERROR.*(?:daily|limit|quota)|exceeded.*row read limit/i.test(String(error?.message||error)))return json({error:"DIAMOND account storage has reached its daily capacity. Please try again after midnight UTC."},503);return json({error:"Sign-in failed. Please try again."},500);}
 }
