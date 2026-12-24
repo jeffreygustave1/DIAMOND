@@ -230,6 +230,7 @@ test("chat explains permission-gated GitHub commits instead of refusing categori
   assert.equal(response.status,200);
   assert.match(assistantRequest.systemContext,/do not categorically refuse/i);
   assert.match(assistantRequest.systemContext,/explicitly approve the commit/i);
+  assert.match(assistantRequest.systemContext,/not yet configured for this deployment/i);
 });
 
 test("homepage exposes configured provider choices and persists response mode", async () => {

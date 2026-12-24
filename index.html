@@ -163,7 +163,7 @@ async function refreshGithubStatus(){
     $("githubConnect").disabled=!status.configured;
     $("githubConnect").hidden=!!status.connected;
     $("githubWorkspace").hidden=!status.connected;
-    if(!status.configured){$("githubStatus").textContent="GitHub connection needs OAuth credentials and a token-encryption key in Cloudflare settings.";return}
+    if(!status.configured){$("githubStatus").textContent="GitHub is not enabled yet. Configure GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, and GITHUB_TOKEN_ENCRYPTION_KEY in Cloudflare Pages, then register https://diamondchat.pages.dev/api/auth/github as the OAuth callback.";return}
     if(status.connected){
       $("githubStatus").textContent="Connected as @"+status.login+". Choose a repository and files to draft a change.";
       await loadGithubRepositories();
