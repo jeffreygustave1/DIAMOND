@@ -177,3 +177,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:n
 .filters button:is(.active,:hover){color:inherit!important;border-color:currentColor!important}
 .empty-state .primary-button{color:#2d739f!important}
 @media(forced-colors:active){:where(button,input[type="button"],input[type="submit"],a.primary-button,a.button,a.btn,[data-diamond-glass-button]){forced-color-adjust:auto}}
+
+/* DIAMOND disclosures stay functional without decorative arrow glyphs.
+   Do not hide directional controls (Back, Forward, media or carousel arrows).
+   Keep native details and single-select semantics, focus and keyboard use. */
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::marker{content:""}
+select:not([multiple]):is(:not([size]),[size="1"]){appearance:none;-webkit-appearance:none;-moz-appearance:none}
+:where([data-diamond-disclosure-chevron],.dropdown-chevron,.disclosure-chevron,.dropdown-arrow,.disclosure-arrow,.select-chevron,.select-arrow,.workspace-switcher > .chevron){display:none!important}
