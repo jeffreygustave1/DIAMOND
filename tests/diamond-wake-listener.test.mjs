@@ -37,4 +37,5 @@ test("composer integration does not auto-send, and gates by verified member",asy
  assert.match(html,/id="diamondWakeButton"[^>]*aria-pressed="false"/);
  assert.match(html,/DiamondWakeListener\.mount\(\{[\s\S]*?isMember:\(\)=>authenticated&&watchdogMemberVerified/);
  assert.match(html,/Voice command added\. Review your draft before sending/);
+ assert.match(html,/if\(action==="logout"\)\{watchdogMemberVerified=false;window\.diamondWakeWorkspace\?\.sync\(\)/);
 });

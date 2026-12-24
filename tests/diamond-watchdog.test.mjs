@@ -78,7 +78,7 @@ test('workspace integration immediately follows library and shares canonical ver
   assert.match(html,/id="watchdog"[^>]*aria-hidden="true" hidden disabled/);
   assert.match(html,/isMember:\(\)=>authenticated&&watchdogMemberVerified,hideWhenUnavailable:true/);
   assert.match(html,/watchdogMemberVerified=r\.ok&&d\?\.authenticated===true/);
-  assert.match(html,/if\(action==="logout"\)watchdogMemberVerified=false/);
+  assert.match(html,/if\(action==="logout"\)\{?watchdogMemberVerified=false/);
   assert.match(html,/window\.diamondWatchdogWorkspace\?\.syncEligibility\(\)/);
   const manifest=JSON.parse(await readFile(new URL('../diamond-watchdog-manifest.json',import.meta.url),'utf8'));
   assert.equal(manifest.version,version);
