@@ -1,4 +1,17 @@
-const ENGINE_VERSION = "2026.12.24.3";
+const ENGINE_VERSION = "2026.12.24.4";
+// Browser-visible labels and selectable mode policy belong to the same core that validates requests.
+// The current release remains open. A premium rollout must verify eligibility server-side before
+// enabling premiumOnly modes; never treat this public catalog or a browser flag as authentication.
+const MODE_CATALOG = Object.freeze([
+  { id: "auto", label: "Auto", description: "Balanced everyday answers", access: "free" },
+  { id: "think", label: "Think deeper", description: "More careful, step-by-step problem solving", access: "free" },
+  { id: "intelligent", label: "Intelligent", description: "Prioritize accuracy, context and useful detail", access: "free" },
+  { id: "fast", label: "Fast", description: "Short, direct answers", access: "free" },
+  { id: "creative", label: "Creative", description: "Explore imaginative approaches", access: "free" },
+  { id: "precise", label: "Precise", description: "Be exact and separate facts from uncertainty", access: "free" }
+]);
+const MODE_POLICY = Object.freeze({ revision: 1, premiumEnabled: false, entitlementAuthority: "authenticated-server-only" });
+
 const MAX_MESSAGE = 32000;
 const MAX_HISTORY_ITEMS = 8;
 const MAX_HISTORY_CHARS = 24000;
@@ -94,6 +107,8 @@ export default {
         engine: "diamond-core",
         version: ENGINE_VERSION,
         capabilities: { text: true, vision: true, multipleImages: true, sharedMemory: true },
+        modes: MODE_CATALOG,
+        modePolicy: MODE_POLICY,
         limits: { messageCharacters: MAX_MESSAGE, historyItems: MAX_HISTORY_ITEMS, images: MAX_IMAGES, totalImageCharacters: MAX_IMAGE_CHARS }
       }, { headers });
     }
@@ -116,7 +131,7 @@ export default {
 
     const message = clean(body?.message);
     const requestedMode = clean(body?.mode).toLowerCase();
-    const mode = ["auto", "fast", "think", "intelligent", "creative", "precise"].includes(requestedMode) ? requestedMode : "auto";
+    const mode = MODE_CATALOG.some(item => item.id === requestedMode) ? requestedMode : "auto";
     if (!message) return unavailable("Write a message first.", 400);
     if (message.length > MAX_MESSAGE) return unavailable("Message is too long. Keep it under 32,000 characters.", 413);
 

@@ -1,5 +1,7 @@
 (() => {
   const GIF = "https://diamondchat.pages.dev/diamondchat-original.gif";
+  const VERSION = "https://diamondchat.pages.dev/api/version";
+  let release = null;
   const css = document.createElement("style");
   css.textContent = `
     #sendMenu,.screen-share-menu{width:270px!important;min-width:270px!important;padding:7px!important;border:1px solid rgba(213,185,139,.38)!important;border-radius:16px!important;background:rgba(35,32,29,.98)!important;box-shadow:0 14px 42px #000b!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important}
@@ -68,6 +70,64 @@
   } else {
     install();
   }
+
+
+  // Each host keeps its actual action handlers, but visible assistant mode copy is
+  // driven by the canonical engine catalog. Do not infer premium access from it.
+  function syncModeCopy() {
+    if (!release?.modes?.length) return;
+    const catalog = new Map(release.modes.map(mode => [mode.id, mode]));
+    for (const button of document.querySelectorAll("#modeMenu [data-mode], #aiModeMenu [data-ai-mode]")) {
+      const mode = catalog.get(button.dataset.mode || button.dataset.aiMode);
+      if (!mode) continue;
+      const title = button.querySelector("strong");
+      if (title) {
+        const labelNode = [...title.childNodes].find(node => node.nodeType === 3 && node.nodeValue.trim());
+        if (labelNode && labelNode.nodeValue.trim() !== mode.label) labelNode.nodeValue = mode.label;
+        else if (!title.childNodes.length) title.textContent = mode.label;
+      }
+      else if (button.firstChild?.nodeType === 3 && button.firstChild.nodeValue.trim() !== mode.label) button.firstChild.nodeValue = mode.label;
+      const detail = button.querySelector("small");
+      if (detail) {
+        const detailNode = [...detail.childNodes].find(node => node.nodeType === 3 && node.nodeValue.trim());
+        if (detailNode && detailNode.nodeValue.trim() !== mode.description) detailNode.nodeValue = mode.description;
+        else if (!detail.childNodes.length) detail.textContent = mode.description;
+      }
+    }
+    const currentSite = document.getElementById("aiModeCurrentLabel");
+    const selectedSite = document.querySelector("#aiModeMenu [aria-checked='true']");
+    const siteMode = catalog.get(selectedSite?.dataset?.aiMode);
+    if (currentSite && siteMode && currentSite.textContent !== siteMode.label) currentSite.textContent = siteMode.label;
+    const currentChat = document.getElementById("modeButton");
+    if (currentChat) {
+      let selected = "auto";
+      try { selected = currentChat.dataset.selectedMode || localStorage.getItem("dc-response-mode") || "auto"; } catch {}
+      const mode = catalog.get(selected);
+      if (mode && currentChat.firstChild?.nodeType === 3) {
+        const label = mode.label + " ";
+        if (currentChat.firstChild.nodeValue !== label) currentChat.firstChild.nodeValue = label;
+      }
+    }
+  }
+
+  async function refreshRelease() {
+    try {
+      const response = await fetch(VERSION, { cache: "no-store", credentials: "omit" });
+      if (!response.ok) return;
+      const value = await response.json();
+      if (!Array.isArray(value.modes) || !value.modes.every(mode => typeof mode.id === "string" && typeof mode.label === "string" && typeof mode.description === "string")) return;
+      release = value;
+      window.DiamondChatSharedRelease = Object.freeze(value);
+      syncModeCopy();
+      window.dispatchEvent(new CustomEvent("diamondchat:release", { detail: value }));
+    } catch { /* Host controls remain usable if the release service is offline. */ }
+  }
+
+  document.addEventListener("click", event => {
+    if (event.target?.closest?.("#modeMenu [data-mode], #aiModeMenu [data-ai-mode]")) queueMicrotask(syncModeCopy);
+  });
+  refreshRelease();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshRelease(); });
 
   const observer = new MutationObserver(install);
   const chatButton = document.getElementById("send");

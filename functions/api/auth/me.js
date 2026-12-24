@@ -21,7 +21,7 @@ export async function onRequestGet({request,env}){
     try{profile=await env.DB.prepare("SELECT display_name,profile_picture FROM user_profiles WHERE user_id=?").bind(session.user_id).first();}catch{}
     let identity=null;
     try{identity=await env.DB.prepare("SELECT diamond_id FROM diamond_identity_links WHERE user_id=?").bind(session.user_id).first();}catch{}
-    const membership=await readPremiumMembership(env,session);
+    const membership=await readPremiumMembership(env,session,Date.now(),new URL(request.url).origin);
     return json({authenticated:true,membership,email:identity?.diamond_id?null:user.email,diamondId:identity?.diamond_id||null,provider:identity?"diamond":"email",profile,linkedAccounts:linked});
   }catch{
     return json({error:"Could not read account session."},500);

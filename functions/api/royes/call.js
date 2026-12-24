@@ -1,12 +1,13 @@
 import {getSession} from "../_auth.js";
 import {readPremiumMembership,premiumAccessError} from "../_premium.js";
+import {getProfile,voiceProfileStatus} from "./_profile.js";
 import {sameOrigin} from "../auth/_shared.js";
 
 const json=(body,status=200)=>Response.json(body,{status,headers:{"cache-control":"no-store"}});
 export async function onRequestPost({request,env}){
   if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
   const session=await getSession(request,env);
-  const membership=await readPremiumMembership(env,session);
+  const membership=await readPremiumMembership(env,session,Date.now(),new URL(request.url).origin);
   if(membership.plan!=="premium"){
     const failure=premiumAccessError(membership);return json({error:failure.error,code:failure.code},failure.status);
   }
@@ -19,10 +20,17 @@ export async function onRequestPost({request,env}){
       return json({error:"A supported WebRTC offer is required."},400);
     // The service binding is private; provider credentials and user identity are never supplied by the browser.
     // The provider must enforce account ownership, entitlement expiry, consent, connection limits and call duration.
+    let voicePreference="default";
+    if(!close){
+      const profile=await getProfile(env,session.user_id),voice=await voiceProfileStatus(env,session.user_id);
+      if(profile.voicePreference==="personal"&&!voice.personalAvailable)return json({error:"Your personal voice enrollment is not verified."},503);
+      if(profile.voicePreference!=="personal"&&!voice.defaultAvailable)return json({error:"ROYES's consented default voice is not configured."},503);
+      voicePreference=profile.voicePreference;
+    }
     const upstream=await env.ROYES_REALTIME.fetch("https://royes-realtime-internal/v1/session",{
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({action:close?"close":"start",memberId:session.user_id,entitlementExpiresAt:membership.validUntil,
-        ...(close?{sessionId:String(body.sessionId)}:{offer:{type:"offer",sdp:body.offer.sdp},assistant:"royes"})})
+        ...(close?{sessionId:String(body.sessionId)}:{offer:{type:"offer",sdp:body.offer.sdp},assistant:"royes",voicePreference,defaultProfileId:env.ROYES_DEFAULT_VOICE_PROFILE_ID||null})})
     });
     if(!upstream.ok)return json({error:"ROYES voice could not establish the requested session."},503);
     const result=await upstream.json();

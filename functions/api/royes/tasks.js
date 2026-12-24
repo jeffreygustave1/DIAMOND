@@ -2,10 +2,10 @@ import {getSession} from "../_auth.js";
 import {readPremiumMembership,premiumAccessError} from "../_premium.js";
 import {sameOrigin} from "../auth/_shared.js";
 import {onRequestPost as approvedCommit} from "../github/commit.js";
-import {json,validId,normalizeTask,listTasks,getTask,queueTask,publicTask} from "./_tasks.js";
+import {json,validId,normalizeTask,listTasks,getTask,queueTask,publicTask,proposalDigest} from "./_tasks.js";
 
 async function access(request,env){
-  const session=await getSession(request,env),membership=await readPremiumMembership(env,session);
+  const session=await getSession(request,env),membership=await readPremiumMembership(env,session,Date.now(),new URL(request.url).origin);
   if(membership.plan!=="premium"){
     const failure=premiumAccessError(membership);
     return {error:json({error:failure.error,code:failure.code},failure.status)};
@@ -50,7 +50,13 @@ export async function onRequestPost({request,env}){
     }
     if(action!=="approve"||body.approved!==true||row.status!=="review"||body.proposalId!==row.proposal_id)
       return json({error:"Review the saved proposal and explicitly approve it before committing."},409);
-    const claimed=await env.DB.prepare("UPDATE royes_tasks SET status='committing',updated_at=? WHERE id=? AND user_id=? AND status='review' AND proposal_id=? RETURNING id").bind(new Date().toISOString(),id,userId,row.proposal_id).first();
+    if(row.test_status!=="passed")return json({error:"A trusted project test runner must pass the exact proposal before committing."},409);
+    const verified=await env.DB.prepare("SELECT test_digest FROM royes_tasks WHERE id=? AND user_id=? AND status='review' AND test_status='passed'").bind(id,userId).first();
+    const saved=await env.DB.prepare("SELECT id,repo,branch,base_sha,commit_message,files_json,expires_at FROM github_commit_proposals WHERE id=? AND user_id=?").bind(row.proposal_id,userId).first();
+    if(!saved||Date.parse(saved.expires_at)<=Date.now())return json({error:"The verified proposal expired. Queue and review a new proposal."},410);
+    const digest=await proposalDigest({proposalId:saved.id,repo:saved.repo,branch:saved.branch,baseSha:saved.base_sha,commitMessage:saved.commit_message,files:JSON.parse(saved.files_json)});
+    if(!verified?.test_digest||verified.test_digest!==digest)return json({error:"The proposal changed after its tests. A new verification is required."},409);
+    const claimed=await env.DB.prepare("UPDATE royes_tasks SET status='committing',updated_at=? WHERE id=? AND user_id=? AND status='review' AND proposal_id=? AND test_status='passed' AND test_digest=? RETURNING id").bind(new Date().toISOString(),id,userId,row.proposal_id,digest).first();
     if(!claimed)return json({error:"This task is already being processed."},409);
     // Reuse the existing approval-gated, base-SHA-checked non-force-push commit handler.
     // The approval is explicit and scoped to this exact reviewed proposal.

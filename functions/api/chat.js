@@ -1,5 +1,6 @@
 import {getSession,getSessionOwner} from "./_auth.js";
 import {normalizeMode,readPremiumMembership,premiumAccessError} from "./_premium.js";
+import {parseAvatarCommand,saveProfile} from "./royes/_profile.js";
 import {askSharedAssistant} from "../_shared-assistant.js";
 import {ensureGithubTables,githubConfigured} from "./github/_shared.js";
 
@@ -73,7 +74,7 @@ export async function onRequestPost({request,env,data}) {
     const responseMode=normalizeMode(body.responseMode);
     const assistant=body.assistant==="royes"?"royes":"diamond";
     if(responseMode!=="auto"||assistant==="royes"){
-      const membership=await readPremiumMembership(env,session);
+      const membership=await readPremiumMembership(env,session,Date.now(),new URL(request.url).origin);
       if(membership.plan!=="premium"){
         const failure=premiumAccessError(membership);
         return json({error:failure.error,code:failure.code},failure.status);
@@ -139,7 +140,12 @@ export async function onRequestPost({request,env,data}) {
 
     const githubRelevant=/\bgithub\b/i.test(message)||history.some(item=>/\bgithub\b/i.test(item.content));
     const githubStatus=await githubCapabilityStatus(env,member,session?.user_id,githubRelevant);
+    let avatarProfile=null;
     let answer=assistant!=="royes"&&!images.length&&!attachment&&!screenShareActive?githubCapabilityAnswer(message,githubStatus):"";
+    if(assistant==="royes"&&!images.length&&!screenShareActive&&!attachment){
+      const command=parseAvatarCommand(message);
+      if(command){avatarProfile=await saveProfile(env,session.user_id,command);answer="I've updated my appearance for your account. This preference applies only to your own ROYES workspace."}
+    }
     if(!answer){
       const shared=await askSharedAssistant(env,{
         message:message+(attachment?"\n\nUser-provided attachment text:\n"+attachment:""),
@@ -178,7 +184,7 @@ export async function onRequestPost({request,env,data}) {
         }else throw error;
       }
     }
-    return json({conversationId:String(body.conversationId||""),answer,assistant,mode:responseMode,createdAt:new Date().toISOString(),workspace:member?"member":"guest"});
+    return json({conversationId:String(body.conversationId||""),answer,assistant,mode:responseMode,...(avatarProfile?{avatarProfile}:{}),createdAt:new Date().toISOString(),workspace:member?"member":"guest"});
   }catch(error){
     const message=String(error?.message||"");
     if(/D1_ERROR|row read limit|free tier daily/i.test(message)){

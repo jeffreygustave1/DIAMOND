@@ -1,0 +1,20 @@
+/* Abstract neutral preview, not a claimed likeness. Replace visual layer with approved avatar assets later. */
+.royes-avatar{display:grid;justify-items:center;gap:7px;margin:7px 0 14px;--mouth-open:0}
+.royes-avatar-orb{position:relative;width:100px;height:100px;border-radius:40% 42% 41% 43%;display:grid;place-items:center;overflow:hidden;background:conic-gradient(from 35deg,#6e5a3b,#ecd8b0,#a38a59,#f5dfb8,#6e5a3b);border:1px solid var(--gold);box-shadow:0 8px 22px #0005;animation:royes-float 5s ease-in-out infinite}
+.royes-avatar-face{width:65px;height:60px;border-radius:20px;background:#33291ee8;display:flex;align-items:center;justify-content:center;gap:12px;position:relative;border:1px solid #ecd5a6}
+.royes-avatar-eye{width:8px;height:12px;border-radius:12px;background:#f5dfb8;animation:royes-blink 5.2s infinite}
+.royes-avatar-mouth{position:absolute;left:50%;top:68%;width:18px;height:calc(3px + var(--mouth-open)*13px);transform:translateX(-50%);background:#f5dfb8;border-radius:999px;transition:height .1s ease}
+.royes-avatar-glint{position:absolute;left:9px;top:9px;width:25px;height:25px;border-radius:50%;background:#fff9;filter:blur(8px);pointer-events:none}
+.royes-avatar-state{color:var(--gold);font-size:11px;letter-spacing:.07em;text-transform:uppercase}
+.royes-avatar[data-state="listening"] .royes-avatar-orb{box-shadow:0 0 20px #c6a87587;animation:royes-listen 2s ease-in-out infinite}
+.royes-avatar[data-state="thinking"] .royes-avatar-orb{animation:royes-think 1.6s ease-in-out infinite}
+.royes-avatar[data-state="speaking"] .royes-avatar-orb{box-shadow:0 0 22px #f0d49c86}
+.royes-avatar[data-state="happy"] .royes-avatar-orb{animation:royes-happy .8s ease-in-out}
+.royes-avatar[data-state="happy"] .royes-avatar-mouth{height:8px;border-radius:0 0 12px 12px}
+.royes-avatar[data-state="muted"] .royes-avatar-orb{opacity:.7;animation:none}
+@keyframes royes-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes royes-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes royes-listen{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@keyframes royes-think{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes royes-happy{0%,100%{transform:rotate(0)}35%{transform:rotate(-9deg) scale(1.06)}65%{transform:rotate(7deg)}}
+@media(prefers-reduced-motion:reduce){.royes-avatar-orb,.royes-avatar-eye{animation:none!important}.royes-avatar-mouth{transition:none}.royes-avatar[data-state="speaking"] .royes-avatar-mouth{height:9px}}
