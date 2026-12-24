@@ -1,11 +1,11 @@
 import {getSessionOwner} from "./_auth.js";
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, data }) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
   const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers });
   try {
     if (!env.DB) return json({ error: "DIAMOND storage is not configured yet." }, 503);
     const body = await request.json();
-    const ownerId = await getSessionOwner(request,env);
+    const ownerId = data?.ownerId || await getSessionOwner(request,env);
     if (!ownerId) return json({ error: "Your guest session expired. Refresh the page to start a new workspace." }, 401);
     const message = String(body.message || "").trim();
     if (!message) return json({ error: "Write a message first." }, 400);
@@ -84,6 +84,10 @@ export async function onRequestPost({ request, env }) {
     await env.DB.prepare("INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,"assistant",answer,savedAt).run();
     return json({ conversationId:id, answer, createdAt:savedAt });
   } catch (error) {
-    return json({ error: error?.message || "DIAMOND could not complete that request. Please try again." }, 500);
+    const message = String(error?.message || "");
+    if (/D1_ERROR|row read limit|free tier daily/i.test(message)) {
+      return json({ error: "DIAMOND's workspace database has reached its Cloudflare daily read limit. Chat storage is temporarily paused; try again after the quota resets or ask the workspace owner to upgrade the database plan." }, 503);
+    }
+    return json({ error: message || "DIAMOND could not complete that request. Please try again." }, 500);
   }
 }

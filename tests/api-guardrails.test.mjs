@@ -89,15 +89,40 @@ test("chat endpoint rejects oversized media payloads before handler execution", 
 });
 
 test("chat endpoint passes bounded authenticated requests with no-store and request ID", async () => {
+  const data = {};
   const response = await onRequest({
     request: request("/api/chat", JSON.stringify({ message: "hello" })),
     env: sessionEnv(),
+    data,
     next: async () => new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } })
   });
   assert.equal(response.status, 200);
+  assert.equal(data.ownerId, "guest-owner");
   assert.ok(response.headers.get("x-request-id"));
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.deepEqual(await response.json(), { ok: true });
+});
+
+test("chat endpoint explains the Cloudflare daily database read limit", async () => {
+  const env = {
+    DB: {
+      prepare() {
+        return {
+          bind() { return this; },
+          async first() { throw new Error("D1_ERROR: account has exceeded D1's free tier daily row read limit"); }
+        };
+      }
+    }
+  };
+  const response = await onRequest({
+    request: request("/api/chat"),
+    env,
+    next: async () => new Response("unexpected")
+  });
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.match(body.error, /daily read limit/);
+  assert.doesNotMatch(body.error, /D1_ERROR/);
 });
 
 test("request guard leaves unrelated routes unchanged", async () => {

@@ -4,9 +4,16 @@ import { readFile } from "node:fs/promises";
 
 test("screen sharing requires an explicit user-activated getDisplayMedia call", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const menu = html.match(/<div class="send-menu" id="sendMenu" hidden>([\s\S]*?)<\/div>/);
+  assert.ok(menu);
+  assert.equal([...menu[1].matchAll(/<button\b/g)].length, 2);
   assert.match(html, /id="plusScreen" aria-pressed="false"/);
   assert.match(html, /async function startScreenShare\(mode="selected"\)/);
-  assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:mode==="live"\?12:5\},audio:false\}\)/);
+  assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:\{ideal:8,max:12\},displaySurface:"browser"\},audio:false,preferCurrentTab:true,selfBrowserSurface:"include",surfaceSwitching:"include"\}\)/);
+  assert.match(html, /id="sendLiveScreen"/);
+  assert.match(html, /preferCurrentTab:true,selfBrowserSurface:"include"/);
+  assert.match(html, /surface!=="browser"/);
+  assert.match(html, /if\(liveScreenMode\)\{stopScreenShare\(\);return\}/);
   assert.match(html, /Screen sharing was not allowed\. Nothing was captured\./);
 });
 
@@ -15,6 +22,10 @@ test("screen sharing sends one captured frame only with explicit active state", 
   assert.match(html, /async function captureScreenFrame\(\)/);
   assert.match(html, /screenShareActive:!!screenImage,screenImage/);
   assert.match(html, /One user-authorized screen frame captured at send time\./);
+  assert.match(html, /async function observeLiveFrame\(\)/);
+  assert.match(html, /fetch\("\/api\/observe"/);
+  assert.match(html, /setInterval\(observeLiveFrame,10000\)/);
+  assert.match(html, /image===lastObservedScreenFrame/);
   assert.match(html, /one frame is sent only when you send a message/);
 });
 

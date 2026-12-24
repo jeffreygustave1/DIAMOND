@@ -19,6 +19,7 @@ DIAMOND is a browser-based AI workspace deployed on Cloudflare Pages at https://
 - Account passwords are hashed with PBKDF2-HMAC-SHA-256 (310,000 iterations) and random salts. Sessions use random, hashed, HTTP-only, Secure, SameSite=Lax cookies. Authentication attempts are rate-limited.
 - Library entries can be saved, listed, opened, and deleted through `/api/library`; guest content is migrated when a guest registers or signs into an account.
 - Text-based file attachments (.txt, .md, .csv, .json, .html, .xml, .log), limited to 2 MB in the browser UI.
+- Opt-in browser-tab screen observation through the shared DIAMOND engine. The browser's required permission picker must be used; live mode accepts browser-tab capture only, sends changed frames at up to one per 10 seconds, and shares no audio.
 - Responsive sidebar, conversation search, and appearance setting.
 
 ## Limits / next work

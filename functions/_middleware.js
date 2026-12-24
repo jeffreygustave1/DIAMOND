@@ -2,7 +2,8 @@ import { getSessionOwner } from "./api/_auth.js";
 
 const ROUTES = new Map([
   ["/api/chat", { maxBytes: 20 * 1024 * 1024, label: "Chat" }],
-  ["/api/research", { maxBytes: 16 * 1024, label: "Research" }]
+  ["/api/research", { maxBytes: 16 * 1024, label: "Research" }],
+  ["/api/observe", { maxBytes: 8 * 1024 * 1024, label: "Screen observation" }]
 ]);
 
 function json(data, status, requestId) {
@@ -34,7 +35,7 @@ async function bodyWithinLimit(request, maxBytes) {
   }
 }
 
-export async function onRequest({ request, env, next }) {
+export async function onRequest({ request, env, next, data }) {
   const url = new URL(request.url);
   const policy = request.method === "POST" ? ROUTES.get(url.pathname) : null;
   if (!policy) return next();
@@ -47,12 +48,16 @@ export async function onRequest({ request, env, next }) {
   let ownerId = null;
   try {
     ownerId = await getSessionOwner(request, env);
-  } catch {
+  } catch (error) {
+    if (/D1_ERROR|row read limit|free tier daily/i.test(String(error?.message || error))) {
+      return json({ error: "DIAMOND's workspace database has reached its Cloudflare daily read limit. Chat storage is temporarily paused; try again after the quota resets or ask the workspace owner to upgrade the database plan.", requestId }, 503, requestId);
+    }
     return json({ error: "Your DIAMOND workspace session could not be verified.", requestId }, 503, requestId);
   }
   if (!ownerId) {
     return json({ error: "Start or refresh your DIAMOND workspace before continuing.", requestId }, 401, requestId);
   }
+  if (data) data.ownerId = ownerId;
 
   try {
     if (!(await bodyWithinLimit(request, policy.maxBytes))) {
