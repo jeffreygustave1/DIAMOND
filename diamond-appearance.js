@@ -6,7 +6,7 @@
  "use strict";
  if(window.DiamondAppearance)return;
  const key=document.currentScript?.getAttribute("data-diamond-appearance-key");
- if(!key||!/^diamond[a-z0-9-]+-theme$/.test(key))return;
+ if(!key||!/^diamond[a-z0-9-]+-(?:theme|appearance)$/.test(key))return;
  const valid=value=>["dark","light","auto"].includes(value);
  const media=matchMedia("(prefers-color-scheme: dark)");
  let mode="dark";
