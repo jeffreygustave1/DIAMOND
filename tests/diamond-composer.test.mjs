@@ -33,3 +33,11 @@ test("AI composer opt-in host actions preserve AI controls and require real perm
  const ordinary=fixture({variant:"host-actions",actions:[{id:"emoji",label:"Emoji"}],hostActions:[{id:"try-singing",label:"Ignore"}],onAction:()=>{}});assert.deepEqual(ordinary.c.refs.menu.children.map(x=>x.dataset.diamondAction),["emoji"]);
  const external=fixture({allowModes:false,allowVoice:false,allowScreen:false});assert.equal(external.c.refs.launcher.hidden,true);assert.equal(external.c.refs.menu.children.length,0);
 });
+
+test("current page Live capability is independently available without native tab capture, only explicit callback",()=>{
+ const f=fixture({allowModes:false,allowScreen:false,allowLive:true,liveContext:true});
+ assert.equal(f.c.refs.selected,null);assert.ok(f.c.refs.live);assert.match(f.container.html,/Current page content only · no screen capture. Context is included only when you ask/);
+ assert.deepEqual(f.screens,[]);f.c.refs.live.listeners.click();assert.deepEqual(f.screens,["live"]);f.c.setScreenState({active:true,live:true});assert.equal(f.c.refs.launcher.getAttribute("aria-label"),"Open Diamond options; current page context active");assert.equal(f.c.refs.stopScreen.textContent,"Stop live context");assert.equal(f.c.refs.stopScreen.hidden,false);f.c.refs.stopScreen.listeners.click();assert.equal(f.stops,1);f.c.setScreenState({active:false,live:false});assert.equal(f.c.refs.stopScreen.hidden,true);
+ const denied=fixture({allowModes:false,allowScreen:false,allowLive:true,liveContext:true,onScreenShare:undefined});assert.equal(denied.c.refs.live,null);assert.equal(denied.c.refs.launcher.hidden,true);
+ const general=fixture({allowModes:false,allowScreen:true});assert.ok(general.c.refs.selected);assert.ok(general.c.refs.live);assert.match(general.container.html,/Choose a browser tab. Diamond analyzes changing screen content/);
+});

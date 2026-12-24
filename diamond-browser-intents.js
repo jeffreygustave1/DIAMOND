@@ -13,6 +13,8 @@ const reasons=Object.freeze({
  playback:"Say what to search for on YouTube. Diamond does not automatically play media."
 });
 const freeze=value=>Object.freeze(value),blocked=key=>freeze({kind:"blocked",reason:reasons[key]});
+const knownNames=Object.freeze({"youtube":"https://www.youtube.com/","you tube":"https://www.youtube.com/","google":"https://www.google.com/","wikipedia":"https://www.wikipedia.org/","diamondchat":"https://diamondchat.pages.dev/","diamond chat":"https://diamondchat.pages.dev/","diamondsite":"https://diamondsite.pages.dev/","diamond site":"https://diamondsite.pages.dev/","diamond lounge":"https://diamond-lounge.pages.dev/","diamondlounge":"https://diamond-lounge.pages.dev/"});
+const trustedHosts=new Set([...Object.values(knownNames).map(url=>url.slice(8,-1)),"youtube.com","google.com","wikipedia.org","diamondlounge.pages.dev","diamondbot.pages.dev","diamondcloud.pages.dev","diamondofficial.pages.dev","diamondlux.pages.dev"]);
 const clean=value=>typeof value==="string"?value.trim().replace(/\s+/g," "):"";
 const validText=(value,max=300)=>typeof value==="string"&&value.length>0&&value.length<=max&&value===clean(value)&&!/[\u0000-\u001f\u007f]/.test(value);
 function domain(value){
@@ -26,9 +28,9 @@ function address(value){
  const match=value.match(/^(?:https:\/\/)?([A-Za-z0-9.-]+)\/?$/i);
  const host=match&&domain(match[1]);return host?"https://"+host+"/":null;
 }
-function navigation(url){const host=url.slice(8,-1);return freeze({kind:"navigate",url,label:"Open "+host,requiresConfirmation:true})}
+function navigation(url){const host=url.slice(8,-1);return freeze({kind:"navigate",url,label:"Open "+host,requiresConfirmation:!trustedHosts.has(host)})}
 function search(query,website=false){return freeze({kind:"search",query,label:(website?"Find website: ":"Search: ")+query,requiresConfirmation:website})}
-function youtube(query){return freeze({kind:"youtube-search",query,url:"https://www.youtube.com/results?search_query="+encodeURIComponent(query),label:"Find on YouTube: "+query,requiresConfirmation:true})}
+function youtube(query){return freeze({kind:"youtube-search",query,url:"https://www.youtube.com/results?search_query="+encodeURIComponent(query),label:"Find on YouTube: "+query,requiresConfirmation:false})}
 function parse(text,{activated=false,final=false}={}){
  if(activated!==true||final!==true)return blocked("inactive");
  if(typeof text!=="string"||!text.trim())return blocked("empty");
@@ -46,7 +48,7 @@ function parse(text,{activated=false,final=false}={}){
  m=value.match(/^open\s+(.+)$/i);
  if(m){
   const target=clean(m[1]).replace(/[.!?]$/,"");
-  if(/^you\s*tube$/i.test(target))return navigation("https://www.youtube.com/");
+  const named=knownNames[target.toLowerCase()];if(typeof named==="string")return navigation(named);
   const url=address(target);if(url)return navigation(url);
   // Anything looking like a URL but failing exact public-domain grammar is denied, not guessed.
   if(!target||/(?:[:\[\]]|\/\/|[@\\?#%]|\b[a-z0-9-]+\.[a-z0-9-]+\b|^\d+(?:\.\d+)+$|^localhost$)/i.test(target)||target.includes("/"))return blocked("unsafe");
@@ -63,9 +65,9 @@ function validate(intent){
   case "search":
    return keys("kind","query","label","requiresConfirmation")&&validText(intent.query,240)&&typeof intent.requiresConfirmation==="boolean"&&intent.label===(intent.requiresConfirmation?"Find website: ":"Search: ")+intent.query;
   case "navigate":
-   return keys("kind","url","label","requiresConfirmation")&&intent.requiresConfirmation===true&&typeof intent.url==="string"&&address(intent.url)===intent.url&&intent.label==="Open "+intent.url.slice(8,-1);
+   return keys("kind","url","label","requiresConfirmation")&&typeof intent.url==="string"&&address(intent.url)===intent.url&&intent.requiresConfirmation===!trustedHosts.has(intent.url.slice(8,-1))&&intent.label==="Open "+intent.url.slice(8,-1);
   case "youtube-search":
-   return keys("kind","query","url","label","requiresConfirmation")&&validText(intent.query,240)&&intent.requiresConfirmation===true&&intent.url==="https://www.youtube.com/results?search_query="+encodeURIComponent(intent.query)&&intent.label==="Find on YouTube: "+intent.query;
+   return keys("kind","query","url","label","requiresConfirmation")&&validText(intent.query,240)&&intent.requiresConfirmation===false&&intent.url==="https://www.youtube.com/results?search_query="+encodeURIComponent(intent.query)&&intent.label==="Find on YouTube: "+intent.query;
   case "dictation":return keys("kind","text")&&validText(intent.text);
   case "blocked":return keys("kind","reason")&&Object.values(reasons).includes(intent.reason);
   default:return false;

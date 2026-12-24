@@ -14,7 +14,7 @@ switch(intent.kind){
    break;
  case "navigate":
  case "youtube-search":
-   // Present the host's visible label/destination and get explicit confirmation.
+   // Present the host’s visible label/destination and confirm only when requiresConfirmation is true.
    // Use the existing safe browser/publisher restrictions. No autoplay.
    break;
  case "dictation":
@@ -24,5 +24,5 @@ switch(intent.kind){
    // Show reason. No action.
 }
 ```
-Explicit “search X” produces one search; “open YouTube” produces the official HTTPS YouTube homepage; “open example.com” produces a public ASCII HTTPS domain-only destination after visible confirmation. Unknown website names become a search preview, never guessed links. “Play X on YouTube” produces only the official YouTube search-results address, requires explicit confirmation, and never fetches or plays music/media. Invalid schemes, IP/private/local hosts, userinfo, ports, path/query URLs, chained commands and overlong input fail closed. For other tasks preserve ordinary text entry and existing central DiamondChat conversation flow.
+Explicit “search X” produces one search; “open YouTube” and explicitly known official sites produce their verified HTTPS homepage directly; “open example.com” produces a public ASCII HTTPS domain-only destination after visible confirmation. Unknown website names become a search preview, never guessed links. “Play X on YouTube” produces only the official YouTube search-results address and never fetches or plays music/media. Invalid schemes, IP/private/local hosts, userinfo, ports, path/query URLs, chained commands and overlong input fail closed. For other tasks preserve ordinary text entry and existing central DiamondChat conversation flow.
 The host owns actual microphone permission, gesture activation, cancellation, confirmation, search and navigation. Treat the parser as one defense, not authorization: backend/host must still enforce publisher rules, allowed URLs, origin restrictions and permission; no automatic popup or browser bypass. This script does not use network access, storage, audio playback, or perform navigation. No raw transcript persistence is introduced.
