@@ -121,3 +121,10 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
   -webkit-filter:none!important;
   pointer-events:none!important;
 }
+
+/* Optical baseline for adjacent product wordmarks. Shift only the text,
+   not the logo or the parent controls. Existing transforms remain intact. */
+:root{--diamond-wordmark-offset:clamp(2px,.16em,4px)}
+:is([data-diamond-wordmark],.header-brand > .brand-wordmark,.brand-lockup:has(> .brand-gem-image) > span,.brand:has(> img.gem) > span,.ai-brand:has(> .ai-spark) > span,.brand:has(> .brand-gem-clip) > span:last-child,.brand:has(> .mark > .official-diamond) > div:last-child){
+  translate:0 var(--diamond-wordmark-offset);
+}
