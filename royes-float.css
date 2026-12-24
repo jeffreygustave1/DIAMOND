@@ -20,3 +20,21 @@ body[data-assistant="royes"] .welcome p{color:var(--text)}
 .royes-floating[data-minimized="true"]{width:90px;padding:5px;border-radius:16px}.royes-floating[data-minimized="true"] [data-avatar]{width:55px;height:55px}.royes-floating[data-minimized="true"] [data-name]{display:none}
 @media(max-width:600px){.royes-chat-backdrop{width:min(90%,58vh,360px);top:45%;opacity:.6}.royes-floating{width:124px}.royes-floating [data-avatar]{width:85px;height:85px}.royes-floating[data-minimized="true"]{width:90px}.royes-floating[data-minimized="true"] [data-avatar]{width:55px;height:55px}.royes-floating-controls{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.royes-chat-backdrop,.royes-floating{transition:none!important}}
+
+/* ROYES uses a luminous transparent crystal surface instead of a dark canvas.
+   Keep this scoped to the entitled assistant; DIAMOND's normal theme is unchanged. */
+body[data-assistant="royes"] .main{
+  color-scheme:light;--text:#302b24;--muted:#655d50;--gold:#725a32;--line:rgba(132,104,60,.24);--bg:rgba(255,255,255,.30);--panel:rgba(248,244,235,.52);
+  color:var(--text);background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.60),rgba(232,215,185,.28) 50%,transparent 77%),linear-gradient(145deg,#f5f1e9,#dce7e9 52%,#eae2d2);
+}
+body[data-assistant="royes"] #prompt,body[data-assistant="royes"] .mode-button,body[data-assistant="royes"] .top,body[data-assistant="royes"] .top button,body[data-assistant="royes"] .welcome h1,body[data-assistant="royes"] .welcome p,body[data-assistant="royes"] .suggestions button,body[data-assistant="royes"] .plus-button{color:var(--text)}
+body[data-assistant="royes"] #prompt::placeholder{color:var(--muted)}
+body[data-assistant="royes"] .message .bubble{background:rgba(255,255,255,.28);color:var(--text);text-shadow:none;border-color:rgba(126,106,76,.22)}
+body[data-assistant="royes"] .composer{background:rgba(255,255,255,.36);box-shadow:0 7px 28px rgba(98,82,55,.10)}
+#royesPanel,.royes-floating{
+  color-scheme:light;--text:#322b24;--muted:#655d50;--gold:#745b30;--line:rgba(130,105,66,.24);--bg:rgba(255,255,255,.32);--panel:rgba(246,243,234,.82);
+  color:var(--text);background:rgba(246,243,234,.65);border-color:rgba(160,127,71,.35);
+}
+.royes-floating{background:rgba(246,243,234,.42)}
+.royes-floating button{background:rgba(255,255,255,.31)}
+.royes-floating-controls [data-end]{color:#812f31}
