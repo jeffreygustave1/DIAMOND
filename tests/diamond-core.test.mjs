@@ -23,6 +23,10 @@ test("health endpoint advertises shared engine capabilities", async () => {
   assert.equal(response.status, 200);
   assert.equal(data.engine, "diamond-core");
   assert.equal(data.capabilities.multipleImages, true);
+  assert.deepEqual(data.modes.map(mode => mode.id), ["auto", "think", "intelligent", "fast", "creative", "precise"]);
+  assert.ok(data.modes.every(mode => mode.access === "free" && mode.label && mode.description));
+  assert.equal(data.modePolicy.premiumEnabled, false);
+  assert.equal(data.modePolicy.entitlementAuthority, "authenticated-server-only");
 });
 
 test("never returns model reasoning as a user-facing answer", async () => {

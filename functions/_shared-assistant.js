@@ -20,13 +20,13 @@ export async function askSharedAssistant(env, payload) {
   });
 }
 
-export async function getSharedAssistantVersion(env) {
+export async function getSharedAssistantHealth(env) {
   try {
     if (typeof env?.ASSISTANT?.fetch === "function") {
       const health = await env.ASSISTANT.fetch(INTERNAL_HEALTH_URL);
       if (health.ok) {
         const data = await health.json();
-        if (typeof data?.version === "string") return data.version;
+        if (typeof data?.version === "string") return { ...data, routing: "direct-binding" };
       }
     }
   } catch {}
@@ -35,8 +35,12 @@ export async function getSharedAssistantVersion(env) {
     const response = await fetch(SHARED_VERSION_URL, { cache: "no-store", signal: AbortSignal.timeout(5000) });
     if (response.ok) {
       const data = await response.json();
-      if (typeof data?.sharedDiamondChatRelease === "string") return data.sharedDiamondChatRelease;
+      if (typeof data?.sharedDiamondChatRelease === "string") return { version: data.sharedDiamondChatRelease, routing: "shared-gateway", modes: data.modes, modePolicy: data.modePolicy };
     }
   } catch {}
-  return "unavailable";
+  return { version: "unavailable", routing: "unavailable" };
+}
+
+export async function getSharedAssistantVersion(env) {
+  return (await getSharedAssistantHealth(env)).version;
 }

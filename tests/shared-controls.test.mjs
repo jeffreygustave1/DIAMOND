@@ -13,3 +13,11 @@ test("shared DIAMOND controls expose the same tab and live modes to product surf
   assert.match(script, /sendLiveScreen.*allowWebsiteVision/s);
   assert.match(headers, /\/diamond-ai-controls\.js[\s\S]*no-store/);
 });
+
+test("both control surfaces receive central mode copy and release updates", async () => {
+  const script = await readFile(new URL("../diamond-ai-controls.js", import.meta.url), "utf8");
+  assert.match(script, /https:\/\/diamondchat\.pages\.dev\/api\/version/);
+  assert.match(script, /#modeMenu \[data-mode\], #aiModeMenu \[data-ai-mode\]/);
+  assert.match(script, /cache: "no-store", credentials: "omit"/);
+  assert.match(script, /diamondchat:release/);
+});
