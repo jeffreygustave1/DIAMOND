@@ -106,9 +106,12 @@ test("rejects more than four images instead of silently truncating", async () =>
   assert.equal(ai.calls.length, 0);
 });
 
-test("DiamondChat stays on the shared engine and cannot drift to a local model", async () => {
+test("DiamondChat uses the shared engine binding or trusted gateway and cannot drift to a local model", async () => {
   const chatSource = await readFile(new URL("../functions/api/chat.js", import.meta.url), "utf8");
-  assert.match(chatSource, /env\.ASSISTANT\.fetch/);
+  const sharedSource = await readFile(new URL("../functions/_shared-assistant.js", import.meta.url), "utf8");
+  assert.match(chatSource, /askSharedAssistant\(env/);
+  assert.match(sharedSource, /env\?\.ASSISTANT\?\.fetch/);
+  assert.match(sharedSource, /diamondsite\.pages\.dev\/api\/assistant/);
   assert.doesNotMatch(chatSource, /env\.AI\.run/);
   assert.doesNotMatch(chatSource, /@cf\/(?:qwen|zai-org)\//);
 });
