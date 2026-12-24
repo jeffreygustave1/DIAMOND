@@ -26,7 +26,7 @@ test("screen sharing sends one captured frame only with explicit active state", 
   assert.match(html, /fetch\("\/api\/observe"/);
   assert.match(html, /setInterval\(observeLiveFrame,10000\)/);
   assert.match(html, /image===lastObservedScreenFrame/);
-  assert.match(html, /one frame is sent only when you send a message/);
+  assert.match(html, /One frame is sent only when you send a message/);
 });
 
 test("screen sharing stops when the user toggles it off or browser permission ends", async () => {

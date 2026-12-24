@@ -396,7 +396,7 @@ test("homepage uses the animated Diamond send control with both screen options",
   assert.match(html, /id="sendSelectedTab"/);
   assert.match(html, /Share a selected tab/);
   assert.match(html, /id="sendLiveScreen"/);
-  assert.match(html, /Watch as I navigate/);
+  assert.match(html, /Watch this tab as I navigate/);
   assert.match(html, /e\.key==="Enter"&&!e\.shiftKey/);
 });
 
