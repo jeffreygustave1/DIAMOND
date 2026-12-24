@@ -203,7 +203,7 @@ async function retrievePage(source) {
 }
 
 
-const MAX_RESEARCH_QUERY=1800,MAX_ANGLE=320,MAX_PROMPT=30000;
+const MAX_RESEARCH_QUERY=12000,MAX_ANGLE=320,MAX_PROMPT=30000;
 const STOP=new Set("a an and are as at be by can could did do does for from how i in is it me of on or please should that the their this to was were what when where which who why will with would you your latest current recent".split(" "));
 function terms(value){return [...new Set(String(value).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}-]{1,}/gu)||[])].filter(v=>!STOP.has(v)).slice(0,80)}
 function boundedAngle(value){const text=String(value).replace(/\s+/g," ").trim();if(text.length<=MAX_ANGLE)return text;const clipped=text.slice(0,MAX_ANGLE);return clipped.slice(0,Math.max(clipped.lastIndexOf(" "),MAX_ANGLE-35)).trim()}
@@ -213,8 +213,11 @@ export function researchAngles(query){
  // Split explicit compound questions or a comparison into bounded independently
  // useful search angles. Preserve original wording in the final prompt.
  const segments=query.split(/\s*(?:[;\n]+|\?\s+|\b(?:versus|vs\.?|compared (?:to|with))\b|\band\s+(?=(?:how|what|why|when|where|which|does|can|compare|explain)\b))\s*/i).map(boundedAngle).filter(x=>x.length>=5);
+ const tail=query.length>MAX_ANGLE?boundedAngle(query.slice(-MAX_ANGLE).replace(/^\S*\s+/,"")):"";
  const unique=[...new Set(segments.filter(x=>x!==primary))];
- const angles=[primary,...unique.slice(0,2),boundedAngle(primary+" official sources"),boundedAngle(primary+" research and analysis")];
+ const subquestions=unique.length>2?[unique[0],unique.at(-1)]:unique;
+ if(tail&&tail!==primary&&!subquestions.includes(tail)){if(subquestions.length>=2)subquestions[1]=tail;else subquestions.push(tail)}
+ const angles=[primary,...subquestions.slice(0,2),boundedAngle(primary+" official sources"),boundedAngle(primary+" research and analysis")];
  // Reserve a freshness angle, while keeping original provider call ceiling.
  return [...new Set(angles)].slice(0,3).concat(fresh?[boundedAngle(primary.slice(0,MAX_ANGLE-16)+" latest updates")]:[]).filter((x,i,a)=>x&&a.indexOf(x)===i);
 }
@@ -304,7 +307,7 @@ export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();
     const query = String(body.query || "").trim();
-    if (!query || query.length > MAX_RESEARCH_QUERY) return json({ error: "Enter a search question up to 1,800 characters." }, 400);
+    if (!query || query.length > MAX_RESEARCH_QUERY) return json({ error: "Enter a search question up to 12,000 characters. Diamond preserves the entire question within that limit." }, 400);
     const searchQueries=researchAngles(query);
     const responses = await Promise.all([...searchQueries.map(async searchQuery => {
       try {
@@ -319,14 +322,17 @@ export async function onRequestPost({ request, env }) {
       }
     }), searchBingRss(searchQueries[0])]);
 
-    const sources=variedSources(responses,query);
+    const evidenceBudget=Math.min(25000,MAX_PROMPT-query.length-2500);
+    // Keep enough room for meaningful evidence as the original question grows.
+    const sourceLimit=Math.min(18,Math.max(6,Math.floor(evidenceBudget/1000)));
+    const sources=variedSources(responses,query).slice(0,sourceLimit);
     if (!sources.length) return json({ error: "No useful live search results were returned. Try again shortly or refine the search topic.", sourceCount:0 }, 502);
     const retrievalCandidates=selectRetrieval(sources,query);
     const retrieved = await Promise.all(retrievalCandidates.slice(0, 6).map(retrievePage));
     const enriched = sources.map(source =>
       retrieved.find(item => item.url === source.url) || { ...source, retrieval: "search-snippet-only", pageText: "" }
     );
-    const evidence=packResearchEvidence(enriched,query);
+    const evidence=packResearchEvidence(enriched,query,evidenceBudget);
 
     const prompt = [
       "Research the user's question using the supplied search results and retrieved webpage excerpts.",
