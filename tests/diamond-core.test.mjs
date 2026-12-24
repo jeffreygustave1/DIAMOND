@@ -390,6 +390,16 @@ test("removes hidden reasoning markers from user-facing answers", async () => {
   assert.doesNotMatch(data.answer, /Private steps|<think>/);
 });
 
+test("homepage uses the animated Diamond send control with both screen options", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /diamondchat-original\.gif/);
+  assert.match(html, /id="sendSelectedTab"/);
+  assert.match(html, /Share a selected tab/);
+  assert.match(html, /id="sendLiveScreen"/);
+  assert.match(html, /Watch as I navigate/);
+  assert.match(html, /e\.key==="Enter"&&!e\.shiftKey/);
+});
+
 
 test("returns a correlation ID for successful requests", async () => {
   const response = await worker.fetch(new Request("https://core.test/ask", {
