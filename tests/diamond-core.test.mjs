@@ -534,6 +534,8 @@ test("verified Site Allow Live status describes actual page text and truthfully 
     const answer=(await (await ask(message)).json()).answer;
     assert.match(answer,/Allow Live is on/);assert.match(answer,/new discovery feed/);assert.match(answer,/not its visual layout or screen pixels/);
   }
+  const enriched=(await (await ask("What about now?",{sitePageContext:{active:true,text:"Visible DiamondSite homepage. This is accessible text and descriptions, not pixels. No typed inputs, account data or other tabs are included. Page text: Find your next starting point. | News\nVisible image alt descriptions (not visual analysis): Example official icon"}})).json()).answer;
+  assert.match(enriched,/Find your next starting point/);assert.doesNotMatch(enriched,/Example official icon/);
   const empty=(await (await ask("What about now?",{sitePageContext:{active:true,text:""}})).json()).answer;
   assert.match(empty,/no eligible current-page text/);
   const external=(await (await ask("What about now?",{sitePageContext:{active:true,text:"Current page is example.com. DiamondSite cannot read the cross-origin website frame directly. No website content or pixels are available."}})).json()).answer;

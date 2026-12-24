@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.24.17";
+const ENGINE_VERSION = "2026.12.24.18";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -327,11 +327,12 @@ function pageStatusAnswer(access,message,history,images,screenPermission){
   if(!screenStatusQuestion(message)&&!(follow&&(access.active||history.slice(-4).some(x=>x.role==="user"&&screenStatusQuestion(x.content)))))return "";
   if(!access.active)return "Live page access and screen pixels are off right now. Turn on Allow Live to share eligible current-page text, or choose a screen to share pixels.";
   const suffix="I can read the shared page text, not its visual layout or screen pixels.";
-  const match=access.text.match(/^Visible DiamondSite (homepage discovery text|search result text)\. No pixels, typed inputs, account data or other tabs are included\. ([\s\S]+)$/);
+  const match=access.text.match(/^Visible DiamondSite (homepage discovery text|search result text)\. No pixels, typed inputs, account data or other tabs are included\. ([\s\S]+)$/)
+    ||access.text.match(/^Visible DiamondSite (homepage|search results?)\. This is accessible text and descriptions, not pixels\. No typed inputs, account data or other tabs are included\. Page text: ([^\n]+)(?:\n|$)/);
   if(match&&!match[2].startsWith("No eligible page text")){
     // Quote at most one short, plain-text excerpt. Never render URLs or markup from page context.
     const excerpt=match[2].split(" | ")[0].replace(/https?:\/\/\S+/gi,"").replace(/[^\p{L}\p{N}\p{Zs},.?!'’–-]/gu," ").replace(/\s+/g," ").trim().slice(0,120);
-    return "Yes, Allow Live is on. I can read visible "+(match[1]==="search result text"?"search results":"homepage content")+" right now"+(excerpt?" such as “"+excerpt+"”.":".")+" "+suffix;
+    return "Yes, Allow Live is on. I can read visible "+(match[1].startsWith("search")?"search results":"homepage content")+" right now"+(excerpt?" such as “"+excerpt+"”.":".")+" "+suffix;
   }
   if(/^Current page is [a-z0-9.-]+\. DiamondSite cannot read the cross-origin website frame directly\./i.test(access.text))return "Allow Live is on, but this external website's page content isn't accessible from DiamondSite. I can't see its visuals or pixels either. A selected-tab share is needed for that.";
   return "Allow Live is on, but no eligible current-page text is available at this position. I can't see screen pixels or visual layout.";
