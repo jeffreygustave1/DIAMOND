@@ -1,0 +1,12 @@
+import test from "node:test";import assert from "node:assert/strict";import {mediaCapabilities,executeMediaAction} from "../functions/_media-tools.js";
+const memberId="member_12345678",inputId="artifact_input_123",operationId="operation_123456",output="artifact_output_123";
+const action="image.background.remove",prompt="",request={action,prompt,inputId,operationId};
+const principal={verifiedMember:true,memberId},approval={verified:true,owner:memberId,action,prompt,inputId,operationId,expiresAt:Date.now()+60000};
+const artifactStore={async owns(owner,id){return owner===memberId&&[inputId,output].includes(id)}};
+const approvedActions=[action];
+let dispatches=0;
+const provider={async fetch(r){dispatches++;assert.equal(r.url,"https://media.internal/v1/action");const b=await r.json();assert.equal(b.owner,memberId);assert.equal(b.inputId,inputId);return Response.json({status:"completed",artifact:{id:output,owner:memberId,mime:"image/png"}})}};
+const ctx={request,principal,approval,artifactStore,approvedActions,provider};
+test("unconfigured provider cannot advertise generation",()=>{assert.ok(mediaCapabilities().every(x=>!x.available));assert.equal(mediaCapabilities({provider,approvedActions}).filter(x=>x.available).length,1)});
+test("verifies member, exact approval and member-owned input before provider dispatch",async()=>{for(const c of [{...ctx,principal:null},{...ctx,request:{...request,prompt:"another operation"}},{...ctx,approval:{...approval,owner:"other_member123"}},{...ctx,artifactStore:{async owns(){return false}}},{...ctx,provider:null}])assert.equal((await executeMediaAction(c)).completed,false);assert.equal(dispatches,0);assert.deepEqual(await executeMediaAction(ctx),{status:"completed",completed:true,artifact:{id:output,mime:"image/png"}});assert.equal(dispatches,1)});
+test("rejects untrusted or cross-account artifact; queue is not completion",async()=>{for(const artifact of [{id:output,owner:"other_member123",mime:"image/png"},{id:output,owner:memberId,mime:"text/html"},{id:"https://external.test/x",owner:memberId,mime:"image/png"}])assert.equal((await executeMediaAction({...ctx,provider:{async fetch(){return Response.json({status:"completed",artifact})}}})).completed,false);assert.deepEqual(await executeMediaAction({...ctx,provider:{async fetch(){return Response.json({status:"queued",jobId:"provider_job_123"})}}}),{status:"queued",completed:false,jobId:"provider_job_123"})});
