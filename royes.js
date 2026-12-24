@@ -30,6 +30,7 @@ window.DiamondRoyes=(()=>{
     <button id="royesRefresh" type="button">Refresh tasks</button><p id="royesNotice" role="status" aria-live="polite"></p><div id="royesTasks"></div><div id="royesReview"></div></section>
     </aside>`);
     DiamondRoyesAvatar.mount($("royesAvatar"));
+    const sidebarAvatar=$("royesStageIcon");if(sidebarAvatar&&window.RoyesAvatarVisual){window.RoyesAvatarVisual.mount(sidebarAvatar);window.RoyesAvatarVisual.render(sidebarAvatar,"idle",0,defaults)}
     for(const id of ["royesOpen","royesTop"])$(id).addEventListener("click",open);
     $("royesClose").onclick=()=>{$("royesPanel").hidden=true;stopPolling()};
     $("royesChat").onclick=()=>{if(membership.royes){callbacks.selectAssistant("royes");$("royesPanel").hidden=true;stopPolling()}};
@@ -87,7 +88,7 @@ window.DiamondRoyes=(()=>{
     if(membership.plan==="premium"){void refresh();void refreshProfile()}
   }
   function callReady(){return membership.voice&&(profile.voicePreference==="personal"?voiceStatus.personalAvailable:voiceStatus.defaultAvailable)}
-  function applyProfile(value){if(!value)return;profile={...defaults,...value};$("royesHat").value=profile.hat;$("royesGlasses").value=profile.glasses;$("royesEarrings").value=profile.earrings;$("royesVoice").value=profile.voicePreference;DiamondRoyesAvatar.setAccessories(profile);$("royesCall").disabled=!callReady()||!!pc||callStarting}
+  function applyProfile(value){if(!value)return;profile={...defaults,...value};$("royesHat").value=profile.hat;$("royesGlasses").value=profile.glasses;$("royesEarrings").value=profile.earrings;$("royesVoice").value=profile.voicePreference;DiamondRoyesAvatar.setAccessories(profile);if($("royesStageIcon")&&window.RoyesAvatarVisual)window.RoyesAvatarVisual.render($("royesStageIcon"),"idle",0,profile);$("royesCall").disabled=!callReady()||!!pc||callStarting}
   async function refreshProfile(){if(membership.plan!=="premium")return;const generation=profileGeneration;try{const result=await api("/api/royes/profile");if(membership.plan!=="premium"||profileGeneration!==generation)return;voiceStatus=result.voice||{};applyProfile(result.profile);if(pc&&!callReady())void hangup("The selected voice profile is no longer verified.");$("royesEnrollVoice").disabled=!voiceStatus.enrollmentAvailable;$("royesVoice").disabled=!membership.voice;$("royesVoiceStatus").textContent=voiceStatus.personalAvailable?"Your consented personal voice is verified.":voiceStatus.defaultAvailable?"The consented default ROYES voice is available.":"The default founder voice and personal enrollment require a verified provider.";}catch(error){$("royesProfileStatus").textContent=error.message}}
   async function saveAppearance(body){if(membership.plan!=="premium")return;const generation=profileGeneration;try{const result=await api("/api/royes/profile",body);if(profileGeneration!==generation)return;applyProfile(result.profile);$("royesProfileStatus").textContent="Appearance saved for your account.";$("royesCommand").value=""}catch(error){$("royesProfileStatus").textContent=error.message}}
   function stopPolling(){clearTimeout(timer);timer=null}

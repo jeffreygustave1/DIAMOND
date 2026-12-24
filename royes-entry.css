@@ -1,0 +1,8 @@
+.nav .royes-entry{display:flex;align-items:center;gap:7px;min-height:43px;padding:5px 10px;text-align:left;width:100%}
+.royes-entry-icon{display:grid;place-items:center;position:relative;flex:0 0 32px;width:32px;height:32px;font:bold 13px Georgia,serif;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:50%;overflow:hidden}
+.royes-entry-badge{font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:var(--gold);border:1px solid #d8b77e66;border-radius:12px;padding:2px 5px;margin-left:auto;white-space:nowrap}
+.royes-entry-preview[hidden]{display:none!important}.royes-entry-preview{position:fixed;z-index:45;right:12px;top:12px;width:min(375px,calc(100% - 24px));max-height:calc(var(--app-vh,100dvh) - 24px);overflow:auto;padding:22px;background:var(--panel);color:var(--text);border:1px solid var(--gold);border-radius:20px;box-shadow:0 14px 50px #0006;font:13px/1.5 Inter,system-ui,sans-serif}
+.royes-entry-kicker{font-size:10px;color:var(--gold);letter-spacing:.12em}.royes-entry-preview h2{font:700 26px Georgia,serif;color:var(--gold);letter-spacing:.12em;margin:8px 0}.royes-entry-preview p{color:var(--muted)}
+.royes-entry-portrait{display:grid;place-items:center;width:150px;height:150px;margin:12px auto;font:bold 28px Georgia,serif;color:var(--gold)}
+.royes-entry-close{float:right;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);padding:6px 12px;cursor:pointer}
+.royes-entry-link{display:inline-block;color:var(--gold);text-decoration:none;border:1px solid var(--gold);border-radius:10px;padding:10px 13px}
