@@ -1,0 +1,2 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+test("shared menu display styling honors hidden controls and unified Diamond launcher identity",()=>{const js=readFileSync(new URL("../diamond-ai-controls.js",import.meta.url),"utf8");assert.match(js,/#sendMenu button\[hidden\],\.screen-share-menu button\[hidden\]\{display:none!important\}/);assert.match(js,/button\.dataset\.diamondOptions==="true"/);assert.match(js,/Open Diamond options; screen sharing active/);});
