@@ -22,3 +22,9 @@ test("exact live-reported polite guidance wording matches verified Lounge fast p
  }
  const generic=await request("Enable screen sharing",{env:{AI:{run:async()=>({response:"Not a guide request"})}}});assert.equal((await generic.json()).answer,"Not a guide request");
 });
+
+import "../diamond-message-renderer.js";
+test("combined greeting and screen-share guidance answers naturally and displays without markup stars",async()=>{
+ let calls=0;const res=await request("Hi, are you online? Can you guide me to share my screen?",{env:{AI:{run:async()=>{calls++;throw Error("unexpected inference")}}}});assert.equal(res.status,200);const d=await res.json();assert.equal(calls,0);assert.match(d.answer,/Hey! 😊 I’m here/);assert.match(d.answer,/Share screen/);assert.match(d.answer,/Start screen sharing/);assert.doesNotMatch(d.answer,/24\/7|always online/);
+ const shown=globalThis.DiamondMessageRenderer.plainText(d.answer);assert.match(shown,/Desktop or laptop:/);assert.match(shown,/Phone or tablet:/);assert.doesNotMatch(shown,/\*\*/);
+});
