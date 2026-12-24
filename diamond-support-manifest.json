@@ -1,0 +1,11 @@
+{
+  "product": "Diamond Support",
+  "assistant": "Diamond",
+  "protocolVersion": 1,
+  "release": "2026.12.24.1",
+  "widget": "https://diamondchat.pages.dev/diamond-support-widget.js",
+  "core": "canonical DiamondChat direct binding",
+  "status": "staged-disabled",
+  "cache": "no-store",
+  "tenantScope": "verified public FAQ only"
+}
