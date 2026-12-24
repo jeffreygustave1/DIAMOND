@@ -492,13 +492,13 @@ test("removes hidden reasoning markers from user-facing answers", async () => {
 test("homepage uses the animated Diamond send control with both screen options", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /diamondchat-original\.gif/);
-  assert.match(html, /diamond-ai-controls\.js/);
+  assert.match(html, /diamond-composer\.js/);assert.match(html,/DiamondComposer\.mount/);
   assert.match(html, /\.send img\{width:44px;height:44px/);
   assert.match(html, /\.send img\{width:38px;height:38px/);
-  assert.match(html, /id="sendSelectedTab"/);
-  assert.match(html, /Share a selected tab/);
-  assert.match(html, /id="sendLiveScreen"/);
-  assert.match(html, /Allow live/);
+  assert.match(html, /selected:"sendSelectedTab"/);
+  assert.match(html, /onScreenShare:startScreenShare/);
+  assert.match(html, /live:"sendLiveScreen"/);
+  assert.match(html, /onStopScreenShare:stopScreenShare/);
   assert.match(html, /e\.key==="Enter"&&!e\.shiftKey/);
 });
 

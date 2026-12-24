@@ -3,7 +3,7 @@
 "use strict";
 const version=1, instances=new WeakMap();
 const modes=Object.freeze({auto:["Auto","Balanced everyday answers"],think:["Think deeper","More careful, step-by-step problem solving"],intelligent:["Intelligent","Prioritize accuracy, context and useful detail"],fast:["Fast","Short, direct answers"],creative:["Creative","Explore imaginative approaches"],precise:["Precise","Exact, direct answers with uncertainty separated"]});
-const logo="https://diamondchat.pages.dev/api/brand-logo";
+const logo="https://diamondchat.pages.dev/api/brand-logo",releaseUrl="https://diamondchat.pages.dev/api/version";let releasePromise=null;function loadRelease(){if(!root.document||typeof root.fetch!=="function")return Promise.resolve(null);if(!releasePromise)releasePromise=root.fetch(releaseUrl,{cache:"no-store",credentials:"omit"}).then(r=>r.ok?r.json():null).catch(()=>null);return releasePromise;}
 function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,allowVoice=true,allowScreen=true}={}){
  if(instances.has(container))return instances.get(container);
  const id=name=>{const value=ids[name]||idPrefix+"-"+name;if(!/^[A-Za-z][A-Za-z0-9_-]{0,80}$/.test(value))throw Error("Invalid component ID");return value};
@@ -19,16 +19,16 @@ function mount({container,draft,idPrefix,ids,allowModes=true,allowVoice=true,all
  const rec=render(container,{idPrefix,ids,allowModes,allowVoice,allowScreen}),refs=rec.refs;if(rec.controller)return rec.controller;
  if(!status){status=container.ownerDocument.createElement("p");status.className="diamond-composer-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");container.after(status)}
  const note=text=>{status.textContent=text;onStatus(text)};
- let mode="auto",screen={active:false,live:false};const member=()=>isMember()===true;
+ let mode="auto",screen={active:false,live:false};const copy=Object.fromEntries(Object.entries(modes).map(([k,v])=>[k,[...v]]));const member=()=>isMember()===true;
  function closeMode(){if(refs.modeMenu){refs.modeMenu.hidden=true;refs.modeButton.setAttribute("aria-expanded","false")}}
  function close(restore=false){refs.menu.hidden=true;refs.launcher.setAttribute("aria-expanded","false");closeMode();if(restore)refs.launcher.focus()}
  function toggle(){if(!refs.menu.hidden){close(true);return}refs.menu.hidden=false;refs.launcher.setAttribute("aria-expanded","true");refs.menu.querySelector("button:not([disabled]):not([hidden])")?.focus()}
  refs.launcher.addEventListener("click",event=>{event.stopPropagation();toggle()});
  refs.menu.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true)}});
  container.ownerDocument.addEventListener("pointerdown",e=>{if(!container.contains(e.target))close();else if(refs.modeMenu&&!e.target.closest(".diamond-composer-mode"))closeMode()});
- function setMode(next){const value=Object.hasOwn(modes,next)&&(next==="auto"||(rec.allowModes&&member()))?next:"auto";mode=value;if(refs.modeButton){refs.modeButton.dataset.selectedMode=mode;refs.modeButton.textContent=modes[mode][0]}onMode(mode);return mode}
+ function setMode(next){const value=Object.hasOwn(modes,next)&&(next==="auto"||(rec.allowModes&&member()))?next:"auto";mode=value;if(refs.modeButton){refs.modeButton.dataset.selectedMode=mode;refs.modeButton.textContent=copy[mode][0]}onMode(mode);return mode}
  function refreshAccess(){if(!member())setMode("auto");if(!refs.modeMenu)return;for(const item of refs.modeMenu.querySelectorAll("[data-member-mode]")){item.disabled=!member();item.setAttribute("aria-disabled",String(!member()));item.title=member()?"Available for your member account":"Sign in to use this mode"}refs.modeNote.textContent=member()?"Your current member modes remain available. Premium is coming soon.":"Guest chat uses Auto. Sign in for other modes. Premium is coming soon."}
- if(refs.modeButton){refs.modeButton.addEventListener("click",e=>{e.stopPropagation();refs.modeMenu.hidden=!refs.modeMenu.hidden;refs.modeButton.setAttribute("aria-expanded",String(!refs.modeMenu.hidden))});refs.modeMenu.addEventListener("click",e=>{const item=e.target.closest("[data-mode]");if(!item||item.disabled)return;setMode(item.dataset.mode);closeMode();note(modes[mode][0]+" mode is active.")})}
+ if(refs.modeButton){refs.modeButton.addEventListener("click",e=>{e.stopPropagation();refs.modeMenu.hidden=!refs.modeMenu.hidden;refs.modeButton.setAttribute("aria-expanded",String(!refs.modeMenu.hidden))});refs.modeMenu.addEventListener("click",e=>{const item=e.target.closest("[data-mode]");if(!item||item.disabled)return;setMode(item.dataset.mode);closeMode();note(copy[mode][0]+" mode is active.")})}
  function setScreenState(value){screen={active:value?.active===true,live:value?.active===true&&value?.live===true};refs.launcher.classList.toggle("sharing",screen.active);refs.launcher.classList.toggle("live",screen.live);const label=screen.active?"Open Diamond options; screen sharing active":"Open Diamond options";refs.launcher.setAttribute("aria-label",label);refs.launcher.title=label;if(refs.stopScreen)refs.stopScreen.hidden=!screen.active;if(refs.live){const title=refs.live.querySelector("strong"),detail=refs.live.querySelector("small");title.textContent=screen.live?"End live":"Allow live";detail.textContent=screen.live?"Stop DIAMOND's live view.":"Let DIAMOND watch this browser tab while you navigate."}}
  if(refs.selected)refs.selected.addEventListener("click",()=>{close(true);screen.active?onStopScreenShare():onScreenShare("selected")});
  if(refs.live)refs.live.addEventListener("click",()=>{close(true);screen.active?onStopScreenShare():onScreenShare("live")});
@@ -39,6 +39,8 @@ function mount({container,draft,idPrefix,ids,allowModes=true,allowVoice=true,all
  const submit=()=>{if(voice)voice.submitDraft();else if(canSend())onSend()};
  draft.classList.add("diamond-composer-draft");draft.setAttribute("enterkeyhint","send");draft.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit()}});
  refreshAccess();setMode("auto");setScreenState({});
+ function updateCopy(){loadRelease().then(release=>{if(!Array.isArray(release?.modes)||!refs.modeMenu)return;for(const item of release.modes){if(!Object.hasOwn(copy,item.id)||typeof item.label!=="string"||typeof item.description!=="string")continue;copy[item.id]=[item.label.slice(0,60),item.description.slice(0,160)];const button=refs.modeMenu.querySelector('[data-mode="'+item.id+'"]');if(button){button.querySelector("strong").textContent=copy[item.id][0];button.querySelector("small").textContent=copy[item.id][1]}}refs.modeButton.textContent=copy[mode][0]})}
+ updateCopy();container.ownerDocument.addEventListener("visibilitychange",()=>{if(!container.ownerDocument.hidden){releasePromise=null;updateCopy()}});
  rec.controller={version,refs,voice,get mode(){return mode},setMode,refreshAccess,setScreenState,close,submit,captureReply:()=>voice?.captureReply()??null,speakReply:(text,token)=>voice?.speakReply(text,token)??false,reset:message=>{close();voice?.reset(message);refreshAccess()}};
  return rec.controller;
 }
