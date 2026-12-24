@@ -141,7 +141,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:n
 :root{
   --diamond-glass-text-highlight:color-mix(in srgb,currentColor 62%,#cbb991 38%);
   --diamond-glass-text-depth:color-mix(in srgb,currentColor 19%,#191511 81%);
-  --diamond-glass-text-shadow:0 -.65px 0 var(--diamond-glass-text-highlight),0 .65px 0 color-mix(in srgb,var(--diamond-glass-text-depth) 38%,transparent);
+  --diamond-glass-text-shadow:0 -.45px 0 color-mix(in srgb,var(--diamond-glass-text-highlight) 54%,transparent),0 .55px 0 color-mix(in srgb,var(--diamond-glass-text-depth) 31%,transparent);
   --diamond-glass-text-rim:color-mix(in srgb,currentColor 57%,#cdbb96 43%);
   --diamond-glass-title-shadow:0 -1px 0 var(--diamond-glass-text-highlight),0 1px 0 color-mix(in srgb,var(--diamond-glass-text-depth) 62%,transparent),0 2px 0 color-mix(in srgb,var(--diamond-glass-text-depth) 22%,transparent);
 }
