@@ -1,10 +1,12 @@
-const ENGINE_VERSION = "2026.12.24.5";
+const ENGINE_VERSION = "2026.12.24.6";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
 const CREATOR_FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=" + CREATOR_CHANNEL;
 const CREATOR_PLAYLIST = "https://www.youtube.com/playlist?list=UU" + CREATOR_CHANNEL.slice(2);
-const CREATOR_CACHE_KEY = "https://diamondchat.pages.dev/__internal-cache/creator-bingebites-v1";
+const CREATOR_CACHE_KEY = "https://diamondchat.pages.dev/__internal-cache/creator-bingebites-v2";
+// Snapshot metadata verified against the reviewed official Atom feed; the media itself is not cleared.
+const CREATOR_SNAPSHOT = Object.freeze({"verifiedAt":"2026-12-24T16:29:15.058Z","items":[{"id":"dGUKpS-xikA","title":"[FULL] One Little Boy Made an Entire Wolf Pack Kneel | The Wolf Cub Who Called Me Mom","published":"2026-12-05T12:00:15.000Z","url":"https://www.youtube.com/watch?v=dGUKpS-xikA","playback":"external","review":"unreviewed"},{"id":"ownZes4ocYs","title":"[FULL]She Made a 7-Day Bet With Her Best Friend’s Billionaire Dad! | SEVEN DAYS OFF LIMITS","published":"2026-12-03T12:00:10.000Z","url":"https://www.youtube.com/watch?v=ownZes4ocYs","playback":"external","review":"unreviewed"},{"id":"EOLpmYI2A7g","title":"[FULL]She Became the Hated Stepmom… Her Husband Gave Her 30 Days to Change!","published":"2026-11-24T12:00:21.000Z","url":"https://www.youtube.com/watch?v=EOLpmYI2A7g","playback":"external","review":"unreviewed"},{"id":"vDMwHnG2foI","title":"[FULL] I Was the Company Loser... Until I Awakened a Survival System on a Deserted Island!","published":"2026-11-10T00:00:14.000Z","url":"https://www.youtube.com/watch?v=vDMwHnG2foI","playback":"external","review":"unreviewed"},{"id":"iruyyq4QTHU","title":"[FULL] My Billionaire Husband Thought I Was Weak... Until I Sent His Whole Family to Prison!","published":"2026-11-03T01:00:15.000Z","url":"https://www.youtube.com/watch?v=iruyyq4QTHU","playback":"external","review":"unreviewed"},{"id":"0jrqBGyyo9k","title":"[FULL] Betrayed by My Enemies | Reborn as the King of Doom","published":"2026-10-09T12:00:32.000Z","url":"https://www.youtube.com/watch?v=0jrqBGyyo9k","playback":"external","review":"unreviewed"},{"id":"j58TnaLUEnw","title":"[FULL] ✨ My Real Mother is a Billionaire?The Wealthy Family's Adorable Tot Searches for Fam","published":"2026-10-04T13:11:42.000Z","url":"https://www.youtube.com/watch?v=j58TnaLUEnw","playback":"external","review":"unreviewed"},{"id":"7DJzg2gMvVE","title":"[FULL] 🐺 I Escaped My Abusive Ex & Awakened as the Alpha's Fated Mate! | Moonlit Luna Rising","published":"2026-09-29T12:00:35.000Z","url":"https://www.youtube.com/watch?v=7DJzg2gMvVE","playback":"external","review":"unreviewed"},{"id":"w26z4j15CQU","title":"[FULL]🐺I Saved the Dying Alpha with My Milk, Now He Won't Let Me Go!|The Alpha's Forbidden Wet Nurse","published":"2026-09-22T12:00:35.000Z","url":"https://www.youtube.com/watch?v=w26z4j15CQU","playback":"external","review":"unreviewed"}]});
 const CREATOR_TTL = 900000;
 const CREATOR_SCOPE = "reviewed-bingebites-public-upload-metadata-only";
 let creatorMemo=null,creatorPending=null;
@@ -33,8 +35,8 @@ function creatorResponse(record) {
   const status=record.unavailable?503:200;
   return Response.json(record,{status,headers:{"Cache-Control":record.unavailable?"no-store":"public, max-age=900","X-Content-Type-Options":"nosniff"}});
 }
-function creatorRecord(items,unavailable=false) {
-  return {checkedAt:Date.now(),creator:"BingeBites Drama",playlist:CREATOR_PLAYLIST,items,source:CREATOR_FEED,engine:"diamond-core",engineVersion:ENGINE_VERSION,permissionScope:CREATOR_SCOPE,unavailable,notice:"Public metadata and official external links only. Uploads are unreviewed for media playback; no in-page video or soundtrack permission is claimed."};
+function creatorRecord(items,unavailable=false,metadataVerifiedAt=new Date().toISOString()) {
+  return {checkedAt:Date.now(),metadataVerifiedAt,stale:unavailable,creator:"BingeBites Drama",playlist:CREATOR_PLAYLIST,items,source:CREATOR_FEED,engine:"diamond-core",engineVersion:ENGINE_VERSION,permissionScope:CREATOR_SCOPE,unavailable,notice:"Public metadata and official external links only. Uploads are unreviewed for media playback; no in-page video or soundtrack permission is claimed."};
 }
 export async function discoverCreatorUploads(request,ctx,fetcher=globalThis.fetch.bind(globalThis)) {
   const url=new URL(request.url);
@@ -52,7 +54,7 @@ export async function discoverCreatorUploads(request,ctx,fetcher=globalThis.fetc
       try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>262144)throw Error("Oversize feed");xml+=decoder.decode(value,{stream:true});}xml+=decoder.decode();}finally{await reader.cancel().catch(()=>{});}
       const items=parseCreatorUploads(xml);if(!items.length)throw Error("No reviewed-channel metadata");
       record=creatorRecord(items);
-    }catch{record=creatorRecord([],true);}
+    }catch{const previous=creatorMemo?.items?.length?creatorMemo:null;record=creatorRecord(previous?.items||CREATOR_SNAPSHOT.items,true,previous?.metadataVerifiedAt||CREATOR_SNAPSHOT.verifiedAt);}
     creatorMemo=record;
     if(cache){const task=cache.put(key,Response.json(record,{headers:{"Cache-Control":"public, max-age=900"}})).catch(()=>{});if(ctx?.waitUntil)ctx.waitUntil(task);else await task;}
     return record;
