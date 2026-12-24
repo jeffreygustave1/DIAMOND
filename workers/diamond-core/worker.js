@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.24.15";
+const ENGINE_VERSION = "2026.12.24.16";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -60,6 +60,63 @@ export async function discoverCreatorUploads(request,ctx,fetcher=globalThis.fetc
     return record;
   })().finally(()=>{creatorPending=null;});
   return creatorResponse(await creatorPending);
+}
+
+
+// Owner-approved media assignment. This is a deterministic read-only catalog job,
+// never a generative model, license approver, video downloader, or background recording.
+const MEDIA_ASSIGNMENT_SCOPE="owner-approved-deployed-film-catalog-read-only-v1";
+const MEDIA_ORIGINALS=Object.freeze([
+ {id:"the-sealed-letter",duration:6,src:"/assets/ai-cinema/sealed-letter/preview.mp4"},
+ {id:"the-hidden-mark",duration:8,src:"/assets/ai-cinema/sealed-letter/continuation.mp4"}
+]);
+const MEDIA_LIMIT=65536,MEDIA_MAX_TITLES=24,MEDIA_MAX_PARTS=64;
+const mediaId=v=>typeof v==="string"&&/^[a-z0-9][a-z0-9-]{0,63}$/.test(v);
+function channelPlan(kind,accepted,rejected){
+ const ids=accepted.map(x=>x.id);
+ return {channel:kind,status:ids.length?"ready":"awaiting-approved-media",sequence:ids,durationSeconds:accepted.reduce((n,x)=>n+x.duration,0),next:Object.fromEntries(ids.map((id,i)=>[id,ids[i+1]||null])),behavior:"one-pass-no-loop",audit:{accepted:ids.length,rejected}};
+}
+export function planMediaAssignment(catalog,availableOriginals,now=Date.now()){
+ if(!catalog||catalog.schemaVersion!==1||!["original3d","photoreal","modern"].every(k=>Array.isArray(catalog[k])))throw Error("Invalid deployed catalog");
+ const available=new Set(Array.isArray(availableOriginals)?availableOriginals.filter(mediaId).slice(0,2):[]);
+ const originals=[];
+ for(const approved of MEDIA_ORIGINALS){
+  const t=catalog.original3d.find(x=>x?.id===approved.id);
+  if(!available.has(approved.id)||t?.kind!=="original3d"||t.rights?.authorization!=="owner-original"||t.rights?.music!=="silent-original"||
+     typeof t.rights?.evidence!=="string"||!t.rights.evidence.trim()||t.parts?.length!==1)continue;
+  const p=t.parts[0];if(p.duration!==approved.duration||!Array.isArray(p.srcs)||p.srcs.length!==1||p.srcs[0]!==approved.src)continue;
+  originals.push({id:approved.id,duration:approved.duration});
+ }
+ const channels={original3d:channelPlan("original3d",originals,Math.max(0,catalog.original3d.length-originals.length))};
+ for(const kind of ["photoreal","modern"]){
+  const accepted=[],seen=new Set,paths=new Set;let totalParts=0;
+  const validPath=path=>typeof path==="string"&&(kind==="modern"?/^\/assets\/modern-cinema\/[a-z0-9/-]+\.mp4$/:/^\/assets\/ai-cinema\/[a-z0-9/-]+\.mp4$/).test(path)&&!MEDIA_ORIGINALS.some(x=>x.src===path);
+  for(const t of catalog[kind].slice(0,MEDIA_MAX_TITLES)){
+   if(!t||t.kind!==kind||!mediaId(t.id)||seen.has(t.id)||typeof t.title!=="string"||!t.title.trim()||
+      t.rights?.music!=="verified-music-free"||t.rights?.authorization!=="verified-file"||typeof t.rights.evidence!=="string"||!t.rights.evidence.trim()||t.rights.evidence.length>2000||
+      (kind==="modern"&&(!Number.isInteger(t.year)||t.year<2026))||
+      !Array.isArray(t.parts)||!t.parts.length||t.parts.length>MEDIA_MAX_PARTS||totalParts+t.parts.length>MEDIA_MAX_PARTS)continue;
+   if(!t.parts.every(p=>p&&Number.isFinite(p.duration)&&p.duration>0&&p.duration<=86400&&Array.isArray(p.srcs)&&p.srcs.length>0&&p.srcs.length<=2&&p.srcs.every(validPath)))continue;
+   const srcs=t.parts.flatMap(p=>p.srcs);if(new Set(srcs).size!==srcs.length||srcs.some(p=>paths.has(p)))continue;
+   const duration=t.parts.reduce((n,p)=>n+p.duration,0);if(duration>86400)continue;
+   seen.add(t.id);for(const path of srcs)paths.add(path);totalParts+=t.parts.length;accepted.push({id:t.id,duration});
+  }
+  channels[kind]=channelPlan(kind,accepted,Math.max(0,catalog[kind].length-accepted.length));
+ }
+ return {assignment:"approved-media-catalog-maintenance",permissionScope:MEDIA_ASSIGNMENT_SCOPE,engine:"diamond-core",engineVersion:ENGINE_VERSION,checkedAt:now,policy:"read-only owner-approved deployed catalog",activation:"visible-session checks; not continuous server processing when closed",externalDiscovery:"metadata-only; never inline playback",generation:false,mediaFetch:false,modelCalls:false,channels};
+}
+export async function handleMediaAssignment(request){
+ const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
+ const url=new URL(request.url);
+ if(request.method!=="POST"||url.hostname!=="diamond-core-internal"||url.pathname!=="/media-assignment"||url.search)return Response.json({error:"Trusted host assignment only."},{status:403,headers});
+ if(Number(request.headers.get("content-length")||0)>MEDIA_LIMIT)return Response.json({error:"Catalog too large."},{status:413,headers});
+ try{
+  const reader=request.body?.getReader();if(!reader)throw Error("No catalog");let length=0,raw="";const decoder=new TextDecoder();
+  try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>MEDIA_LIMIT)return Response.json({error:"Catalog too large."},{status:413,headers});raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}finally{await reader.cancel().catch(()=>{})}
+  const body=JSON.parse(raw);
+  if(body.host!=="diamondsite"||Object.keys(body).some(k=>!["host","catalog","availableOriginals"].includes(k)))throw Error("Wrong host payload");
+  return Response.json(planMediaAssignment(body.catalog,body.availableOriginals),{headers});
+ }catch{return Response.json({error:"Invalid approved catalog."},{status:400,headers})}
 }
 
 // Browser-visible labels and selectable mode policy belong to the same core that validates requests.
@@ -272,13 +329,14 @@ function loungeScreenShareHelp(request,body,message,mode,images,screenPermission
 export default {
   async fetch(request, env, ctx) {
     if(new URL(request.url).pathname==="/creator-discovery")return discoverCreatorUploads(request,ctx);
+    if(new URL(request.url).pathname==="/media-assignment")return handleMediaAssignment(request);
     const headers = { "Cache-Control": "no-store" };
     if (request.method === "GET" && new URL(request.url).pathname.endsWith("/health")) {
       return Response.json({
         ok: true,
         engine: "diamond-core",
         version: ENGINE_VERSION,
-        capabilities: { text: true, unicodeEmoji: true, vision: true, multipleImages: true, sharedMemory: true, imageGeneration:false,imageEditing:false,backgroundRemoval:false,gifCreation:false,videoGeneration:false, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true} },
+        capabilities: { text: true, unicodeEmoji: true, vision: true, multipleImages: true, sharedMemory: true, imageGeneration:false,imageEditing:false,backgroundRemoval:false,gifCreation:false,videoGeneration:false, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true}, mediaAssignment:{scope:MEDIA_ASSIGNMENT_SCOPE,readOnly:true,localApprovedCatalogOnly:true,modelCalls:false,inlineExternalMedia:false,cacheSeconds:900} },
         modes: MODE_CATALOG,
         modePolicy: MODE_POLICY,
         limits: { messageCharacters: MAX_MESSAGE, historyItems: MAX_HISTORY_ITEMS, images: MAX_IMAGES, totalImageCharacters: MAX_IMAGE_CHARS }
