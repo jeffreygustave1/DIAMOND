@@ -61,8 +61,8 @@
       if (detail) detail.textContent = "Choose a browser tab to share.";
     }
 
-    setMenuItem(liveButton, isLive ? "End live" : "Allow live",
-      isLive ? "Stop DIAMOND's live view." : "Let DIAMOND watch this browser tab while you navigate.");
+    setMenuItem(liveButton, isLive ? "End Live" : "Allow Live",
+      isLive ? "Stop DIAMOND's live view." : "Choose a browser tab. Diamond analyzes changing screen content until you stop sharing.");
   }
 
   if (document.readyState === "loading") {

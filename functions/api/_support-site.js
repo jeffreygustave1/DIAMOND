@@ -14,18 +14,19 @@ export function publicOrigin(value){
  return u.origin;}catch{return null}
 }
 const clean=(value,n)=>typeof value==="string"?value.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,n):"";
-export function placementConfig(value){const placement=["top-left","top-right","bottom-left","bottom-right","inline-footer","inline-sidebar","adjacent-search","owner-opener","hidden"].includes(value?.placement)?value.placement:"bottom-right";const mountId=["inline-footer","inline-sidebar","adjacent-search"].includes(placement)&&/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value?.mountId||"")?value.mountId:"";return {placement:["inline-footer","inline-sidebar","adjacent-search"].includes(placement)&&!mountId?"bottom-right":placement,mountId};}
+export function placementConfig(value){const placement=["top-left","top-right","bottom-left","bottom-right","inline-footer","inline-sidebar","adjacent-search","owner-opener","hidden"].includes(value?.placement)?value.placement:"bottom-right";const mountId=["inline-footer","inline-sidebar","adjacent-search","owner-opener"].includes(placement)&&/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value?.mountId||"")?value.mountId:"";return {placement:["inline-footer","inline-sidebar","adjacent-search"].includes(placement)&&!mountId?"bottom-right":placement,mountId};}
+export const watchdogDisplay=value=>["icon","inline","stacked"].includes(value)?value:null;
 export function config(value){
  const origin=publicOrigin(value?.origin),name=clean(value?.name,70),theme=["dark","light"].includes(value?.theme)?value.theme:"dark";
  const kind=["support","assistant","watchdog"].includes(value?.kind)?value.kind:"support";
  if(!origin||!name||!Array.isArray(value?.faq)||value.faq.length>10||kind==="support"&&value.faq.length<1)return null;
  const faq=value.faq.map(x=>({q:clean(x?.q,160),a:clean(x?.a,600)}));
  if(faq.some(x=>!x.q||!x.a))return null;
- const access=value.access==="host-member"?"host-member":"public";
+ const access=value.access==="host-member"?"host-member":"public";const display=kind==="watchdog"?watchdogDisplay(value.watchdogDisplay??"inline"):"inline";if(!display||(kind==="watchdog"&&access!=="host-member"))return null;
  let publicKey=null;if(access==="host-member"){try{const key=typeof value.publicKey==="string"?JSON.parse(value.publicKey):value.publicKey;if(key?.kty!=="EC"||key.crv!=="P-256"||!/^[-_a-zA-Z0-9]{43}$/.test(key.x)||!/^[-_a-zA-Z0-9]{43}$/.test(key.y)||key.d)return null;publicKey=JSON.stringify({kty:"EC",crv:"P-256",x:key.x,y:key.y})}catch{return null}}
  let escalation="";if(value.escalation){try{const u=new URL(value.escalation);if(u.origin!==origin||u.username||u.password||u.hash||u.search||u.href.length>300)return null;escalation=u.href}catch{return null}}
  const base=placementConfig(value),views={};for(const v of ["home","search","content"])views[v]=placementConfig(value.views?.[v]||base);
- return {origin,name,theme,kind,faq,access,publicKey,escalation,...base,views,stayMounted:value.stayMounted===true,shareView:value.shareView===true,context:kind==="assistant"?clean(value.context,1500):""};
+ return {origin,name,theme,kind,faq,watchdogDisplay:display,access,publicKey,escalation,...base,views,stayMounted:value.stayMounted===true,shareView:value.shareView===true,context:kind==="assistant"?clean(value.context,1500):""};
 }
 export async function readBody(request,max=12000){
  const size=Number(request.headers.get("content-length")||0);if(size>max)throw Error("Request too large");
@@ -67,6 +68,7 @@ export async function answerPublic(site,question,assistant){
 }
 
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+export function assertionExpiration(assertion){try{const payload=JSON.parse(new TextDecoder().decode(decode(assertion.split(".")[1])));return Number.isInteger(payload.exp)?payload.exp*1000:0}catch{return 0}}
 export async function allowVisitor(site,assertion,now=Date.now()){
  if(site.access==="public")return true;
  if(site.access!=="host-member"||typeof assertion!=="string"||assertion.length>1800||!site.public_key)return false;

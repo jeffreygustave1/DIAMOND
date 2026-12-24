@@ -1,7 +1,10 @@
 /* DIAMOND Watchdog — canonical, opt-in browser diagnostics. No telemetry is uploaded. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.24.2";
+  const VERSION = "2026.12.24.3";
+  const DISPLAY_KEY="diamond-watchdog-display-v1";
+  const DISPLAY_MODES=new Set(["icon","inline","stacked"]);
+  const displayValue=(value,fallback="inline")=>DISPLAY_MODES.has(value)?value:DISPLAY_MODES.has(fallback)?fallback:"inline";
   const MAX = 80;
   const TYPES = new Set(["javascript-error", "unhandled-rejection", "resource-failure", "http-failure", "network-failure", "health-check"]);
   const resourceNames = new Set(["SCRIPT","LINK","IMG","VIDEO","AUDIO","SOURCE","IFRAME"]);
@@ -139,10 +142,10 @@
       button.diamond-watchdog-launch[hidden]{display:none!important}
       .diamond-watchdog-gem{position:relative;display:block;width:32px;height:32px;flex:0 0 32px;overflow:hidden}
       .diamond-watchdog-gem img{position:absolute;left:50%;top:50%;margin-left:-70px;margin-top:-44.24px;width:140px;height:88.48px;max-width:none!important;max-height:none!important;object-fit:contain;transform:none!important;filter:none!important}
-      .diamond-watchdog-launch .dw-wordmark{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.4px}
+      .diamond-watchdog-launch .dw-wordmark{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.4px;min-width:0;white-space:normal;overflow-wrap:normal}
       .diamond-watchdog-launch .dw-badge{margin-left:auto;white-space:nowrap;font:10px system-ui;color:var(--muted,#a59c91)}
       button.diamond-watchdog-launch.dw-compact{position:relative;flex:0 0 44px;width:44px!important;min-width:44px;height:44px;padding:0!important;justify-content:center;gap:0;background:transparent!important}
-      .dw-compact .dw-wordmark{display:none!important}.dw-compact .dw-badge{position:absolute;right:0;bottom:1px;margin:0;font-size:9px;color:var(--gold,#d8b77e)}
+      .dw-inline .dw-wordmark{white-space:nowrap!important}.dw-stacked .dw-wordmark{display:flex;flex-direction:column;line-height:1.05;white-space:nowrap!important}.dw-compact .dw-wordmark{display:none!important}.dw-compact .dw-badge{position:absolute;right:0;bottom:1px;margin:0;font-size:9px;color:var(--gold,#d8b77e)}
       .diamond-watchdog-dialog{box-sizing:border-box;width:min(570px,calc(100% - 28px));max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;border:1px solid rgba(216,183,126,.34);border-radius:20px;padding:22px;color:var(--text,#f2efeb);background:var(--panel,#191715);font:14px/1.55 system-ui,sans-serif;box-shadow:0 25px 96px #0009}
       .diamond-watchdog-dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(5px)}
       .diamond-watchdog-dialog [hidden]{display:none!important}
@@ -154,6 +157,10 @@
       .diamond-watchdog-dialog button{background:rgba(216,183,126,.09);border:1px solid rgba(216,183,126,.37);color:var(--text,#eee5da);padding:10px 13px;min-height:42px;border-radius:10px;cursor:pointer;font:600 12px system-ui,sans-serif}
       .diamond-watchdog-dialog button[data-start],.diamond-watchdog-dialog button[data-signin]{background:#d8b77e;color:#21190e}
       .diamond-watchdog-dialog button:disabled{opacity:.5;cursor:not-allowed}
+      .diamond-watchdog-dialog [data-display-controls]{margin:16px 0;padding:10px;border:1px solid rgba(216,183,126,.24);border-radius:12px}
+      .diamond-watchdog-dialog [data-display-controls] legend{font:600 12px system-ui;color:var(--gold,#d8b77e)}
+      .diamond-watchdog-dialog [data-display-controls] button[aria-pressed="true"]{border-color:#d8b77e;color:var(--gold,#d8b77e)}
+      .diamond-watchdog-dialog [data-display-controls] button:focus-visible{outline:2px solid #d8b77e;outline-offset:2px}
       .diamond-watchdog-dialog .dw-state{display:flex;gap:8px;align-items:center;border:1px solid var(--line,#39322c);border-radius:12px;padding:10px 12px;min-height:40px}
       .diamond-watchdog-dialog .dw-state i{height:8px;width:8px;border-radius:50%;background:#807b73;flex:0 0 8px}
       .diamond-watchdog-dialog .dw-state[data-running="true"] i{background:#70cc90;box-shadow:0 0 10px #70cc9088}
@@ -165,15 +172,18 @@
     doc.head.appendChild(style);
   }
 
+  function applyDisplayClass(button,display){button.classList.toggle("dw-compact",display==="icon");button.classList.toggle("dw-inline",display==="inline");button.classList.toggle("dw-stacked",display==="stacked");button.dataset.dwDisplay=display}
+  function renderArtwork(button,display){button.classList.add("diamond-watchdog-launch");button.innerHTML='<span class="diamond-watchdog-gem" aria-hidden="true"><img alt=""></span><span class="dw-wordmark" aria-hidden="true"><span>DIAMOND</span> <span>WATCHDOG</span></span><span class="dw-badge" aria-hidden="true"></span>';button.querySelector("img").src=logoUrl;applyDisplayClass(button,display)}
+  function renderPreview(button,mode){if(!button||button.dataset.diamondWatchdogMounted)return false;installStyle(button.ownerDocument);renderArtwork(button,displayValue(mode));button.disabled=true;button.type="button";button.setAttribute("aria-label","Watchdog appearance preview");return true}
   function mount(options = {}) {
     const host = options.host || window, doc = host.document, launcher = options.launchButton;
     if (!launcher || !doc || launcher.dataset.diamondWatchdogMounted) return null;
     installStyle(doc);
-    const launchers = [];let activeLauncher=null;
+    const launchers = [];const defaultDisplay=displayValue(options.defaultDisplayMode),fixedDisplay=options.lockDisplayMode===true;let activeLauncher=null,display=displayValue(fixedDisplay?options.displayMode:defaultDisplay,defaultDisplay),preferenceLoaded=false;
     const dialog = doc.createElement("dialog");
     dialog.className = "diamond-watchdog-dialog";
     dialog.setAttribute("aria-label", "Diamond Watchdog");
-    dialog.innerHTML = '<header class="dw-header"><div><p class="dw-eyebrow">DIAMOND WORKSPACE · DIAGNOSTICS</p><h2>Diamond Watchdog</h2></div><button type="button" data-close aria-label="Close Watchdog">Close</button></header><section data-locked hidden><p>Sign in to your DIAMOND account to use Watchdog. No diagnostics have been collected.</p><button type="button" data-signin>Sign in to DIAMOND</button></section><section data-member hidden><p>Find browser-side errors and check the current website. Diagnostics stay in this tab until you choose to share them. Nothing is sent in the background.</p><div class="dw-state" data-state data-running="false"><i aria-hidden="true"></i><span data-state-text>Recording off</span></div><div class="dw-actions"><button type="button" data-start>Start diagnostics</button><button type="button" data-stop hidden>Stop diagnostics</button><button type="button" data-check>Check this website</button><button type="button" data-clear>Clear report</button></div><p data-status role="status" aria-live="polite">Start diagnostics before reproducing an issue.</p><pre data-report aria-label="Local diagnostic report"></pre><div class="dw-actions"><button type="button" data-copy>Copy report</button><button type="button" data-download>Download report</button><button type="button" data-review>Review with Diamond</button></div><details><summary>Use Watchdog on your website</summary><p>Website owners can install the canonical, opt-in widget on their own site. It checks that browser session only and does not require sharing access to your visitors or logs. Ask your site owner or member-session administrator to configure its access.</p><p data-integration></p><button type="button" data-copy-url>Copy integration script URL</button><button type="button" data-integrate hidden>Add to website</button></details><p>No scheduled checks or arbitrary remote website scans are active. A clear report does not prove your site is error-free.</p></section>';
+    dialog.innerHTML = '<header class="dw-header"><div><p class="dw-eyebrow">DIAMOND WORKSPACE · DIAGNOSTICS</p><h2>Diamond Watchdog</h2></div><button type="button" data-close aria-label="Close Watchdog">Close</button></header><section data-locked hidden><p>Sign in to your DIAMOND account to use Watchdog. No diagnostics have been collected.</p><button type="button" data-signin>Sign in to DIAMOND</button></section><section data-member hidden><p>Find browser-side errors and check the current website. Diagnostics stay in this tab until you choose to share them. Nothing is sent in the background.</p><fieldset data-display-controls><legend>Display preference</legend><div class="dw-actions"><button type="button" data-display-inline aria-pressed="true">Display GIF + DIAMOND WATCHDOG</button><button type="button" data-display-stacked aria-pressed="false">Display GIF + stacked DIAMOND / WATCHDOG</button><button type="button" data-display-icon aria-pressed="false">Display GIF only</button></div><p>Choose how this launcher appears on this website. The diagnostic controls do not change.</p></fieldset><div class="dw-state" data-state data-running="false"><i aria-hidden="true"></i><span data-state-text>Recording off</span></div><div class="dw-actions"><button type="button" data-start>Start diagnostics</button><button type="button" data-stop hidden>Stop diagnostics</button><button type="button" data-check>Check this website</button><button type="button" data-clear>Clear report</button></div><p data-status role="status" aria-live="polite">Start diagnostics before reproducing an issue.</p><pre data-report aria-label="Local diagnostic report"></pre><div class="dw-actions"><button type="button" data-copy>Copy report</button><button type="button" data-download>Download report</button><button type="button" data-review>Review with Diamond</button></div><details><summary>Use Watchdog on your website</summary><p>Website owners can install the canonical, opt-in widget on their own site. It checks that browser session only and does not require sharing access to your visitors or logs. Ask your site owner or member-session administrator to configure its access.</p><p data-integration></p><button type="button" data-copy-url>Copy integration script URL</button><button type="button" data-integrate hidden>Add to website</button></details><p>No scheduled checks or arbitrary remote website scans are active. A clear report does not prove your site is error-free.</p></section>';
     doc.body.appendChild(dialog);
     const el = name => dialog.querySelector("[data-" + name + "]");
     el("integration").textContent = new URL("diamond-watchdog.js", assetBase).href;
@@ -181,10 +191,13 @@
     const eligible = () => { try { return options.isMember?.() === true; } catch { return false; } };
     const collector = createCollector(host, { isMember: eligible, onChange: render });
     const v = { checking: false };
+    function syncDisplay(member){if(fixedDisplay)return;if(!member){display=defaultDisplay;preferenceLoaded=false;return}if(!preferenceLoaded){preferenceLoaded=true;try{display=displayValue(host.localStorage?.getItem(DISPLAY_KEY),defaultDisplay)}catch{display=defaultDisplay}}}
+    function setDisplay(value){if(!eligible()||fixedDisplay||!DISPLAY_MODES.has(value))return false;display=value;preferenceLoaded=true;try{host.localStorage?.setItem(DISPLAY_KEY,value)}catch{}render();return true}
     function render() {
-      const member = eligible();
+      const member = eligible();syncDisplay(member);
       const report = member ? collector.snapshot() : null;
       for(const item of launchers){
+        applyDisplayClass(item.button,display);
         if(item.hideWhenUnavailable){
           item.button.hidden=!member;item.button.disabled=!member;
           if(member)item.button.removeAttribute("aria-hidden");else item.button.setAttribute("aria-hidden","true");
@@ -192,6 +205,7 @@
         item.button.querySelector(".dw-badge").textContent=report?.recording?"● "+report.event_count:"";
       }
       if(!member&&(options.hideWhenUnavailable===true||activeLauncher?.hideWhenUnavailable))close();
+      el("display-controls").hidden=fixedDisplay||!member;el("display-inline").setAttribute("aria-pressed",String(display==="inline"));el("display-stacked").setAttribute("aria-pressed",String(display==="stacked"));el("display-icon").setAttribute("aria-pressed",String(display==="icon"));
       el("locked").hidden = member || options.hideWhenUnavailable === true;
       el("member").hidden = !member;
       el("state").dataset.running = String(!!report?.recording);
@@ -217,10 +231,9 @@
     function addLauncher(button,{beforeOpen,restoreFocus,compact=false,hideWhenUnavailable=true}={}){
       if(!button||button.dataset.diamondWatchdogMounted)return false;
       button.dataset.diamondWatchdogMounted="true";
-      button.classList.add("diamond-watchdog-launch");if(compact)button.classList.add("dw-compact");
+      button.classList.add("diamond-watchdog-launch");
       button.type="button";button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-label","Diamond Watchdog");button.title="Diamond Watchdog";
-      button.innerHTML='<span class="diamond-watchdog-gem" aria-hidden="true"><img alt=""></span><span class="dw-wordmark">DIAMOND WATCHDOG</span><span class="dw-badge" aria-hidden="true"></span>';
-      button.querySelector("img").src=logoUrl;
+      renderArtwork(button,display);
       const item={button,beforeOpen,restoreFocus,hideWhenUnavailable:hideWhenUnavailable===true};launchers.push(item);
       button.addEventListener("click",()=>openFrom(item));render();return true;
     }
@@ -229,6 +242,8 @@
       try{if(typeof item.restoreFocus==="function")item.restoreFocus();else if(!item.button.hidden&&!item.button.disabled&&item.button.isConnected!==false)item.button.focus?.();}catch{}
     });
     host.addEventListener("pagehide", () => { collector.stop(); collector.clear(); });
+    host.addEventListener("storage",event=>{if(!fixedDisplay&&eligible()&&event.key===DISPLAY_KEY){display=displayValue(event.newValue,defaultDisplay);preferenceLoaded=true;render()}});
+    el("display-inline").onclick=()=>setDisplay("inline");el("display-stacked").onclick=()=>setDisplay("stacked");el("display-icon").onclick=()=>setDisplay("icon");
     el("close").addEventListener("click", close);
     el("signin").addEventListener("click", () => { close(); options.onSignIn?.(); });
     const text = () => { const r = collector.snapshot(); return r ? JSON.stringify(r, null, 2) : ""; };
@@ -264,8 +279,8 @@
       close(); options.onReviewReport(value);
     };
     render();
-    return Object.freeze({ open, close, addLauncher, syncEligibility: () => { collector.syncEligibility(); render(); }, stop: collector.stop, version: VERSION });
+    return Object.freeze({ open, close, addLauncher, get displayMode(){return display}, setDisplayMode:setDisplay, syncEligibility: () => { collector.syncEligibility(); render(); }, stop: collector.stop, version: VERSION });
   }
 
-  globalThis.DiamondWatchdog = Object.freeze({ version: VERSION, createCollector, mount });
+  globalThis.DiamondWatchdog = Object.freeze({ version: VERSION, createCollector, mount, renderPreview });
 })();

@@ -48,3 +48,6 @@
 /diamond-assistant-widget.js
   Cache-Control: no-store
   Access-Control-Allow-Origin: *
+/diamond-watchdog-widget.js
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *

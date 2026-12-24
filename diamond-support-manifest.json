@@ -14,5 +14,12 @@
     "support",
     "watchdog"
   ],
-  "assistantMode": "auto-only"
+  "assistantMode": "auto-only",
+  "watchdogWidget": "https://diamondchat.pages.dev/diamond-watchdog-widget.js",
+  "watchdogAppearance": [
+    "icon",
+    "inline",
+    "stacked"
+  ],
+  "watchdogAccess": "verified host member only"
 }

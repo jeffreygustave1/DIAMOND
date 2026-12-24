@@ -88,13 +88,13 @@ test('workspace integration immediately follows library and shares canonical ver
   assert.match(headers,/\/diamond-watchdog\.js\s+Cache-Control: no-store/);
 });
 
-function mockWorkspace() {
- const make=()=>({dataset:{},classList:{add(){}},attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},listeners:{},addEventListener(name,fn){this.listeners[name]=fn},hidden:false,disabled:false,textContent:""});
+function mockWorkspace(storage=new Map()) {
+ let reads=0,writes=0;const make=()=>{const classes=new Set();return {dataset:{},classList:{add(v){classes.add(v)},toggle(v,force){if(force)classes.add(v);else classes.delete(v)},contains(v){return classes.has(v)}},attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},listeners:{},addEventListener(name,fn){this.listeners[name]=fn},hidden:false,disabled:false,textContent:""}};
  const launch=make(),icon=make(),badge=make(),nodes=new Map();
  launch.querySelector=name=>name==="img"?icon:badge;
  const dialog=make();dialog.open=false;dialog.showModal=()=>{dialog.open=true};dialog.close=()=>{dialog.open=false;dialog.listeners.close?.()};dialog.querySelector=name=>{if(!nodes.has(name))nodes.set(name,make());return nodes.get(name)};
- const host={document:{getElementById:()=>null,createElement:tag=>tag==="dialog"?dialog:make(),head:{appendChild(){}},body:{appendChild(){}}},location:{origin:"https://example.com"},performance:{now:()=>1,getEntriesByType:()=>[]},fetch:async()=>({ok:true,status:200}),addEventListener(){},removeEventListener(){}};
- return {host,launch,dialog,nodes,badge,make};
+ const host={localStorage:{getItem(k){reads++;return storage.get(k)||null},setItem(k,v){writes++;storage.set(k,v)}},document:{getElementById:()=>null,createElement:tag=>tag==="dialog"?dialog:make(),head:{appendChild(){}},body:{appendChild(){}}},location:{origin:"https://example.com"},performance:{now:()=>1,getEntriesByType:()=>[]},fetch:async()=>({ok:true,status:200}),addEventListener(){},removeEventListener(){}};
+ return {host,launch,dialog,nodes,badge,make,icon,storage,get reads(){return reads},get writes(){return writes}};
 }
 test('DiamondChat hidden-launch policy denies unknown/guests and closes on sign-out',()=>{
  const {host,launch,dialog,nodes}=mockWorkspace();let member=false;
@@ -120,4 +120,28 @@ test("secondary compact Watchdog launchers share one collector, verified member 
  nodes.get("[data-start]").onclick();assert.match(badge.textContent,/● 0/);assert.equal(secondBadge.textContent,badge.textContent);
  control.close();assert.equal(restore,1);launch.listeners.click();assert.equal(dialog.open,true);assert.equal(before,1);assert.match(secondBadge.textContent,/● 0/);
  member=false;control.syncEligibility();assert.equal(second.hidden,true);assert.equal(launch.hidden,true);assert.equal(dialog.open,false);
+});
+
+test("Watchdog display preference defaults labeled, is member-only, syncs every launcher and restores after reload",()=>{
+ const f=mockWorkspace();let member=false;
+ const c=globalThis.DiamondWatchdog.mount({host:f.host,launchButton:f.launch,isMember:()=>member,hideWhenUnavailable:true,compact:true});
+ const second=f.make(),image=f.make(),badge=f.make();second.querySelector=q=>q==="img"?image:badge;c.addLauncher(second,{compact:true});
+ assert.equal(c.displayMode,"inline");assert.equal(f.reads,0);assert.equal(f.writes,0);assert.equal(c.setDisplayMode("icon"),false);assert.equal(f.launch.hidden,true);assert.equal(second.hidden,true);
+ member=true;c.syncEligibility();assert.equal(c.displayMode,"inline");assert.equal(f.launch.dataset.dwDisplay,"inline");assert.equal(second.dataset.dwDisplay,"inline");
+ const originalLogo=image.src;f.nodes.get("[data-display-icon]").onclick();assert.equal(c.displayMode,"icon");assert.equal(f.launch.dataset.dwDisplay,"icon");assert.equal(second.dataset.dwDisplay,"icon");assert.equal(second.classList.contains("dw-compact"),true);assert.equal(f.launch.classList.contains("dw-compact"),true);assert.equal(image.src,originalLogo);assert.equal(second.attrs["aria-label"],"Diamond Watchdog");assert.equal(f.writes,1);
+ member=false;c.syncEligibility();assert.equal(f.launch.hidden,true);assert.equal(c.displayMode,"inline");assert.equal(f.writes,1);
+ const reload=mockWorkspace(f.storage),again=globalThis.DiamondWatchdog.mount({host:reload.host,launchButton:reload.launch,isMember:()=>true,hideWhenUnavailable:true});assert.equal(again.displayMode,"icon");
+ reload.nodes.get("[data-display-stacked]").onclick();assert.equal(again.displayMode,"stacked");assert.equal(reload.launch.classList.contains("dw-stacked"),true);assert.equal(reload.launch.dataset.dwDisplay,"stacked");
+ reload.nodes.get("[data-display-inline]").onclick();assert.equal(again.displayMode,"inline");assert.equal(reload.launch.dataset.dwDisplay,"inline");assert.equal(again.open(),true);assert.equal(reload.dialog.open,true);
+});
+test("site owner fixed display is scoped to the registered launcher and visitors cannot mutate it",()=>{
+ const f=mockWorkspace(),c=globalThis.DiamondWatchdog.mount({host:f.host,launchButton:f.launch,isMember:()=>true,displayMode:"icon",lockDisplayMode:true});
+ assert.equal(c.displayMode,"icon");assert.equal(f.nodes.get("[data-display-controls]").hidden,true);assert.equal(c.setDisplayMode("inline"),false);assert.equal(f.writes,0);assert.equal(f.reads,0);
+ const g=mockWorkspace(),stack=globalThis.DiamondWatchdog.mount({host:g.host,launchButton:g.launch,isMember:()=>true,defaultDisplayMode:"stacked"});assert.equal(stack.displayMode,"stacked");assert.equal(g.launch.classList.contains("dw-stacked"),true);
+});
+
+test("owner preview uses actual canonical animated art and all variants without mounting diagnostics",()=>{
+ const f=mockWorkspace(),preview=f.make(),image=f.make(),badge=f.make();preview.ownerDocument=f.host.document;preview.querySelector=q=>q==="img"?image:badge;
+ const original=f.host.fetch;
+ for(const mode of ["icon","inline","stacked"]){assert.equal(globalThis.DiamondWatchdog.renderPreview(preview,mode),true);assert.equal(preview.dataset.dwDisplay,mode);assert.equal(preview.disabled,true);assert.match(image.src,/diamond-watchdog\.gif$/);assert.equal(preview.dataset.diamondWatchdogMounted,undefined);assert.equal(f.host.fetch,original)}
 });
