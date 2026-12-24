@@ -11,3 +11,18 @@ test("guest and cross-origin requests cannot plan work",async()=>{assert.equal((
 test("verified member gets read-only plan and unapproved writes remain blocked",async()=>{const request=body=>new Request(url,{method:"POST",headers:memberHeaders,body:JSON.stringify(body)});let r=await onRequestPost({request:request({operation:"plan",action:"cloud.inspect"}),env});assert.equal(r.status,200);assert.equal((await r.json()).plan.execution,"available-read-only");r=await onRequestPost({request:request({operation:"execute",action:"cloud.queue-build",projectId:"diamondsite",approved:true}),env});assert.equal(r.status,409);assert.equal((await r.json()).plan.approvalRequired,true);});
 
 test("assistant only dispatches explicit read-only DiamondCloud requests",()=>{assert.equal(isCloudInspectionRequest("Check DIAMONDCloud health"),true);assert.equal(isCloudInspectionRequest("Is Diamond Cloud independent yet?"),true);assert.equal(isCloudInspectionRequest("Deploy DiamondCloud now"),false);assert.equal(isCloudInspectionRequest("What is DiamondCloud?"),false);assert.match(formatCloudInspection(null),/No provider action was executed/);});
+
+test("member chat invokes real registered inspection adapter and reports provider observation, not fake completion",async()=>{
+ const {onRequestPost:chat}=await import("../functions/api/chat.js");
+ const original=globalThis.fetch;const calls=[];
+ globalThis.fetch=async(url,init)=>{calls.push({url,init});return Response.json(String(url).endsWith("/health")?{status:"preview",phase:"foundation"}:{product:"DIAMOND Cloud",status:"foundation-preview",capabilities:[],safety:{productionWriteOperations:false}});};
+ try {
+  const request=new Request("https://diamondchat.pages.dev/api/chat",{method:"POST",headers:memberHeaders,body:JSON.stringify({message:"Check DIAMONDCloud health",responseMode:"auto",expectedWorkspace:"member"})});
+  const env={DB:{prepare(sql){if(!sql.includes("guest_sessions"))throw Error("D1_ERROR: row read limit");return {bind(){return{first:async()=>({user_id:"member",owner_id:"member"})}}}}}};
+  const response=await chat({request,env,data:{ownerId:"member"}});const body=await response.json();
+  assert.equal(response.status,200);assert.equal(body.workspace,"member");assert.equal(body.workResult.execution,"read-only-completed");assert.match(body.answer,/foundation-preview/);assert.match(body.answer,/not proof/);assert.equal(calls.length,2);
+  const guestRequest=new Request("https://diamondchat.pages.dev/api/chat",{method:"POST",body:JSON.stringify({message:"Check DIAMONDCloud health",responseMode:"auto"})});
+  const guest=await chat({request:guestRequest,env:{},data:{ownerId:"guest:fixture"}});
+  assert.equal(guest.status,200);assert.match((await guest.json()).answer,/Sign in/);assert.equal(calls.length,2);
+ }finally{globalThis.fetch=original;}
+});
