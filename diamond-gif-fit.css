@@ -30,3 +30,44 @@ img.gem[src*=".gif"],
   object-fit:contain;
   object-position:center;
 }
+
+/* The DiamondChat logo is served by an API URL without a .gif extension.
+   Consumers must preserve the original artwork and let the parent logo slot
+   own its responsive dimensions. Do not magnify transparent GIF margins or
+   apply a tint to the shared original. */
+img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondchat.pages.dev/api/brand-logo"],[src^="https://diamondchat.pages.dev/api/brand-logo?"],[src="diamondchat-original.gif"],[src^="diamondchat-original.gif?"],[src$="/diamondchat-original.gif"],[src*="/diamondchat-original.gif?"]){
+  display:block;
+  min-width:0;
+  min-height:0;
+  max-width:100%!important;
+  max-height:100%!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  transform:none!important;
+  filter:none!important;
+  -webkit-filter:none!important;
+}
+
+/* Declare a finite logo slot with data-diamondchat-logo-slot, or use an
+   existing .gem wrapper. Width and height follow the slot, not the art. */
+:is([data-diamondchat-logo-slot],.gem) > img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondchat.pages.dev/api/brand-logo"],[src^="https://diamondchat.pages.dev/api/brand-logo?"],[src="diamondchat-original.gif"],[src^="diamondchat-original.gif?"],[src$="/diamondchat-original.gif"],[src*="/diamondchat-original.gif?"]){
+  width:100%;
+  height:100%;
+}
+
+/* Compatibility for the existing Lounge radial DiamondChat action, whose
+   local stylesheet assumed a legacy padded icon. Keep the label and status
+   dot independent from the logo; the Open Server art is intentionally not
+   matched. The selector also beats the old high-specificity !important tint. */
+.default-server-action.default-server-ai-action > img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondchat.pages.dev/api/brand-logo"],[src^="https://diamondchat.pages.dev/api/brand-logo?"],[src="diamondchat-original.gif"],[src^="diamondchat-original.gif?"],[src$="/diamondchat-original.gif"],[src*="/diamondchat-original.gif?"]){
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  max-width:100%!important;
+  max-height:100%!important;
+  object-fit:contain!important;
+  transform:none!important;
+  filter:none!important;
+  -webkit-filter:none!important;
+}
