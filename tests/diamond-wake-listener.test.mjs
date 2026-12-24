@@ -75,3 +75,8 @@ test("production has only empty Premium entitlement adapter and keyboard accessi
  assert.match(html,/getVerifiedPremiumWakeNames:\(\)=>\[\]/);assert.match(html,/id="diamondWakeNameButton"[^>]*hidden/);
  assert.match(html,/\["Diamond",\.\.\.premium\]/);
 });
+test("desktop right-click opens picker, prevents only diamond contextmenu, and next left-click works",()=>{
+ const a=fixture();a.member(true);let prevented=false;a.pointer("contextmenu",{preventDefault(){prevented=true}});assert.equal(prevented,true);assert.equal(a.picker.current,"Diamond");assert.equal(a.created,0);
+ a.pointer("pointerdown",{button:0});a.pointer("pointerup");a.click();assert.equal(a.created,1);assert.equal(a.w.active,true);
+ a.pointer("pointerdown",{button:0});a.pointer("pointerup");a.click();assert.equal(a.w.active,false);
+});
