@@ -22,8 +22,7 @@ export async function rateLimit(request,env,email,scope){
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
   const key=await hashSecret(scope+"|"+ip+"|"+email.toLowerCase());
   const now=new Date(),cutoff=new Date(now.getTime()-15*60*1000).toISOString(),stamp=now.toISOString();
-  await env.DB.prepare("INSERT INTO auth_attempts (attempt_key,count,window_started_at) VALUES (?,1,?) ON CONFLICT(attempt_key) DO UPDATE SET count=CASE WHEN window_started_at<? THEN 1 ELSE count+1 END, window_started_at=CASE WHEN window_started_at<? THEN excluded.window_started_at ELSE window_started_at END").bind(key,stamp,cutoff,cutoff).run();
-  const row=await env.DB.prepare("SELECT count FROM auth_attempts WHERE attempt_key=?").bind(key).first();
+  const row=await env.DB.prepare("INSERT INTO auth_attempts (attempt_key,count,window_started_at) VALUES (?,1,?) ON CONFLICT(attempt_key) DO UPDATE SET count=CASE WHEN window_started_at<? THEN 1 ELSE count+1 END, window_started_at=CASE WHEN window_started_at<? THEN excluded.window_started_at ELSE window_started_at END RETURNING count").bind(key,stamp,cutoff,cutoff).first();
   return (row?.count||0)<=8;
 }
 export async function clearRateLimit(request,env,email,scope){
