@@ -1,5 +1,5 @@
 const choices=Object.freeze({hat:["none","cowboy","fedora","cap"],glasses:["none","aviator","round","square"],earrings:["none","stud","hoop","gold"]});
-export const defaultProfile=Object.freeze({hat:"none",glasses:"aviator",earrings:"stud",voicePreference:"default",assistantName:"ROYES",pronouns:"she/her",overlayX:.92,overlayY:.82,overlayMinimized:false});
+export const defaultProfile=Object.freeze({hat:"none",glasses:"aviator",earrings:"stud",voicePreference:"default",assistantName:"ROYCE",pronouns:"he/him",overlayX:.92,overlayY:.82,overlayMinimized:false});
 export function avatarPatch(value){
   if(!value||typeof value!=="object"||Array.isArray(value))return null;
   let result={};for(const key of Object.keys(value)){if(!Object.hasOwn(choices,key)||!choices[key].includes(value[key]))return null;result[key]=value[key]}
@@ -18,7 +18,7 @@ export function preferencesPatch(value){
 }
 export function parseAvatarCommand(value){
   if(typeof value!=="string"||value.length>150)return null;
-  const command=value.trim().toLowerCase().replace(/^(?:hey\s+)?royes[,:]?\s+/,"").replace(/^please\s+/,"").replace(/[.!?]$/,"").trim();
+  const command=value.trim().toLowerCase().replace(/^(?:hey\s+)?(?:royce|royes)[,:]?\s+/,"").replace(/^please\s+/,"").replace(/[.!?]$/,"").trim();
   for(const [key,values] of Object.entries(choices)){
     const plural=key==="hat"?"hat":key;
     if(new RegExp("^(?:remove|take off) (?:your |the )?"+plural+"$").test(command))return {[key]:"none"};
@@ -46,7 +46,7 @@ export async function saveProfile(env,userId,patch,voicePreference){
   const updates=keys.map(key=>Object.hasOwn(values,key)?convert(key,values[key]):null);
   const sql="INSERT INTO royes_profiles(user_id,"+profileFields+",updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET hat=COALESCE(?,hat),glasses=COALESCE(?,glasses),earrings=COALESCE(?,earrings),voice_preference=COALESCE(?,voice_preference),assistant_name=COALESCE(?,assistant_name),pronouns=COALESCE(?,pronouns),overlay_x=COALESCE(?,overlay_x),overlay_y=COALESCE(?,overlay_y),overlay_minimized=COALESCE(?,overlay_minimized),updated_at=excluded.updated_at RETURNING "+profileFields;
   const row=await env.DB.prepare(sql).bind(userId,...initial,new Date().toISOString(),...updates).first();
-  if(!row)throw Error("ROYES profile could not be saved.");
+  if(!row)throw Error("ROYCE profile could not be saved.");
   return profileRow(row);
 }
 export async function voiceProfileStatus(env,userId){

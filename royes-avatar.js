@@ -5,7 +5,7 @@ window.DiamondRoyesAvatar=(()=>{
     if(!target)return;
     target.classList.add("royes-avatar");
     target.setAttribute("role","img");
-    target.setAttribute("aria-label","ROYES neutral avatar preview");
+    target.setAttribute("aria-label","ROYCE neutral avatar preview");
     visual=window.RoyesAvatarVisual||null;
     target.innerHTML='<div class="royes-avatar-orb"><div class="royes-avatar-face"><span class="royes-avatar-eye"></span><span class="royes-avatar-eye"></span><span class="royes-avatar-mouth"></span></div><span class="royes-avatar-glint"></span></div><span class="royes-avatar-state" aria-hidden="true">Idle</span>';
     element=target;setState("idle");if(visual?.mount){visual.mount(target);visual.render(target,state,0,accessories)}
@@ -16,7 +16,7 @@ window.DiamondRoyesAvatar=(()=>{
     element.dataset.state=next;element.style.setProperty("--mouth-open",String(Math.max(0,Math.min(1,mouth))));
     const label={idle:"Idle",listening:"Listening",thinking:"Thinking",speaking:"Speaking",happy:"Response ready",muted:"Muted"}[next]||"Idle";
     const fallbackStatus=element.querySelector(".royes-avatar-state");if(fallbackStatus)fallbackStatus.textContent=label;
-    if(changed||element.getAttribute("aria-label")==="ROYES neutral avatar preview")element.setAttribute("aria-label","ROYES avatar, "+label.toLowerCase());
+    if(changed||element.getAttribute("aria-label")==="ROYCE neutral avatar preview")element.setAttribute("aria-label","ROYCE avatar, "+label.toLowerCase());
   }
   function update(){
     const base=thinking?"thinking":connected?(muted?"muted":"listening"):"idle";

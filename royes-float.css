@@ -21,7 +21,7 @@ body[data-assistant="royes"] .welcome p{color:var(--text)}
 @media(max-width:600px){.royes-chat-backdrop{width:min(90%,58vh,360px);top:45%;opacity:.6}.royes-floating{width:124px}.royes-floating [data-avatar]{width:85px;height:85px}.royes-floating[data-minimized="true"]{width:90px}.royes-floating[data-minimized="true"] [data-avatar]{width:55px;height:55px}.royes-floating-controls{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.royes-chat-backdrop,.royes-floating{transition:none!important}}
 
-/* ROYES uses a luminous transparent crystal surface instead of a dark canvas.
+/* ROYCE uses a luminous transparent crystal surface instead of a dark canvas.
    Keep this scoped to the entitled assistant; DIAMOND's normal theme is unchanged. */
 body[data-assistant="royes"] .main{
   color-scheme:light;--text:#302b24;--muted:#655d50;--gold:#725a32;--line:rgba(132,104,60,.24);--bg:rgba(255,255,255,.30);--panel:rgba(248,244,235,.52);

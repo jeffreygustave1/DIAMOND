@@ -28,7 +28,7 @@ export async function onRequestGet({request,env}){
         proposal={proposalId:saved.id,repo:saved.repo,branch:saved.branch,baseSha:saved.base_sha,summary:saved.summary,commitMessage:saved.commit_message,expiresAt:saved.expires_at,files:JSON.parse(saved.files_json)};
     }
     return json({task:publicTask(row),proposal});
-  }catch{return json({error:"ROYES task storage is not available."},503)}
+  }catch{return json({error:"ROYCE task storage is not available."},503)}
 }
 export async function onRequestPost({request,env}){
   if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
@@ -37,7 +37,7 @@ export async function onRequestPost({request,env}){
   try{
     const body=await request.json(),action=body.action||"queue";
     if(action==="queue"){
-      if(!auth.membership.codingWorker)return json({error:"A durable ROYES coding worker is not configured yet."},503);
+      if(!auth.membership.codingWorker)return json({error:"A durable ROYCE coding worker is not configured yet."},503);
       const task=normalizeTask(body);if(!task)return json({error:"Choose a repository and branch, describe the change, and specify 1–8 safe file paths."},400);
       const result=await queueTask(env,userId,task);
       return json(result.error?{error:result.error}:{id:result.id,status:"queued"},result.status);
@@ -65,5 +65,5 @@ export async function onRequestPost({request,env}){
     await env.DB.prepare("UPDATE royes_tasks SET status=?,commit_sha=?,commit_url=?,error=?,updated_at=? WHERE id=? AND user_id=? AND status='committing'")
       .bind(result.ok?"committed":"failed",result.ok?value.commitSha:null,result.ok?value.commitUrl:null,result.ok?null:String(value.error||"Commit failed; verify the branch before retrying.").slice(0,300),new Date().toISOString(),id,userId).run();
     return json(result.ok?{status:"committed",commitUrl:value.commitUrl,commitSha:value.commitSha}:value,result.status);
-  }catch{return json({error:"ROYES could not finish that operation. If committing, check GitHub before retrying."},503)}
+  }catch{return json({error:"ROYCE could not finish that operation. If committing, check GitHub before retrying."},503)}
 }

@@ -11,7 +11,7 @@ export async function onRequestPost({request,env}){
   if(membership.plan!=="premium"){
     const failure=premiumAccessError(membership);return json({error:failure.error,code:failure.code},failure.status);
   }
-  if(!membership.voice)return json({error:"ROYES voice is not configured in this deployment."},503);
+  if(!membership.voice)return json({error:"ROYCE voice is not configured in this deployment."},503);
   try{
     const body=await request.json();
     const close=body.action==="close";
@@ -20,11 +20,11 @@ export async function onRequestPost({request,env}){
       return json({error:"A supported WebRTC offer is required."},400);
     // The service binding is private; provider credentials and user identity are never supplied by the browser.
     // The provider must enforce account ownership, entitlement expiry, consent, connection limits and call duration.
-    let voicePreference="default",identity={name:"ROYES",pronouns:"she/her"};
+    let voicePreference="default",identity={name:"ROYCE",pronouns:"he/him"};
     if(!close){
       const profile=await getProfile(env,session.user_id),voice=await voiceProfileStatus(env,session.user_id);
       if(profile.voicePreference==="personal"&&!voice.personalAvailable)return json({error:"Your personal voice enrollment is not verified."},503);
-      if(profile.voicePreference!=="personal"&&!voice.defaultAvailable)return json({error:"ROYES's consented default voice is not configured."},503);
+      if(profile.voicePreference!=="personal"&&!voice.defaultAvailable)return json({error:"ROYCE's consented default voice is not configured."},503);
       voicePreference=profile.voicePreference;identity={name:profile.assistantName,pronouns:profile.pronouns};
     }
     const upstream=await env.ROYES_REALTIME.fetch("https://royes-realtime-internal/v1/session",{
@@ -32,11 +32,11 @@ export async function onRequestPost({request,env}){
       body:JSON.stringify({action:close?"close":"start",memberId:session.user_id,entitlementExpiresAt:membership.validUntil,
         ...(close?{sessionId:String(body.sessionId)}:{offer:{type:"offer",sdp:body.offer.sdp},assistant:"royes",identity,voicePreference,defaultProfileId:env.ROYES_DEFAULT_VOICE_PROFILE_ID||null})})
     });
-    if(!upstream.ok)return json({error:"ROYES voice could not establish the requested session."},503);
+    if(!upstream.ok)return json({error:"ROYCE voice could not establish the requested session."},503);
     const result=await upstream.json();
     if(close)return json({closed:result.closed===true});
     if(!/^[A-Za-z0-9_-]{16,128}$/.test(String(result.sessionId||""))||result.answer?.type!=="answer"||typeof result.answer.sdp!=="string"||result.answer.sdp.length>24000)
       return json({error:"The voice provider returned an invalid session."},502);
     return json({sessionId:result.sessionId,answer:{type:"answer",sdp:result.answer.sdp}});
-  }catch{return json({error:"ROYES voice session could not be established."},503)}
+  }catch{return json({error:"ROYCE voice session could not be established."},503)}
 }

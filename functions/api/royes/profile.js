@@ -12,7 +12,7 @@ async function access(request,env){
 export async function onRequestGet({request,env}){
   const auth=await access(request,env);if(auth.error)return auth.error;
   try{return json({profile:await getProfile(env,auth.userId),voice:await voiceProfileStatus(env,auth.userId)})}
-  catch{return json({error:"ROYES preferences are unavailable."},503)}
+  catch{return json({error:"ROYCE preferences are unavailable."},503)}
 }
 export async function onRequestPost({request,env}){
   if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
@@ -39,7 +39,7 @@ export async function onRequestPost({request,env}){
       return json({profile:await saveProfile(env,auth.userId,patch)});
     }
     const patch=body.action==="command"?parseAvatarCommand(body.command):avatarPatch(body.accessories);
-    if(!patch)return json({error:"Choose an allowed accessory or say, for example, 'ROYES wear a cowboy hat'."},400);
+    if(!patch)return json({error:"Choose an allowed accessory or say, for example, 'ROYCE wear a cowboy hat'."},400);
     return json({profile:await saveProfile(env,auth.userId,patch)});
-  }catch{return json({error:"ROYES preferences could not be saved."},503)}
+  }catch{return json({error:"ROYCE preferences could not be saved."},503)}
 }

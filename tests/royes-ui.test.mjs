@@ -5,7 +5,7 @@ import vm from "node:vm";
 const ui=await readFile(new URL("../royes.js",import.meta.url),"utf8");
 const floatCode=await readFile(new URL("../royes-float.js",import.meta.url),"utf8");
 function fixture(){
-  const ids=new Map(),inserts=[],window={},mounts={avatar:0,float:0,destroy:0},profile={hat:"none",glasses:"aviator",earrings:"stud",voicePreference:"default",assistantName:"ROYES",pronouns:"she/her",overlayX:.92,overlayY:.82,overlayMinimized:false};
+  const ids=new Map(),inserts=[],window={},mounts={avatar:0,float:0,destroy:0},profile={hat:"none",glasses:"aviator",earrings:"stud",voicePreference:"default",assistantName:"ROYCE",pronouns:"he/him",overlayX:.92,overlayY:.82,overlayMinimized:false};
   class El{
     constructor(id){this._id=id;this.children=[];this.parentElement=null;this.hidden=true;this.dataset={};this.style={};this.value="";this.disabled=false;this.attributes={};if(id)ids.set(id,this)}
     set id(id){this._id=id;ids.set(id,this)}get id(){return this._id}
@@ -26,14 +26,14 @@ function fixture(){
   vm.runInNewContext(ui,{window,document,DiamondRoyesAvatar:avatar,fetch,Response,URL,navigator:{mediaDevices:{}},setTimeout,clearTimeout,confirm:()=>false});
   return {api:window.DiamondRoyes,ids,inserts,mounts,nav};
 }
-test("guest and unpaid member never mount ROYES; only verified Premium mounts it above Watchdog, logout removes it",async()=>{
+test("guest and unpaid member never mount ROYCE; only verified Premium mounts it above Watchdog, logout removes it",async()=>{
   const f=fixture();f.api.init({selectAssistant(){},openAccount(){},profileChanged(){}});
   assert.equal(f.ids.has("royesOpen"),false);assert.equal(f.ids.has("royesPanel"),false);assert.equal(f.mounts.avatar,0);assert.equal(f.mounts.float,0);
-  f.api.open();assert.equal(f.ids.get("diamondPremiumInfo").hidden,false);assert.doesNotMatch(f.inserts[0],/>ROYES<|id="royesPanel"|id="royesAvatar"/i);
+  f.api.open();assert.equal(f.ids.get("diamondPremiumInfo").hidden,false);assert.doesNotMatch(f.inserts[0],/>ROYCE<|id="royesPanel"|id="royesAvatar"/i);
   f.api.update({plan:"free",royes:false,modes:["auto"]},true);f.api.open();assert.equal(f.ids.has("royesOpen"),false);
   f.api.update({plan:"premium",royes:true,modes:["auto","think"],voice:false,codingWorker:false},true);
   assert.deepEqual(f.nav.children.map(x=>x.id),["library","royesOpen","watchdog"]);
-  assert.equal(f.mounts.avatar,1);assert.equal(f.mounts.float,1);
+  assert.equal(f.api.getName(),"ROYCE");assert.equal(f.mounts.avatar,1);assert.equal(f.mounts.float,1);
   f.api.open();assert.equal(f.ids.get("royesPanel").hidden,false);assert.match(f.inserts.at(-1),/https:\/\/diamondcloud\.pages\.dev\/diamond\.gif/);
   f.ids.get("royesClose").onclick();assert.equal(f.ids.get("royesPanel").hidden,true);
   f.api.update({plan:"free",royes:false,modes:["auto"]},false);
