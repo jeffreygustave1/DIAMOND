@@ -1,4 +1,65 @@
-const ENGINE_VERSION = "2026.12.24.4";
+const ENGINE_VERSION = "2026.12.24.5";
+// Reviewed public creator metadata discovery. No model, D1, arbitrary network
+// destination, audio, video, thumbnails, playback, private data or user identity.
+const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
+const CREATOR_FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=" + CREATOR_CHANNEL;
+const CREATOR_PLAYLIST = "https://www.youtube.com/playlist?list=UU" + CREATOR_CHANNEL.slice(2);
+const CREATOR_CACHE_KEY = "https://diamondchat.pages.dev/__internal-cache/creator-bingebites-v1";
+const CREATOR_TTL = 900000;
+const CREATOR_SCOPE = "reviewed-bingebites-public-upload-metadata-only";
+let creatorMemo=null,creatorPending=null;
+function decodeCreatorText(text) {
+  const named={amp:"&",lt:"<",gt:">",quot:'"',apos:"'"};
+  return text.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/gi,(match,value)=>{
+    const key=value.toLowerCase();if(Object.hasOwn(named,key))return named[key];
+    const number=key[1]==="x"?parseInt(key.slice(2),16):Number(key.slice(1));
+    return Number.isInteger(number)&&number>0&&number<=0x10ffff&&!(number>=0xd800&&number<=0xdfff)?String.fromCodePoint(number):"";
+  }).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim().slice(0,300);
+}
+export function parseCreatorUploads(xml) {
+  if(typeof xml!=="string"||xml.length>262144||!xml.includes("<yt:channelId>"+CREATOR_CHANNEL+"</yt:channelId>"))throw Error("Invalid reviewed creator feed");
+  const output=[],seen=new Set();
+  for(const entry of xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/g)){
+    const field=tag=>entry[1].match(new RegExp("<"+tag+">([\\s\\S]*?)</"+tag+">"))?.[1]||"";
+    const id=field("yt:videoId"),title=decodeCreatorText(field("title")),date=field("published");
+    if(field("yt:channelId")!==CREATOR_CHANNEL||!/^[-_a-zA-Z0-9]{11}$/.test(id)||!title||seen.has(id)||!date||!Number.isFinite(Date.parse(date)))continue;
+    seen.add(id);
+    output.push({id,title,published:new Date(date).toISOString(),url:"https://www.youtube.com/watch?v="+id,playback:"external",review:"unreviewed"});
+    if(output.length>=30)break;
+  }
+  return output;
+}
+function creatorResponse(record) {
+  const status=record.unavailable?503:200;
+  return Response.json(record,{status,headers:{"Cache-Control":record.unavailable?"no-store":"public, max-age=900","X-Content-Type-Options":"nosniff"}});
+}
+function creatorRecord(items,unavailable=false) {
+  return {checkedAt:Date.now(),creator:"BingeBites Drama",playlist:CREATOR_PLAYLIST,items,source:CREATOR_FEED,engine:"diamond-core",engineVersion:ENGINE_VERSION,permissionScope:CREATOR_SCOPE,unavailable,notice:"Public metadata and official external links only. Uploads are unreviewed for media playback; no in-page video or soundtrack permission is claimed."};
+}
+export async function discoverCreatorUploads(request,ctx,fetcher=globalThis.fetch.bind(globalThis)) {
+  const url=new URL(request.url);
+  if(request.method!=="GET")return Response.json({error:"Method not allowed"},{status:405,headers:{"Cache-Control":"no-store"}});
+  if(url.pathname!=="/creator-discovery"||url.searchParams.size!==1||url.searchParams.get("feed")!=="bingebites")return Response.json({error:"Only the reviewed BingeBites metadata feed is authorized."},{status:400,headers:{"Cache-Control":"no-store"}});
+  const now=Date.now(),cache=globalThis.caches?.default,key=new Request(CREATOR_CACHE_KEY);
+  if(creatorMemo&&now-creatorMemo.checkedAt<CREATOR_TTL)return creatorResponse(creatorMemo);
+  try {const cached=await cache?.match(key);if(cached){const data=await cached.json();if(data.permissionScope===CREATOR_SCOPE&&data.engineVersion===ENGINE_VERSION&&now-data.checkedAt>=0&&now-data.checkedAt<CREATOR_TTL){creatorMemo=data;return creatorResponse(data);}}}catch{}
+  if(!creatorPending)creatorPending=(async()=>{
+    let record;
+    try{
+      const response=await fetcher(CREATOR_FEED,{method:"GET",headers:{Accept:"application/atom+xml"},signal:AbortSignal.timeout(6000),redirect:"error"});
+      if(!response.ok||Number(response.headers.get("content-length")||0)>262144||!response.body)throw Error("Feed unavailable");
+      const reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,xml="";
+      try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>262144)throw Error("Oversize feed");xml+=decoder.decode(value,{stream:true});}xml+=decoder.decode();}finally{await reader.cancel().catch(()=>{});}
+      const items=parseCreatorUploads(xml);if(!items.length)throw Error("No reviewed-channel metadata");
+      record=creatorRecord(items);
+    }catch{record=creatorRecord([],true);}
+    creatorMemo=record;
+    if(cache){const task=cache.put(key,Response.json(record,{headers:{"Cache-Control":"public, max-age=900"}})).catch(()=>{});if(ctx?.waitUntil)ctx.waitUntil(task);else await task;}
+    return record;
+  })().finally(()=>{creatorPending=null;});
+  return creatorResponse(await creatorPending);
+}
+
 // Browser-visible labels and selectable mode policy belong to the same core that validates requests.
 // The current release remains open. A premium rollout must verify eligibility server-side before
 // enabling premiumOnly modes; never treat this public catalog or a browser flag as authentication.
@@ -99,14 +160,15 @@ function githubCapabilityAnswer(message, status) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    if(new URL(request.url).pathname==="/creator-discovery")return discoverCreatorUploads(request,ctx);
     const headers = { "Cache-Control": "no-store" };
     if (request.method === "GET" && new URL(request.url).pathname.endsWith("/health")) {
       return Response.json({
         ok: true,
         engine: "diamond-core",
         version: ENGINE_VERSION,
-        capabilities: { text: true, vision: true, multipleImages: true, sharedMemory: true },
+        capabilities: { text: true, vision: true, multipleImages: true, sharedMemory: true, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true} },
         modes: MODE_CATALOG,
         modePolicy: MODE_POLICY,
         limits: { messageCharacters: MAX_MESSAGE, historyItems: MAX_HISTORY_ITEMS, images: MAX_IMAGES, totalImageCharacters: MAX_IMAGE_CHARS }
