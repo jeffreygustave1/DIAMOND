@@ -135,6 +135,9 @@ function renderAccount(){
 async function refreshAccount(){
   const r=await fetch("/api/auth/me",{cache:"no-store"});const d=await r.json();
   authenticated=!!d.authenticated;accountEmail=d.email||"";accountDiamondId=d.diamondId||"";renderAccount();
+  if(authenticated&&Array.isArray(d.linkedAccounts)){
+    $("linkedAccounts").innerHTML=d.linkedAccounts.map(link=>'<div class="linked-account-row"><strong>'+esc(link.provider)+'</strong><span>'+esc(link.identifier||"Linked")+'</span></div>').join("");
+  }else{$("linkedAccounts").innerHTML=""}
   try{
     const providers=await fetch("/api/auth/providers",{cache:"no-store"});
     if(providers.ok){const config=await providers.json();for(const [id,available] of Object.entries(config.providers||{})){const button=$(id+"SignIn");if(button)button.disabled=!available;}}

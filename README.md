@@ -22,6 +22,18 @@ DIAMOND is a browser-based AI workspace deployed on Cloudflare Pages at https://
 - Opt-in browser-tab screen observation through the shared DIAMOND engine. The browser's required permission picker must be used; live mode accepts browser-tab capture only, sends changed frames at up to one per 10 seconds, and shares no audio.
 - Responsive sidebar, conversation search, and appearance setting.
 
+## Account providers
+
+Guest chat is available without D1-backed account state. Signed-in members get persistent conversations, memories, and profile pictures.
+
+Configure these Cloudflare environment variables to enable additional providers:
+
+- Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- Apple: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
+- Phone: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`
+
+DIAMOND ID and email/password remain available through the existing account endpoints.
+
 ## Limits / next work
 
 - Workers AI free allocation is 10,000 Neurons per account per day; requests can fail after the allowance is exhausted.
