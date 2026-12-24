@@ -145,9 +145,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:n
   --diamond-glass-text-shadow:0 -.35px 0 var(--diamond-glass-text-highlight),0 .9px 1.2px var(--diamond-glass-text-depth);
 }
 :where(html[data-theme="light"],html[data-theme="white"],html[data-theme="day"],html[data-color-theme="light"]){--diamond-glass-text-depth:rgb(0 0 0 / 12%)}
-:where(body){text-shadow:var(--diamond-glass-text-shadow)}
+:where(body,h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,caption,th,td,label,summary,strong,b,em,small,legend,[data-diamond-wordmark]){text-shadow:var(--diamond-glass-text-shadow)}
 /* Exclude editable surfaces, placeholder text, logos and standalone icons.
    SVG/IMG colors and transparent GIFs are never restyled. */
 :where(input,textarea,select,option,[contenteditable="true"],[role="textbox"],[aria-hidden="true"],svg,img,canvas,.avatar,.icon,.glyph,.gem,.app-logo,.brand-gem-clip,.lux-crystal,.mark,.diamond-image-full){text-shadow:none}
 :where(input,textarea)::placeholder{text-shadow:none}
-@media (forced-colors:active){:where(body){text-shadow:none}}
+@media (forced-colors:active){:where(body,h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,caption,th,td,label,summary,strong,b,em,small,legend,[data-diamond-wordmark]){text-shadow:none}}
