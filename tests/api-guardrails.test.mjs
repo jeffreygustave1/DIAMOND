@@ -22,6 +22,32 @@ function sessionEnv(ownerId = "guest-owner") {
   };
 }
 
+function memberDatabase(connected=false) {
+  const messageRoles=[];
+  return {
+    messageRoles,
+    DB:{
+      prepare(query){
+        let values=[];
+        return {
+          bind(...args){values=args;return this;},
+          async run(){
+            if(query.includes("INSERT INTO messages"))messageRoles.push(values[2]);
+            return {};
+          },
+          async all(){return {results:[]};},
+          async first(){
+            if(query.includes("FROM guest_sessions"))return {owner_id:"member-1",user_id:"member-1"};
+            if(query.includes("FROM conversations"))return {id:values[0]};
+            if(query.includes("FROM github_connections"))return connected?{login:"octocat"}:null;
+            return null;
+          }
+        };
+      }
+    }
+  };
+}
+
 function request(path, body = "{}", extraHeaders = {}) {
   return new Request("https://diamondchat.test" + path, {
     method: "POST",
@@ -200,8 +226,9 @@ test("research endpoint enforces its limit when Content-Length is absent", async
 });
 
 test("guest chat works without D1 storage", async () => {
+  let assistantCalls=0;
   const env={
-    ASSISTANT:{fetch:async()=>new Response(JSON.stringify({answer:"Guest answer"}),{status:200,headers:{"content-type":"application/json"}})}
+    ASSISTANT:{fetch:async()=>{assistantCalls++;return new Response(JSON.stringify({answer:"Guest answer"}),{status:200,headers:{"content-type":"application/json"}})}}
   };
   const response=await chatRequest({
     request:new Request("https://diamondchat.test/api/chat",{method:"POST",headers:{"content-type":"application/json","cookie":"diamond_guest="+ "a".repeat(43)},body:JSON.stringify({message:"Hello",history:[],responseMode:"think"})}),
@@ -212,49 +239,40 @@ test("guest chat works without D1 storage", async () => {
   const body=await response.json();
   assert.equal(body.answer,"Guest answer");
   assert.equal(body.workspace,"guest");
+  assert.equal(assistantCalls,1);
 });
 
-test("chat passes verified guest and unconfigured GitHub state to the shared assistant", async () => {
-  let assistantRequest;
+test("chat answers the exact guest and unconfigured GitHub capability question without Worker deployment", async () => {
+  let assistantCalls=0;
   const env={
     ASSISTANT:{fetch:async(_url,requestOptions)=>{
-      assistantRequest=JSON.parse(requestOptions.body);
+      assistantCalls++;
       return new Response(JSON.stringify({answer:"Open the GitHub coding panel to prepare a reviewed proposal."}),{headers:{"content-type":"application/json"}});
     }}
   };
   const response=await chatRequest({
-    request:request("/api/chat",JSON.stringify({message:"Can you commit code to GitHub?",history:[]})),
+    request:request("/api/chat",JSON.stringify({message:"My Question: before we start, are u able to commit codes through github directly?",history:[]})),
     env,
     data:{ownerId:"guest:test"}
   });
   assert.equal(response.status,200);
-  assert.deepEqual(assistantRequest.githubCapabilityStatus,{workspace:"guest",configured:false,connection:"not_applicable"});
-  assert.match(assistantRequest.systemContext,/Guest workspace/i);
-  assert.match(assistantRequest.systemContext,/deployment integration=not configured/i);
-  assert.match(assistantRequest.systemContext,/signed-in DIAMOND members/i);
-  assert.match(assistantRequest.systemContext,/explicitly approve each commit/i);
-  assert.match(assistantRequest.systemContext,/GITHUB_CLIENT_ID/);
+  const body=await response.json();
+  assert.equal(body.workspace,"guest");
+  assert.match(body.answer,/Guest workspace/i);
+  assert.match(body.answer,/member-only/i);
+  assert.match(body.answer,/deployment is not configured/i);
+  assert.match(body.answer,/GITHUB_CLIENT_ID.*GITHUB_CLIENT_SECRET.*GITHUB_TOKEN_ENCRYPTION_KEY/);
+  assert.match(body.answer,/Cloudflare Pages Settings > Variables and Secrets/i);
+  assert.match(body.answer,/explicitly approving/i);
+  assert.doesNotMatch(body.answer,/I don't have the capability to directly commit code to GitHub or perform any GitHub actions/i);
+  assert.equal(assistantCalls,0);
 });
 
 test("chat forwards the verified member GitHub connection state", async () => {
   let assistantRequest;
+  const database=memberDatabase(true);
   const env={
-    DB:{
-      prepare(query){
-        return {
-          args:[],
-          bind(...args){this.args=args;return this;},
-          async run(){return {};},
-          async all(){return {results:[]};},
-          async first(){
-            if(query.includes("FROM guest_sessions"))return {owner_id:"member-1",user_id:"member-1"};
-            if(query.includes("FROM conversations"))return {id:this.args[0]};
-            if(query.includes("FROM github_connections"))return {login:"octocat"};
-            return null;
-          }
-        };
-      }
-    },
+    ...database,
     GITHUB_CLIENT_ID:"client",
     GITHUB_CLIENT_SECRET:"secret",
     GITHUB_TOKEN_ENCRYPTION_KEY:"a".repeat(64),
@@ -264,12 +282,37 @@ test("chat forwards the verified member GitHub connection state", async () => {
     }}
   };
   const response=await chatRequest({
-    request:request("/api/chat",JSON.stringify({message:"Can you commit code to GitHub?",history:[]})),
+    request:request("/api/chat",JSON.stringify({message:"How does the GitHub coding panel work?",conversationId:"conversation-1",history:[]})),
     env,
     data:{ownerId:"member-1"}
   });
   assert.equal(response.status,200);
   assert.deepEqual(assistantRequest.githubCapabilityStatus,{workspace:"member",configured:true,connection:"connected"});
+  assert.deepEqual(database.messageRoles,["user","assistant"]);
+});
+
+test("Pages capability answers preserve member message persistence", async () => {
+  let assistantCalls=0;
+  const database=memberDatabase(true);
+  const env={
+    ...database,
+    GITHUB_CLIENT_ID:"client",
+    GITHUB_CLIENT_SECRET:"secret",
+    GITHUB_TOKEN_ENCRYPTION_KEY:"a".repeat(64),
+    ASSISTANT:{fetch:async()=>{assistantCalls++;return new Response("unexpected");}}
+  };
+  const response=await chatRequest({
+    request:request("/api/chat",JSON.stringify({message:"Can you commit code to GitHub?",conversationId:"conversation-1",history:[]})),
+    env,
+    data:{ownerId:"member-1"}
+  });
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.workspace,"member");
+  assert.match(body.answer,/Yes—I can help prepare GitHub code changes/);
+  assert.match(body.answer,/explicitly approve the proposed commit/);
+  assert.deepEqual(database.messageRoles,["user","assistant"]);
+  assert.equal(assistantCalls,0);
 });
 
 test("homepage exposes configured provider choices and persists response mode", async () => {
