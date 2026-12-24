@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 await import("../diamond-wake-listener.js");
-const {mount,parseWake,allowedName}=globalThis.DiamondWakeListener;
-function fixture({supported=true,consent=true,installed=true,premium=false}={}){
+const {mount,parseWake,allowedName,desktopBrowser}=globalThis.DiamondWakeListener;
+function fixture({supported=true,consent=true,installed=true,desktop=false,premium=false}={}){
  let member=false,picker=null,pickerVisible=false,visibility,signins=0,installs=0,flashes=0,clears=0,created=0,recorder,aborted=0,drafts=[],scheduled,attrs={},listeners={};const status={textContent:""};
  const button={addEventListener(event,fn){listeners[event]=fn},setAttribute(k,v){attrs[k]=v},classList:{add(){},remove(){}}};
  const doc={hidden:false,addEventListener(_event,fn){visibility=fn}};
  class Recognition{constructor(){created++;recorder=this}start(){this.onstart()}abort(){aborted++}}
- const w=mount({button,status,isMember:()=>member,getMemberKey:()=>member?"test-member":"",hasVerifiedPremium:()=>premium,onPickerVisibility:value=>pickerVisible=value,onPicker:item=>picker=item,onClosePicker:()=>{picker=null},readPreference:async()=>({value:"",save(){}}),isInstalled:()=>installed,install:note=>{installs++;note("Add DIAMOND as an app")},onFlash:()=>flashes++,clearFlash:()=>clears++,onSignIn:()=>signins++,onDraft:x=>drafts.push(x),doc,Recognition:supported?Recognition:null,confirm:()=>consent,schedule:fn=>{scheduled=fn;return 1},cancel:()=>{scheduled=null}});
+ const w=mount({button,status,isMember:()=>member,getMemberKey:()=>member?"test-member":"",hasVerifiedPremium:()=>premium,onPickerVisibility:value=>pickerVisible=value,onPicker:item=>picker=item,onClosePicker:()=>{picker=null},readPreference:async()=>({value:"",save(){}}),isInstalled:()=>installed,isDesktop:()=>desktop,install:note=>{installs++;note("Add DIAMOND as an app")},onFlash:()=>flashes++,clearFlash:()=>clears++,onSignIn:()=>signins++,onDraft:x=>drafts.push(x),doc,Recognition:supported?Recognition:null,confirm:()=>consent,schedule:fn=>{scheduled=fn;return 1},cancel:()=>{scheduled=null}});
  return {w,attrs,status,drafts,click:()=>listeners.click(),pointer:(kind,event={})=>listeners[kind]?.({button:0,clientX:0,clientY:0,preventDefault(){},...event}),get picker(){return picker},get pickerVisible(){return pickerVisible},setPremium(value){premium=value;w.sync()},get installs(){return installs},get flashes(){return flashes},get clears(){return clears},get signins(){return signins},get created(){return created},get aborted(){return aborted},get recorder(){return recorder},member(value){member=value;w.sync()},hidden(){doc.hidden=true;visibility()},expire(){scheduled?.()},result(text){recorder.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})}};
 }
 test("guest never constructs speech recognizer; consent refusal and unsupported browser do not start",()=>{
@@ -37,7 +37,7 @@ test("composer integration does not auto-send, and gates by verified member",asy
  assert.match(html,/id="diamondWakeButton"[^>]*aria-pressed="false"/);
  assert.match(html,/DiamondWakeListener\.mount\(\{[\s\S]*?isMember:\(\)=>authenticated&&watchdogMemberVerified/);
  assert.match(html,/Voice command added\. Review your draft before sending/);
- assert.match(html,/if\(action==="logout"\)\{watchdogMemberVerified=false;window\.diamondWakeWorkspace\?\.sync\(\)/);
+ assert.match(html,/if\(action==="logout"\)\{watchdogMemberVerified=false;wakePremiumVerified=false;window\.diamondWakeWorkspace\?\.sync\(\)/);
 });
 test("ordinary browser never requests recognition even for a verified member",()=>{
  const a=fixture({installed:false});a.member(true);a.click();assert.equal(a.created,0);assert.equal(a.installs,1);assert.equal(a.signins,0);assert.match(a.status.textContent,/Add DIAMOND as an app/);
@@ -76,7 +76,7 @@ test("ordinary browser long press shows install instructions without menu or rec
 });
 test("production has no active Premium entitlement and accessible picker defaults hidden",async()=>{
  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
- assert.match(html,/hasVerifiedPremium:\(\)=>false/);assert.match(html,/id="diamondWakeNameButton"[^>]*hidden/);
+ assert.match(html,/wakePremiumVerified=watchdogMemberVerified&&d\?\.entitlements\?\.premium===true/);assert.match(html,/hasVerifiedPremium:\(\)=>authenticated&&watchdogMemberVerified&&wakePremiumVerified===true/);assert.match(html,/id="diamondWakeNameButton"[^>]*hidden/);
  assert.match(html,/\["Diamond",\.\.\.premium\]/);
 });
 test("desktop right-click opens Premium picker, free right-click does nothing, next left-click works",()=>{
@@ -84,4 +84,22 @@ test("desktop right-click opens Premium picker, free right-click does nothing, n
  a.pointer("pointerdown",{button:0});a.pointer("pointerup");a.click();assert.equal(a.created,1);assert.equal(a.w.active,true);
  a.pointer("pointerdown",{button:0});a.pointer("pointerup");a.click();assert.equal(a.w.active,false);
  const b=fixture();b.member(true);b.pointer("contextmenu");assert.equal(b.picker,null);assert.equal(b.created,0);b.pointer("pointerdown");b.pointer("pointerup");b.click();assert.equal(b.created,1);
+});
+
+test("desktop browser eligibility needs nonmobile desktop UA, fine pointer and hover; iPadOS desktop mode and touch hybrid fail closed",()=>{
+ const media=q=>({matches:q==="(hover: hover) and (pointer: fine)"});
+ assert.equal(desktopBrowser({userAgent:"Mozilla/5.0 (Windows NT 10.0; Win64; x64)",maxTouchPoints:0},media),true);
+ assert.equal(desktopBrowser({userAgent:"Mozilla/5.0 (Macintosh; Intel Mac OS X)",platform:"MacIntel",maxTouchPoints:0},media),true);
+ assert.equal(desktopBrowser({userAgent:"Mozilla/5.0 (Macintosh; Intel Mac OS X)",platform:"MacIntel",maxTouchPoints:5},media),false);
+ assert.equal(desktopBrowser({userAgent:"Android 15; Tablet"},media),false);
+ assert.equal(desktopBrowser({userAgent:"iPhone"},media),false);
+ assert.equal(desktopBrowser({userAgent:"Windows NT 10.0"},()=>({matches:false})),false);
+ assert.equal(desktopBrowser({userAgent:"Windows NT 10.0"},q=>({matches:true})),false);
+ assert.equal(desktopBrowser({},media),false);
+});
+test("verified desktop member may foreground listen without app; guest remains gated; Premium right-click opens names",()=>{
+ const a=fixture({installed:false,desktop:true,premium:true});a.click();assert.equal(a.signins,1);assert.equal(a.created,0);a.member(true);
+ let prevented=false;a.pointer("contextmenu",{preventDefault(){prevented=true}});assert.equal(prevented,true);assert.deepEqual(a.picker.premium,["ROYES","ROYCE"]);
+ a.pointer("pointerdown");a.pointer("pointerup");a.click();assert.equal(a.w.active,true);assert.equal(a.installs,0);a.hidden();assert.equal(a.w.active,false);
+ const b=fixture({installed:false,desktop:true});b.member(true);let freePrevented=false;b.pointer("contextmenu",{preventDefault(){freePrevented=true}});assert.equal(freePrevented,false);assert.equal(b.picker,null);b.click();assert.equal(b.w.active,true);
 });
