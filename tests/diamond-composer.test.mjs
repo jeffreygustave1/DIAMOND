@@ -52,3 +52,11 @@ test("shared left plus opens only actual attachment callbacks with explicit perm
  plus.refs.launcher.listeners.click({stopPropagation(){}});plus.refs.menu.listeners.keydown({key:"Escape",preventDefault(){},stopPropagation(){}});assert.equal(plus.refs.menu.hidden,true);
  const empty=make("empty");empty.ownerDocument=doc;empty.contains=()=>false;const unavailable=globalThis.DiamondComposer.mountPlus({container:empty,idPrefix:"empty",actions:[]});assert.equal(unavailable.refs.launcher.hidden,true);
 });
+
+test("selected picker copy override is scoped and plain; current-page Live wording stays independent",()=>{
+ const f=fixture({allowModes:false,allowScreen:true,allowLive:true,liveContext:true,selectedLabel:"Share a selected tab, window or screen",selectedDescription:"No audio; a frame is sent only when you ask. Whole screens may include private data."});
+ assert.equal(f.c.refs.selected.querySelector("strong").textContent,"Share a selected tab, window or screen");
+ assert.match(f.c.refs.selected.querySelector("small").textContent,/private data/);
+ assert.match(f.c.refs.live.querySelector("small").textContent,/Current page content only/);
+ assert.deepEqual(f.screens,[]);f.c.refs.selected.listeners.click();assert.deepEqual(f.screens,["selected"]);
+});

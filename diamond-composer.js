@@ -21,7 +21,7 @@ function buildActions(menu,doc,registered){
  }
  return actionButtons;
 }
-function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,allowVoice=true,allowScreen=true,allowLive=allowScreen,liveContext=false,variant="assistant",brandLogo=logo,menuLabel="Open message options",actions=[],hostActions=[]}={}){
+function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,allowVoice=true,allowScreen=true,allowLive=allowScreen,liveContext=false,selectedLabel,selectedDescription,variant="assistant",brandLogo=logo,menuLabel="Open message options",actions=[],hostActions=[]}={}){
  const custom=variant==="host-actions";if(custom)allowModes=allowVoice=allowScreen=allowLive=false;
  if(instances.has(container))return instances.get(container);
  const id=name=>{const value=ids[name]||idPrefix+"-"+name;if(!/^[A-Za-z][A-Za-z0-9_-]{0,80}$/.test(value))throw Error("Invalid component ID");return value};
@@ -33,6 +33,7 @@ function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,all
  ((allowScreen||allowLive)?'<button type="button" id="'+id("stopScreen")+'" hidden>Stop screen share / live</button>':'')+
  (allowModes?'<div class="mode-wrap diamond-composer-mode"><button class="mode-button" id="'+id("modeButton")+'" type="button" aria-expanded="false" aria-controls="'+id("modeMenu")+'">Auto</button><div class="mode-menu" id="'+id("modeMenu")+'" hidden>'+Object.entries(modes).map(([key,[label,desc]])=>'<button data-mode="'+key+'" '+(key==="auto"?'':'data-member-mode disabled aria-disabled="true" ')+'type="button"><strong>'+label+'</strong>'+(key==="auto"?'':' <span class="mode-member-badge">Member</span>')+'<small>'+desc+'</small></button>').join("")+'<p id="'+id("modeNote")+'" class="mode-access-note" role="status">Guest chat uses Auto. Sign in for other modes. Premium is coming soon.</p></div></div>':'')+'</div>';
  const names=["launcher","menu","mic","talk","stopVoice","audioNote","selected","live","stopScreen","modeButton","modeMenu","modeNote"],refs=Object.fromEntries(names.map(name=>[name,container.querySelector("#"+id(name))]));
+ if(refs.selected){if(typeof selectedLabel==="string"&&selectedLabel.trim())refs.selected.querySelector("strong").textContent=selectedLabel.trim().slice(0,90);if(typeof selectedDescription==="string"&&selectedDescription.trim())refs.selected.querySelector("small").textContent=selectedDescription.trim().slice(0,260)}
  if(custom){container.dataset.diamondComposerVariant="host-actions";refs.launcher.classList.remove("send");refs.menu.classList.remove("send-menu");refs.launcher.removeAttribute("data-diamondchat-logo-slot");refs.launcher.removeAttribute("data-diamond-options");refs.launcher.setAttribute("data-diamond-product-logo-slot","");refs.launcher.setAttribute("aria-label",String(menuLabel||"Open message options").slice(0,80));refs.launcher.title=refs.launcher.getAttribute("aria-label");refs.menu.setAttribute("aria-label",refs.launcher.title);
  const image=refs.launcher.querySelector("img");image.removeAttribute("data-diamond-controls");image.src=approvedLogo(brandLogo);
  }
@@ -40,8 +41,8 @@ function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,all
  const actionButtons=buildActions(refs.menu,container.ownerDocument,registered);
  if(!allowModes&&!allowVoice&&!allowScreen&&!allowLive&&!actionButtons.size){refs.launcher.hidden=true;container.hidden=true}const record={refs,container,allowModes,allowVoice,allowScreen,allowLive,liveContext:liveContext===true,custom,actionButtons};instances.set(container,record);return record;
 }
-function mount({container,draft,idPrefix,ids,allowModes=true,allowVoice=true,allowScreen=true,allowLive=allowScreen,liveContext=false,status,onStatus=()=>{},onSend=()=>{},onScreenShare,onStopScreenShare,onMode=()=>{},isMember=()=>false,canSend=()=>true,stopWake=()=>{},variant="assistant",brandLogo=logo,menuLabel,actions=[],hostActions=[],onAction,isActionAllowed,keyboardSend=true}){
- if(typeof onScreenShare!=="function"||typeof onStopScreenShare!=="function"){allowScreen=false;allowLive=false}const rec=render(container,{idPrefix,ids,allowModes,allowVoice,allowScreen,allowLive,liveContext,variant,brandLogo,menuLabel,actions,hostActions}),refs=rec.refs;if(rec.controller)return rec.controller;
+function mount({container,draft,idPrefix,ids,allowModes=true,allowVoice=true,allowScreen=true,allowLive=allowScreen,liveContext=false,selectedLabel,selectedDescription,status,onStatus=()=>{},onSend=()=>{},onScreenShare,onStopScreenShare,onMode=()=>{},isMember=()=>false,canSend=()=>true,stopWake=()=>{},variant="assistant",brandLogo=logo,menuLabel,actions=[],hostActions=[],onAction,isActionAllowed,keyboardSend=true}){
+ if(typeof onScreenShare!=="function"||typeof onStopScreenShare!=="function"){allowScreen=false;allowLive=false}const rec=render(container,{idPrefix,ids,allowModes,allowVoice,allowScreen,allowLive,liveContext,selectedLabel,selectedDescription,variant,brandLogo,menuLabel,actions,hostActions}),refs=rec.refs;if(rec.controller)return rec.controller;
  if(!status){status=container.ownerDocument.createElement("p");status.className="diamond-composer-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");container.after(status)}
  const note=text=>{status.textContent=text;onStatus(text)};
  let mode="auto",screen={active:false,live:false};const copy=Object.fromEntries(Object.entries(modes).map(([k,v])=>[k,[...v]]));const member=()=>isMember()===true;

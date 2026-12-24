@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
-test("role-aware message actions are canonical, reveal without layout jump and edit forks original",async()=>{const html=await readFile(new URL("../index.html",import.meta.url),"utf8");const js=await readFile(new URL("../diamond-message-actions.js",import.meta.url),"utf8");assert.match(html,/DiamondMessageActions\.attach/);assert.match(html,/source\.messages\.slice\(0,index\)/);assert.match(html,/\/api\/conversation-fork/);assert.match(html,/chats\.push\(branch\);current=branch/);assert.match(html,/regenerateOnly:true/);assert.match(js,/navigator\.share\(\{text\}\)/);assert.match(js,/clipboard\.writeText/);assert.match(js,/opacity:0;visibility:visible;pointer-events:none/);assert.match(js,/:focus-within .*pointer-events:auto/);assert.match(js,/@media\(hover:hover\) and \(pointer:fine\)/);assert.match(js,/role="user"/);assert.match(html,/onRegenerate:\(\)=>regenerateReplyTurn/);assert.match(html,/Attachments and shared screens are not reused/);assert.match(js,/scrollbar-width:none/);assert.doesNotMatch(js,/overflow:hidden!important/);});
+test("role-aware message actions are canonical, reveal without layout jump and edit forks original",async()=>{const html=await readFile(new URL("../index.html",import.meta.url),"utf8");const js=await readFile(new URL("../diamond-message-actions.js",import.meta.url),"utf8");assert.match(html,/DiamondMessageActions\.attach/);assert.match(html,/source\.messages\.slice\(0,index\)/);assert.match(html,/\/api\/conversation-fork/);assert.match(html,/chats\.push\(branch\);current=branch/);assert.match(html,/regenerateOnly:true/);assert.match(js,/navigator\.share\(\{text:displayText\}\)/);assert.match(js,/clipboard\.writeText/);assert.match(js,/opacity:0;visibility:visible;pointer-events:none/);assert.match(js,/:focus-within .*pointer-events:auto/);assert.match(js,/@media\(hover:hover\) and \(pointer:fine\)/);assert.match(js,/role="user"/);assert.match(html,/onRegenerate:\(\)=>regenerateReplyTurn/);assert.match(html,/Attachments and shared screens are not reused/);assert.match(js,/scrollbar-width:none/);assert.doesNotMatch(js,/overflow:hidden!important/);});
 
 import {onRequestPost as fork} from "../functions/api/conversation-fork.js";
 test("saved fork checks owner and original selected turn before atomic prefix copy",async()=>{let batch=null,queries=[];const rows=[{role:"user",content:"first",created_at:"2026-01-01"},{role:"assistant",content:"reply",created_at:"2026-01-02"},{role:"user",content:"edit this",created_at:"2026-01-03"},{role:"assistant",content:"old answer",created_at:"2026-01-04"}];let owns=true;
@@ -11,12 +11,12 @@ test("saved fork checks owner and original selected turn before atomic prefix co
 });
 
 import "../diamond-message-actions.js";
-function actionFixture(role="user",withRetry=false){
+function actionFixture(role="user",withRetry=false,text="Selected turn only"){
  const handlers={},copied=[],shared=[],notes=[];let regenerated=0;const classes=new WeakMap();
  const doc={head:null,body:null,defaultView:{navigator:{clipboard:{writeText:async text=>copied.push(text)},share:async data=>shared.push(data)}},querySelector:()=>null,getElementById:()=>null,addEventListener:(name,fn)=>handlers[name]=fn,createTextNode:text=>({textContent:text})};
  const el=tag=>{const set=new Set(),x={tag,ownerDocument:doc,attrs:{},children:[],style:{},listeners:{},classList:{add:v=>set.add(v),remove:v=>set.delete(v),contains:v=>set.has(v)},getRootNode:()=>doc,setAttribute(k,v){this.attrs[k]=v},append(...c){this.children.push(...c)},appendChild(c){this.children.push(c)},contains(y){return y===x||this.children.includes(y)},addEventListener(k,fn){this.listeners[k]=fn}};classes.set(x,set);return x};
  doc.createElement=el;doc.head=el("head");doc.body=el("body");const row=el("row"),content=el("content");row.append(content);
- const nav=globalThis.DiamondMessageActions.attach(content,{text:"Selected turn only",role,row,onEdit:()=>{throw Error("should not run")},onRegenerate:withRetry?async()=>{regenerated++}:undefined,onStatus:t=>notes.push(t)});
+ const nav=globalThis.DiamondMessageActions.attach(content,{text,role,row,onEdit:()=>{throw Error("should not run")},onRegenerate:withRetry?async()=>{regenerated++}:undefined,onStatus:t=>notes.push(t)});
  const target={closest:()=>null};const touch=(event,extra={})=>row.listeners[event]({pointerId:1,pointerType:"touch",clientX:4,clientY:4,target,...extra});
  return {doc,row,nav,handlers,copied,shared,notes,get regenerated(){return regenerated},touch};
 }
@@ -37,4 +37,12 @@ test("touch reveal is tap/hold accessible, scroll motion does not reveal, outsid
  f.handlers.pointerdown({target:{},composedPath:()=>[]});assert.equal(open(),false);
  f.touch("pointerdown");f.touch("pointerup");assert.equal(open(),true);f.row.listeners.keydown({key:"Escape",preventDefault(){},stopPropagation(){}});assert.equal(open(),false);
  f.touch("pointerdown");await new Promise(r=>setTimeout(r,470));assert.equal(open(),true);f.touch("pointerup");assert.equal(open(),true);f.touch("pointerdown");f.touch("pointerup");assert.equal(open(),false);assert.equal(f.regenerated,0);
+});
+
+import "../diamond-message-renderer.js";
+test("assistant Copy/Share omits formatting but preserves literal code stars; user copy stays original",async()=>{
+ const raw="**Desktop or laptop**: click `**literal**` or \\*star.";
+ const a=actionFixture("assistant",false,raw),ab=a.nav.children.filter(x=>x.tag==="button");await ab[0].onclick();await ab[1].onclick();
+ assert.deepEqual(a.copied,["Desktop or laptop: click **literal** or *star."]);assert.deepEqual(a.shared,[{text:"Desktop or laptop: click **literal** or *star."}]);
+ const u=actionFixture("user",false,raw),ub=u.nav.children.filter(x=>x.tag==="button");await ub[0].onclick();assert.deepEqual(u.copied,[raw]);
 });

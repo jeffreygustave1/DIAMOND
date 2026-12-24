@@ -73,3 +73,5 @@ const plus=DiamondComposer.mountPlus({
 });
 ```
 Only supplied, valid actions appear; a real callback and explicit permission are required, rechecked at selection. The host owns the native picker, preview and any subsequent send or camera permission. No fake generic document, media upload, capture or paid service is added. Empty slots with no supported actions are hidden. Existing host attachments may keep their current UI; this helper is for consistent centrally hosted appearance and interaction.
+
+Hosts with actual native support for tab/window/entire-screen selection may supply `selectedLabel` and `selectedDescription` as bounded plain text. These change only selected-picker copy, never permission or the separate Live context behavior. Warn that whole screens may contain private information and clearly state the host’s actual capture/send policy.
