@@ -359,6 +359,27 @@ test("uses answer-quality instructions and rejects hidden reasoning markers", as
   assert.match(system, /NEVER EXPOSE PRIVATE REASONING/);
 });
 
+test("response modes use distinct token and temperature settings", async () => {
+  for(const [mode,maxTokens,temperature] of [
+    ["fast",420,0.15],
+    ["think",1900,0.12],
+    ["intelligent",1600,0.14],
+    ["creative",1400,0.75],
+    ["precise",900,0.08]
+  ]){
+    const calls=[];
+    const response=await worker.fetch(new Request("https://core.test/ask",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({message:"Use this mode",mode})
+    }),{AI:{async run(model,options){calls.push({model,options});return {answer:"mode answer"};}}});
+    assert.equal(response.status,200);
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].options.max_tokens,maxTokens);
+    assert.equal(calls[0].options.temperature,temperature);
+  }
+});
+
 test("falls back to the fast text model when the primary text model fails", async () => {
   const calls = [];
   const binding = {

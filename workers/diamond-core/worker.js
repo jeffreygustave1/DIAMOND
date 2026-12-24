@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.23.1";
+const ENGINE_VERSION = "2026.12.24.2";
 const MAX_MESSAGE = 32000;
 const MAX_HISTORY_ITEMS = 8;
 const MAX_HISTORY_CHARS = 24000;
@@ -96,12 +96,12 @@ export default {
       precise: "Be exact and direct. Separate known facts from uncertainty and avoid speculation."
     };
     const modeSettings = {
-      auto: { max_tokens: 1100, temperature: 0.35 },
-      fast: { max_tokens: 380, temperature: 0.2 },
-      think: { max_tokens: 1450, temperature: 0.2 },
-      intelligent: { max_tokens: 1250, temperature: 0.2 },
-      creative: { max_tokens: 1050, temperature: 0.8 },
-      precise: { max_tokens: 620, temperature: 0.12 }
+      auto: { max_tokens: 1400, temperature: 0.35 },
+      fast: { max_tokens: 420, temperature: 0.15 },
+      think: { max_tokens: 1900, temperature: 0.12 },
+      intelligent: { max_tokens: 1600, temperature: 0.14 },
+      creative: { max_tokens: 1400, temperature: 0.75 },
+      precise: { max_tokens: 900, temperature: 0.08 }
     };
 
     const history = [];

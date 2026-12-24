@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import { onRequest } from "../functions/_middleware.js";
 import { onRequestGet as sessionRequest } from "../functions/api/session.js";
 import { onRequestPost as chatRequest } from "../functions/api/chat.js";
@@ -196,4 +197,13 @@ test("guest chat works without D1 storage", async () => {
   const body=await response.json();
   assert.equal(body.answer,"Guest answer");
   assert.equal(body.workspace,"guest");
+});
+
+test("homepage removes provider buttons and persists response mode", async () => {
+  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
+  assert.doesNotMatch(html,/googleSignIn|appleSignIn|phoneSignIn/);
+  assert.match(html,/dc-response-mode/);
+  assert.match(html,/responseMode:selectedResponseMode/);
+  assert.match(html,/pointerdown/);
+  assert.match(html,/accountPanel.*hidden=true/);
 });
