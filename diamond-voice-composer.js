@@ -49,10 +49,10 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
 function mount({mic,talk,stopVoice,status,draft,send,stopWake=()=>{},canSend=()=>true,host=root}){
  const vc=createController({host,stopWake,onStatus:text=>{status.textContent=text},onDraft:text=>{draft.value=(draft.value.trim()?draft.value.trim()+" ":"")+text;draft.dispatchEvent(new Event("input",{bubbles:true}));draft.focus()},onState:s=>{
  mic.disabled=!s.recognitionAvailable;mic.setAttribute("aria-pressed",String(s.listening));mic.title=s.recognitionAvailable?(s.listening?"Stop voice typing":"Voice typing"):"Voice typing unsupported in this browser";talk.disabled=!s.recognitionAvailable||!s.speechAvailable;talk.setAttribute("aria-pressed",String(s.conversation));talk.textContent=s.conversation?"Voice on":"Talk to Diamond";stopVoice.hidden=!s.speaking;}}); 
- mic.onclick=()=>vc.state().listening?vc.stop():vc.start();talk.onclick=()=>vc.toggleConversation();stopVoice.onclick=()=>vc.stopSpeech();send.onclick=()=>{if(vc.state().listening){vc.stop();status.textContent="Finish reviewing your voice draft before sending.";return}if(canSend())sendDraft()};
+ mic.onclick=()=>vc.state().listening?vc.stop():vc.start();talk.onclick=()=>vc.toggleConversation();stopVoice.onclick=()=>vc.stopSpeech();const submitDraft=()=>{if(vc.state().listening){vc.stop();status.textContent="Finish reviewing your voice draft before sending.";return}if(canSend())sendDraft()};if(send)send.onclick=submitDraft;
  // Host supplies explicit send callback separately; never called by recognition.
  if(!vc.state().recognitionAvailable)status.textContent="Voice typing is unavailable in this browser. Type your message.";else if(!vc.state().speechAvailable)status.textContent="Voice typing is available; spoken replies are unavailable here.";
- let sendDraft=()=>{};return {...vc,setSendCallback:fn=>{sendDraft=typeof fn==="function"?fn:()=>{}}};
+ let sendDraft=()=>{};return {...vc,submitDraft,setSendCallback:fn=>{sendDraft=typeof fn==="function"?fn:()=>{}}};
 }
 root.DiamondVoiceComposer=Object.freeze({version:1,createController,mount});
 })(globalThis);

@@ -10,7 +10,7 @@ function reset(){
  epoch++;if(timer!==null)clearTimeout(timer);timer=null;if(rec){rec.onstop=null;try{if(rec.state!=="inactive")rec.stop()}catch{}rec=null}
  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(upload){upload.abort();upload=null}
  if(uri){URL.revokeObjectURL(uri);uri=null}blob=null;if(panel){panel.remove();panel=null}
- button.textContent=ready?"Record voice note":"Audio note unavailable";button.setAttribute("aria-pressed","false");button.disabled=!ready;
+ button.textContent=ready?"Record voice note":"Audio note unavailable";button.setAttribute("aria-pressed","false");button.disabled=!ready;button.hidden=!ready;
 }
 async function refresh(member=false){ready=false;reset();if(!member||!support)return;const id=epoch;try{const res=await fetch("/api/audio-note",{credentials:"same-origin",cache:"no-store"}),data=await res.json();if(id!==epoch)return;ready=res.ok&&data.available===true;button.disabled=!ready;button.textContent=ready?"Record voice note":"Audio note unavailable";button.title=ready?"Record and review a short voice note before transcription":"Voice notes unavailable; use voice typing";}catch{}}
 function preview(){
@@ -35,7 +35,7 @@ function preview(){
    reset();prompt.value=(prompt.value.trim()?prompt.value.trim()+" ":"")+result.transcript;prompt.dispatchEvent(new Event("input",{bubbles:true}));prompt.focus();note("Transcript added. Review it and tap Send.");
   }catch(e){if(id!==epoch)return;note(e?.message||"Could not transcribe this recording.");transcribe.disabled=false;button.disabled=false;}finally{if(ac)try{await ac.close()}catch{}}
  };
- panel.append(label,audio,transcribe,discard);button.closest(".diamond-voice-tools")?.after(panel);if(!panel.isConnected)button.parentElement.after(panel);
+ panel.append(label,audio,transcribe,discard);button.closest(".diamond-voice-controls")?.after(panel);if(!panel.isConnected)button.parentElement.after(panel);
  button.textContent="New voice note";note("Recording ready. Review or discard it.");
 }
 button.onclick=async()=>{

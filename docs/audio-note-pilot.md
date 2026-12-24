@@ -1,6 +1,6 @@
 # Audio-note pilot (disabled by default)
 
-This pilot records only after explicit permission and a human action. A local preview must be heard/reviewed before "Transcribe note" sends the recording to Cloudflare-hosted Whisper. It never sends chat automatically; transcript goes into the draft, and the member must review and Send. No raw audio is intentionally persisted or logged by DiamondChat. See [Cloudflare's data policy](https://developers.cloudflare.com/workers-ai/platform/data-usage/) for provider exceptions. No audio is retained as a playable sent message.
+This pilot records only after explicit permission and a human action. A local preview is provided before "Transcribe note" sends the recording to Cloudflare-hosted Whisper. It never sends chat automatically; transcript goes into the draft, and the member must review and Send. No raw audio is intentionally persisted or logged by DiamondChat. See [Cloudflare's data policy](https://developers.cloudflare.com/workers-ai/platform/data-usage/) for provider exceptions. No audio is retained as a playable sent message.
 
 Do not set DIAMOND_AUDIO_NOTES_ENABLED until:
 - Billing confirms the account is Workers Free (no paid overages) or an approved budget guard has been configured.
