@@ -9,3 +9,25 @@ binding = "AI"
 binding = "DB"
 database_name = "diamondchat-data"
 database_id = "dbefe934-ead5-4c1c-8dc2-74632875b8cb"
+
+# The Pages deployment reads this source file, overriding dashboard-only bindings.
+# Keep production and development attached to the canonical shared core.
+[[services]]
+binding = "ASSISTANT"
+service = "diamondsite-assistant"
+environment = "production"
+
+# Pages non-inheritable bindings are explicitly repeated when one is overridden.
+# Retain the existing AI and D1 bindings in preview.
+[env.preview.ai]
+binding = "AI"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "diamondchat-data"
+database_id = "dbefe934-ead5-4c1c-8dc2-74632875b8cb"
+
+[[env.preview.services]]
+binding = "ASSISTANT"
+service = "diamondsite-assistant-dev"
+environment = "production"
