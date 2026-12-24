@@ -1,10 +1,21 @@
-const RELEASE = "2026.12.21.3";
+const RELEASE = "2026.12.23.1";
 
-export async function onRequestGet() {
+export async function onRequestGet({ env }) {
+  let engineVersion = RELEASE;
+  try {
+    if (env?.ASSISTANT?.fetch) {
+      const health = await env.ASSISTANT.fetch("https://diamond-core-internal/health");
+      if (health.ok) {
+        const data = await health.json();
+        if (typeof data?.version === "string") engineVersion = data.version;
+      }
+    }
+  } catch {}
+
   return Response.json({
     product: "DiamondChat",
     release: RELEASE,
-    engineVersion: "2026.12.21.3",
+    engineVersion,
     sharedAssistant: "diamondsite-assistant",
     logo: "https://diamondchat.pages.dev/api/brand-logo",
     compatibility: 1
