@@ -1,7 +1,7 @@
 {
   "name": "Diamond Watchdog",
   "owner": "DiamondChat",
-  "version": "2026.12.24.2",
+  "version": "2026.12.24.3",
   "script": "https://diamondchat.pages.dev/diamond-watchdog.js",
   "logo": "https://diamondchat.pages.dev/diamond-watchdog.gif",
   "installation": "Opt-in client widget; DiamondChat hides entry until authenticated membership is verified. External hosts supply their own authenticated member state.",
@@ -15,5 +15,11 @@
   ],
   "backgroundMonitoring": false,
   "serverProxy": false,
-  "telemetryUpload": false
+  "telemetryUpload": false,
+  "displayModes": [
+    "icon",
+    "inline",
+    "stacked"
+  ],
+  "displayPreference": "Verified member may choose origin-local display; verified owner installation may lock registered display mode. Preference never grants access."
 }
