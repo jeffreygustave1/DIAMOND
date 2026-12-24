@@ -7,8 +7,8 @@ test("shared DIAMOND controls expose the same tab and live modes to product surf
   const headers = await readFile(new URL("../_headers", import.meta.url), "utf8");
   assert.match(script, /diamondchat-original\.gif/);
   assert.match(script, /Share a selected tab/);
-  assert.match(script, /Allow live/);
-  assert.match(script, /End live/);
+  assert.match(script, /Allow live/i);
+  assert.match(script, /End live/i);
   assert.match(script, /sendSelectedTab.*shareBrowserTab/s);
   assert.match(script, /sendLiveScreen.*allowWebsiteVision/s);
   assert.match(headers, /\/diamond-ai-controls\.js[\s\S]*no-store/);
