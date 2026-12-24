@@ -35,7 +35,7 @@ Configure these Cloudflare Pages environment variables and register the matching
 
 DIAMOND ID and email/password remain available through the existing account endpoints.
 
-The GitHub coding panel drafts changes only for member-selected file paths in a selected repository and branch. Users review the full proposed content and explicitly approve before DIAMOND creates a commit. Commits use the connected account's GitHub permissions and never force-push. GitHub OAuth requires the `repo` and `read:user` scopes; access tokens are encrypted in D1 using a 32-byte key supplied as a Cloudflare secret. Generate that key outside the repository and never commit it.
+The GitHub coding panel drafts changes only for member-selected file paths in a selected repository and branch. Users review the current and proposed content and explicitly approve before DIAMOND creates a commit. Commits use the connected account's GitHub permissions and never force-push. GitHub OAuth requires the `repo` and `read:user` scopes; `repo` is broad and lets the OAuth app access repositories available to the connected account, although DIAMOND's write flow only touches the selected repository, branch, and files. Access tokens are encrypted in D1 using a 32-byte key supplied as a Cloudflare secret. Generate that key outside the repository and never commit it.
 
 ## Limits / next work
 

@@ -320,7 +320,7 @@ ensureGithubAgentUI();
 $("accountLogin").onclick=()=>accountAction("login");
 $("accountRegister").onclick=()=>accountAction("register");
 $("accountLogout").onclick=()=>accountAction("logout");
-$("githubConnect").onclick=()=>{if(confirm("Authorize DIAMOND to access your GitHub repositories? You will review and approve every commit before it is written."))location.assign("/api/auth/github")};
+$("githubConnect").onclick=()=>{if(confirm("Authorize DIAMOND's GitHub app with repository access? GitHub's repo scope can access repositories available to your account. DIAMOND only writes the repository, branch, and files you select, and you must review and approve each commit."))location.assign("/api/auth/github")};
 $("githubRepo").onchange=loadGithubBranches;
 $("githubBranch").onchange=clearGithubProposal;
 $("githubGoal").oninput=clearGithubProposal;
