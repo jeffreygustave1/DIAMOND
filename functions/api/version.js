@@ -1,7 +1,7 @@
 const RELEASE = "2026.12.24.1";
 
 export async function onRequestGet({ env }) {
-  let engineVersion = RELEASE;
+  let engineVersion = "unavailable";
   try {
     if (env?.ASSISTANT?.fetch) {
       const health = await env.ASSISTANT.fetch("https://diamond-core-internal/health");
