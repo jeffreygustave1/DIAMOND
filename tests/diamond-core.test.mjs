@@ -489,12 +489,12 @@ test("removes hidden reasoning markers from user-facing answers", async () => {
   assert.doesNotMatch(data.answer, /Private steps|<think>/);
 });
 
-test("homepage uses the animated Diamond send control with both screen options", async () => {
+test("homepage mounts the shared animated Diamond options control with explicit screen options", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /diamondchat-original\.gif/);
+  const component=await readFile(new URL("../diamond-composer.js",import.meta.url),"utf8");const css=await readFile(new URL("../diamond-composer.css",import.meta.url),"utf8");assert.match(component,/https:\/\/diamondchat.pages.dev\/api\/brand-logo/);
   assert.match(html, /diamond-composer\.js/);assert.match(html,/DiamondComposer\.mount/);
-  assert.match(html, /\.send img\{width:44px;height:44px/);
-  assert.match(html, /\.send img\{width:38px;height:38px/);
+  assert.match(css,/diamond-composer-launcher\{[^}]*width:46px;height:46px/);
+  assert.match(css,/diamond-composer-launcher\{width:42px;height:42px/);
   assert.match(html, /selected:"sendSelectedTab"/);
   assert.match(html, /onScreenShare:startScreenShare/);
   assert.match(html, /live:"sendLiveScreen"/);
