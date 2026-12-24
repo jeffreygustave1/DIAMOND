@@ -6,20 +6,21 @@ function installInstructions(){const nav=root.navigator||{};const ios=/iPhone|iP
 async function offerInstall(note){note(installInstructions());const prompt=installPrompt;if(!prompt)return;installPrompt=null;try{await prompt.prompt();const choice=await prompt.userChoice;if(choice?.outcome==="accepted")note("DIAMOND app added. Open it from your apps to enable voice listening.")}catch{note(installInstructions())}}
 function normalizedName(value){return String(value||'').trim().replace(/ +/g,' ')}
 function validName(value){const name=normalizedName(value);return name.length>=2&&name.length<=24&&/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/.test(name)&&!/^(?:hey|okay|ok)(?: |$)/i.test(name)?name:''}
-function allowedName(value,premium=[]){const name=validName(value);if(!name)return '';if(/^diamond$/i.test(name))return 'Diamond';return Array.isArray(premium)&&premium.length===1&&['ROYCE','ROYES'].includes(premium[0])&&premium[0]===name.toUpperCase()?premium[0]:''}
+function allowedName(value,premium=false){const name=validName(value);if(!name)return "";if(/^diamond$/i.test(name))return "Diamond";return premium===true&&["ROYES","ROYCE"].includes(name.toUpperCase())?name.toUpperCase():""}
 function parseWake(text,armed=false,name='Diamond'){
  const value=String(text||"").trim();if(!value)return null;
  const safe=validName(name)||"Diamond";const phrase=safe.split(" ").join("\\s+");const prefix=value.match(new RegExp("^(?:hey\\s+|okay\\s+|ok\\s+)?"+phrase+"(?:[\\s,.!?;:]+|$)","i"));
  if(prefix){const command=value.slice(prefix[0].length).trim();return {wake:true,command};}
  return armed?{wake:false,command:value}:null;
 }
-function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",getVerifiedPremiumWakeNames=()=>[],onPicker=()=>{},onPickerVisibility=()=>{},onClosePicker=()=>{},readPreference=async key=>{const digest=await root.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));const scoped="dc-wake-name:"+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");return {value:root.localStorage.getItem(scoped),save:value=>root.localStorage.setItem(scoped,value)}},isInstalled=installedApp,install=offerInstall,onFlash=()=>{},clearFlash=()=>{},doc= root.document,Recognition=root.SpeechRecognition||root.webkitSpeechRecognition,confirm=message=>root.confirm(message),schedule=(fn,ms)=>root.setTimeout(fn,ms),cancel=id=>root.clearTimeout(id)}){
- let active=null,armed=false,timer=null,alias="Diamond",memberKey="",preference=null,preferenceEpoch=0,selectionVersion=0,hold=null,holdStart=null,suppressClick=false;
- function premiumNames(){const names=getVerifiedPremiumWakeNames();return Array.isArray(names)&&names.length===1&&["ROYCE","ROYES"].includes(names[0])?names:[]}
+function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasVerifiedPremium=()=>false,onPicker=()=>{},onPickerVisibility=()=>{},onClosePicker=()=>{},readPreference=async key=>{const digest=await root.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));const scoped="dc-wake-name:"+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");return {value:root.localStorage.getItem(scoped),save:value=>root.localStorage.setItem(scoped,value)}},isInstalled=installedApp,install=offerInstall,onFlash=()=>{},clearFlash=()=>{},doc= root.document,Recognition=root.SpeechRecognition||root.webkitSpeechRecognition,confirm=message=>root.confirm(message),schedule=(fn,ms)=>root.setTimeout(fn,ms),cancel=id=>root.clearTimeout(id)}){
+ let active=null,armed=false,timer=null,alias="Diamond",memberKey="",preference=null,preferenceEpoch=0,selectionVersion=0,premiumVerified=false,hold=null,holdStart=null,suppressClick=false;
+ function premiumAvailable(){return isInstalled()&&isMember()&&hasVerifiedPremium()===true}
+ function premiumNames(){return premiumAvailable()?["ROYES","ROYCE"]:[]}
  function listeningNote(){return `Listening for “${alias}”, “Hey ${alias}”, or “Okay ${alias}”. Tap to stop.`}
  function currentIdentity(){return isMember()?String(getMemberKey()||""):""}
- function setAlias(value){if(!isInstalled()||!isMember()||currentIdentity()!==memberKey)return "Sign in and open the installed app to choose a wake name.";const selected=allowedName(value,premiumNames());if(!selected)return "Choose an available wake name.";stop("Wake name set to "+selected+". Tap the diamond to listen.");alias=selected;selectionVersion++;try{preference?.save(alias)}catch{}return ""}
- function openPicker(){if(!isInstalled()){note(installInstructions());return}if(!isMember()){sync();onSignIn?.();return}if(active)stop("Listening stopped. Choose a wake name.");onPicker({current:alias,premium:premiumNames(),save:setAlias})}
+ function setAlias(value){if(!premiumAvailable()||currentIdentity()!==memberKey)return "Wake-name choices require verified Premium access.";const selected=allowedName(value,premiumAvailable());if(!selected)return "Choose an available wake name.";stop("Wake name set to "+selected+". Tap the diamond to listen.");alias=selected;selectionVersion++;try{preference?.save(alias)}catch{}return ""}
+ function openPicker(){if(!isInstalled()){note(installInstructions());return}if(!premiumAvailable())return;if(active)stop("Listening stopped. Choose a wake name.");onPicker({current:alias,premium:premiumNames(),save:setAlias})}
  function clearHold(){if(hold!==null){cancel(hold);hold=null}holdStart=null}
  button.addEventListener("pointerdown",event=>{if(event.button!==undefined&&event.button!==0)return;clearHold();suppressClick=false;holdStart={x:event.clientX,y:event.clientY};hold=schedule(()=>{hold=null;suppressClick=true;openPicker()},550)});
  button.addEventListener("pointermove",event=>{if(holdStart&&Math.hypot(event.clientX-holdStart.x,event.clientY-holdStart.y)>12)clearHold()});
@@ -36,12 +37,12 @@ function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",getV
    if(!keepFlash)clearFlash();idle(message);
  }
  function sync(){
-   const available=isInstalled()&&isMember();onPickerVisibility(available);const key=available?currentIdentity():"";
-   if(key!==memberKey||!available){if(active)stop();clearHold();onClosePicker();alias="Diamond";preference=null;memberKey=key;const epoch=++preferenceEpoch,selection=selectionVersion;if(key)Promise.resolve().then(()=>readPreference(key)).then(record=>{if(epoch!==preferenceEpoch||key!==currentIdentity()||!isInstalled()||!isMember())return;preference=record;if(selectionVersion!==selection){try{preference?.save(alias)}catch{}return}const saved=allowedName(record?.value,premiumNames());if(saved&&saved!==alias){if(active)stop();alias=saved;note("Wake name: "+alias+". Tap the diamond to listen.")}}).catch(()=>{});}
+   const available=isInstalled()&&isMember(),eligible=premiumAvailable();onPickerVisibility(eligible);const key=available?currentIdentity():"";
+   if(key!==memberKey||!available||premiumVerified!==eligible){if(active)stop();clearHold();onClosePicker();if(key===memberKey&&premiumVerified&&!eligible){try{preference?.save("Diamond")}catch{}}alias="Diamond";preference=null;memberKey=key;premiumVerified=eligible;const epoch=++preferenceEpoch,selection=selectionVersion;if(key&&eligible)Promise.resolve().then(()=>readPreference(key)).then(record=>{if(epoch!==preferenceEpoch||key!==currentIdentity()||!premiumAvailable())return;preference=record;if(selectionVersion!==selection){try{preference?.save(alias)}catch{}return}const saved=allowedName(record?.value,premiumAvailable());if(saved&&saved!==alias){if(active)stop();alias=saved;note("Wake name: "+alias+". Tap the diamond to listen.")}}).catch(()=>{});}
    if(!isInstalled()){stop("Add DIAMOND as an app to enable voice listening.");return}
    if(!isMember()){stop("Sign in to use the voice wake listener.");return}
-   if(!allowedName(alias,premiumNames())){if(active)stop();alias="Diamond";onClosePicker();try{preference?.save(alias)}catch{}}
-   if(!active)idle(Recognition?"Wake name: "+alias+". Tap the diamond to listen; hold to change the name.":"Voice recognition is unavailable here. Type your message.");
+   if(!allowedName(alias,premiumAvailable())){if(active)stop();alias="Diamond";onClosePicker();try{preference?.save(alias)}catch{}}
+   if(!active)idle(Recognition?(eligible?"Wake name: "+alias+". Tap to listen; hold or right-click to choose a name.":"Tap the diamond to listen for Diamond."):"Voice recognition is unavailable here. Type your message.");
  }
  button.addEventListener("click",event=>{
    if(suppressClick){suppressClick=false;event?.preventDefault?.();return}
@@ -54,9 +55,9 @@ function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",getV
    let recorder;
    try{
      recorder=new Recognition();active=recorder;recorder.continuous=true;recorder.interimResults=false;recorder.lang=root.navigator?.language||"en-US";
-     recorder.onstart=()=>{if(active!==recorder)return;if(!isInstalled()||!isMember()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumNames())){stop();return}onFlash();button.setAttribute("aria-pressed","true");button.classList.add("diamond-wake-active");note(listeningNote())};
+     recorder.onstart=()=>{if(active!==recorder)return;if(!isInstalled()||!isMember()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumAvailable())){stop();return}onFlash();button.setAttribute("aria-pressed","true");button.classList.add("diamond-wake-active");note(listeningNote())};
      recorder.onresult=event=>{
-       if(active!==recorder||!isMember()||!isInstalled()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumNames())){stop();return}
+       if(active!==recorder||!isMember()||!isInstalled()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumAvailable())){stop();return}
        for(let i=event.resultIndex;i<event.results.length;i++){
          const result=event.results[i];if(!result.isFinal)continue;
          const parsed=parseWake(result[0]?.transcript,armed,alias);if(!parsed)continue;
