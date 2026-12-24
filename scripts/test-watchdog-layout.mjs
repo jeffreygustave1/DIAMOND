@@ -14,7 +14,7 @@ try{
    const launch=document.querySelector("#launcher"),preview=document.querySelector("#preview"),guest=document.querySelector("#guest");
    const mounted=DiamondWatchdog.mount({launchButton:launch,isMember:()=>true,defaultDisplayMode:"stacked",hideWhenUnavailable:true});
    const locked=DiamondWatchdog.mount({launchButton:guest,isMember:()=>false,hideWhenUnavailable:true});
-   const measure=button=>{const [a,b]=button.querySelectorAll(".dw-wordmark>span"),g=button.querySelector(".diamond-watchdog-gem"),mark=button.querySelector(".dw-wordmark"),r=button.getBoundingClientRect(),gr=g.getBoundingClientRect(),ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();return {mode:button.dataset.dwDisplay,button:{left:r.left,right:r.right,width:r.width},gem:{width:gr.width,height:gr.height},a:{left:ar.left,right:ar.right,top:ar.top,bottom:ar.bottom},b:{left:br.left,right:br.right,top:br.top,bottom:br.bottom},wordmark:getComputedStyle(mark).display,hidden:mark.getClientRects().length===0,aria:button.getAttribute("aria-label")}};
+   const measure=button=>{const [a,b]=button.querySelectorAll(".dw-wordmark>span"),g=button.querySelector(".diamond-watchdog-gem"),mark=button.querySelector(".dw-wordmark"),r=button.getBoundingClientRect(),gr=g.getBoundingClientRect(),ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();return {mode:button.dataset.dwDisplay,button:{left:r.left,right:r.right,width:r.width},gem:{width:gr.width,height:gr.height},a:{left:ar.left,right:ar.right,top:ar.top,bottom:ar.bottom},b:{left:br.left,right:br.right,top:br.top,bottom:br.bottom},wordmark:getComputedStyle(mark).display,direction:getComputedStyle(mark).flexDirection,wrap:getComputedStyle(mark).flexWrap,hidden:mark.getClientRects().length===0,aria:button.getAttribute("aria-label")}};
    const rows=[];
    for(const mode of ["stacked","inline","icon"]){mounted.setDisplayMode(mode);DiamondWatchdog.renderPreview(preview,mode);rows.push({mode,host:measure(launch),preview:measure(preview)})}
    return {rows,guestHidden:guest.hidden,guestDisabled:guest.disabled,guestOpen:locked.open(),viewport:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};
@@ -22,7 +22,7 @@ try{
   assert.equal(result.guestHidden,true);assert.equal(result.guestDisabled,true);assert.equal(result.guestOpen,false);assert.equal(result.overflow,false);
   for(const row of result.rows)for(const x of [row.host,row.preview]){
    assert.equal(x.gem.width,32);assert.equal(x.gem.height,32);assert.ok(x.button.right<=width+1);
-   if(row.mode==="inline"){assert.ok(Math.abs(x.a.top-x.b.top)<2,"inline words share same baseline");assert.ok(x.b.left>=x.a.right,"inline second word is horizontal");assert.ok(x.b.right<=x.button.right+1,"inline words stay inside button");assert.equal(x.wordmark,"inline-flex")}
+   if(row.mode==="inline"){assert.ok(Math.abs(x.a.top-x.b.top)<2,"inline words share same baseline");assert.ok(x.b.left>=x.a.right,"inline second word is horizontal");assert.ok(x.b.right<=x.button.right+1,"inline words stay inside button");assert.ok(["flex","inline-flex"].includes(x.wordmark));assert.equal(x.direction,"row");assert.equal(x.wrap,"nowrap")}
    if(row.mode==="stacked"){assert.ok(x.b.top>=x.a.bottom-1,"stacked label is separate line")}
    if(row.mode==="icon"){assert.equal(x.hidden,true);assert.equal(x.button.width,44)}
    assert.ok(x.aria);
