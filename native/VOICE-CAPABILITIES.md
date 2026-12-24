@@ -14,6 +14,13 @@ native session on every AI request and enforce entitlement and action scope.
 | Windows/macOS/Linux | Installable, user-opt-in local listener with visible tray state and immediate disable | Awake device only, subject to OS microphone permission, lock policy and session state |
 | Unknown/non-installed | Existing typed chat | No microphone or background capability |
 
+`voice-command-v1.schema.json` defines the common read-only question envelope.
+It deliberately excludes credentials, member IDs, entitlement assertions,
+action requests and platform-specific prompts. OS clients normalize only the
+invocation type, locale and bounded question. It is a proposed contract, not
+an active API. The eventual shared endpoint independently authenticates the
+member via its scoped access token and applies the same DiamondChat engine.
+
 The iOS foundation intentionally refuses all member AI requests until native
 Identity exchange is implemented. The debug-only local-time shortcut is a
 device demonstration, not member AI. The Android source is an eligibility
