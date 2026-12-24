@@ -389,8 +389,83 @@ function loungeScreenShareHelp(request,body,message,mode,images,screenPermission
   return intro+desktop+"\n\n"+mobile+"\n\n"+end;
 }
 
+
+// Staged shared image tool. Disabled unless an operator has independently verified
+// hard-capped free capacity, provisioned the durable budget and reviewed safety.
+const IMAGE_MODEL="@cf/black-forest-labs/flux-1-schnell";
+const IMAGE_MAX_BYTES=4*1024*1024, IMAGE_MAX_PROMPT=2048;
+const IMAGE_NO_CACHE={"cache-control":"private, no-store","x-content-type-options":"nosniff"};
+const imageJSON=(value,status=200)=>Response.json(value,{status,headers:IMAGE_NO_CACHE});
+const imageError=(code,error,status=503)=>imageJSON({completed:false,code,error},status);
+function imageToolReady(env){return env?.IMAGE_GENERATION_ENABLED==="true"&&env?.IMAGE_GENERATION_FREE_PLAN_VERIFIED==="workers-free-no-overage"&&typeof env?.IMAGE_TOOL_SECRET==="string"&&env.IMAGE_TOOL_SECRET.length>=32&&typeof env?.AI?.run==="function"&&typeof env?.IMAGE_BUDGET?.idFromName==="function"&&typeof env?.IMAGE_SAFETY?.fetch==="function"}
+function imageCapabilityAnswer(message,enabled){
+ const m=message.trim().toLowerCase();
+ if(/^(?:please\s+)?(?:can|could|would)\s+you\s+(?:please\s+)?(?:generate|create|draw|make)\s+(?:me\s+)?(?:an?|some)\s+(?:image|picture|artwork|illustration)[?.!\s]*$/i.test(m))return enabled?"Yes. Describe the image you want me to create; for example, “Generate an image of a sunset over the ocean.” Image generation requires an eligible signed-in member and an explicit request.":"Image generation is not enabled in this deployment yet. I can still analyze images you attach and help refine an image description.";
+ if(/^(?:please\s+)?(?:(?:can|could|would)\s+you\s+(?:please\s+)?)?(?:generate|create|draw|make)\s+(?:me\s+)?(?:an?|some)\s+(?:image|picture|artwork|illustration)\s+(?:of|showing|depicting|with|featuring|:)\s*[\s\S]{2,}$/i.test(message))return enabled?"Use the image generation action in an eligible signed-in DIAMOND workspace so I can create and return the actual image.":"The image generation provider is not enabled in this deployment. No image was generated.";
+ return "";
+}
+async function imageLimitedBody(request,limit=8192){
+ if(Number(request.headers.get("content-length")||0)>limit||!request.body)throw Error("invalid body");
+ const reader=request.body.getReader();let n=0,text="",decoder=new TextDecoder();
+ try{while(true){const r=await reader.read();if(r.done)break;n+=r.value.byteLength;if(n>limit)throw Error("too large");text+=decoder.decode(r.value,{stream:true})}return text+decoder.decode()}finally{try{reader.cancel().catch(()=>{})}catch{}reader.releaseLock()}
+}
+async function imageSignature(secret,raw){
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ return [...new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(raw)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function imageSecureEqual(a,b){if(typeof a!=="string"||!(/^[a-f0-9]{64}$/.test(a))||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0}
+function imageJPEG(base64){
+ if(typeof base64!=="string"||base64.length>Math.ceil(IMAGE_MAX_BYTES/3)*4+4||!(/^[A-Za-z0-9+/]+={0,2}$/.test(base64))||base64.length%4!==0)return null;
+ let bytes;try{bytes=Uint8Array.from(atob(base64),x=>x.charCodeAt(0))}catch{return null}
+ if(bytes.length<32||bytes.length>IMAGE_MAX_BYTES||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)return null;
+ // Require actual SOF dimensions and scan marker; refuse HTML, SVG, arbitrary files.
+ let i=2,width=0,height=0,scan=false;
+ while(i+4<bytes.length&&bytes[i]===255){const marker=bytes[i+1];if(marker===255){i++;continue}if(marker===218){scan=true;break}const len=(bytes[i+2]<<8)+bytes[i+3];if(len<2||i+2+len>bytes.length)return null;if([192,193,194].includes(marker)){if(len<8)return null;height=(bytes[i+5]<<8)+bytes[i+6];width=(bytes[i+7]<<8)+bytes[i+8]}i+=2+len}
+ if(!scan||!width||!height||width>2048||height>2048||width*height>2048*2048)return null;
+ return {bytes,width,height}
+}
+async function imageSafety(env,stage,value){
+ try{const r=await env.IMAGE_SAFETY.fetch("https://diamond-image-safety.internal/v1/check",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({stage,...value}),signal:AbortSignal.timeout(8000)});return r.ok&&(await r.json()).allowed===true}catch{return false}
+}
+async function handleImageGeneration(request,env){
+ const url=new URL(request.url);
+ if(url.hostname!=="diamond-core-internal"||request.method!=="POST"||request.headers.get("x-diamond-host-context")!=="diamondchat-image")return imageError("IMAGE_FORBIDDEN","Image generation requires a verified DIAMOND host.",403);
+ if(!imageToolReady(env))return imageError("IMAGE_PROVIDER_DISABLED","Image generation is not enabled. No image was generated.");
+ let raw,body;try{raw=await imageLimitedBody(request);body=JSON.parse(raw)}catch{return imageError("IMAGE_BAD_REQUEST","Invalid image request.",400)}
+ const sig=request.headers.get("x-diamond-image-signature");
+ if(!imageSecureEqual(sig,await imageSignature(env.IMAGE_TOOL_SECRET,raw)))return imageError("IMAGE_FORBIDDEN","Invalid host authorization.",403);
+ const now=Date.now(),day=new Date(now).toISOString().slice(0,10),owner=body?.owner,operationId=body?.operationId,prompt=typeof body?.prompt==="string"?body.prompt.trim():"";
+ if(body?.action!=="image.generate"||body?.approved!==true||!(/^[a-f0-9]{64}$/.test(owner||""))||!(/^[0-9a-f-]{36}$/.test(operationId||""))||!Number.isSafeInteger(body.issuedAt)||Math.abs(now-body.issuedAt)>60000||new Date(body.issuedAt).toISOString().slice(0,10)!==day||!prompt||prompt.length>IMAGE_MAX_PROMPT||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(prompt))return imageError("IMAGE_BAD_REQUEST","A current, explicit member-approved image request is required.",400);
+ // Reserve before any safety/provider call. No refund/retry on uncertain result.
+ let reservation;try{const stub=env.IMAGE_BUDGET.get(env.IMAGE_BUDGET.idFromName("account-image-budget-v1"));reservation=await stub.fetch("https://diamond-image-budget.internal/reserve",{method:"POST",body:JSON.stringify({day,owner,operationId})})}catch{return imageError("IMAGE_BUDGET_UNAVAILABLE","Image budget could not be verified. No image was generated.")}
+ if(!reservation.ok)return imageError("IMAGE_BUDGET_LIMIT","The image-generation limit is reached or this request was already used. No image was generated.",429);
+ if(!await imageSafety(env,"prompt",{prompt}))return imageError("IMAGE_SAFETY_UNAVAILABLE","Image request could not pass safety review. No image was generated.",422);
+ let result,jpeg;try{result=await env.AI.run(IMAGE_MODEL,{prompt,steps:4});jpeg=imageJPEG(result?.image)}catch{return imageError("IMAGE_PROVIDER_UNAVAILABLE","The image provider could not complete the request. No image was returned.")}
+ if(!jpeg)return imageError("IMAGE_INVALID_OUTPUT","The image provider did not return a supported complete JPEG.");
+ if(!await imageSafety(env,"output",{mime:"image/jpeg",image:result.image}))return imageError("IMAGE_SAFETY_UNAVAILABLE","The generated image could not pass safety review. No image was returned.",422);
+ return new Response(jpeg.bytes,{headers:{...IMAGE_NO_CACHE,"content-type":"image/jpeg","content-disposition":"inline; filename=diamond-image.jpg","x-diamond-image-model":IMAGE_MODEL,"x-diamond-image-width":String(jpeg.width),"x-diamond-image-height":String(jpeg.height)}});
+}
+// Single durable account namespace, no prompts, images, raw user IDs, or history.
+// Binding remains absent until reviewed Free-plan activation. No D1 access.
+export class ImageGenerationBudget {
+ constructor(state){this.state=state}
+ async fetch(request){
+  if(new URL(request.url).pathname!=="/reserve"||request.method!=="POST")return imageError("IMAGE_FORBIDDEN","Unavailable.",403);
+  let b;try{b=JSON.parse(await imageLimitedBody(request,1024))}catch{return imageError("IMAGE_BAD_REQUEST","Invalid reservation.",400)}
+  const day=new Date().toISOString().slice(0,10);
+  if(b.day!==day||!(/^[a-f0-9]{64}$/.test(b.owner||""))||!(/^[0-9a-f-]{36}$/.test(b.operationId||"")))return imageError("IMAGE_BAD_REQUEST","Invalid reservation.",400);
+  const ok=await this.state.storage.transaction(async tx=>{
+   let ledger=await tx.get("ledger");if(!ledger||ledger.day!==day)ledger={day,owners:[],operations:[]};
+   if(ledger.owners.length>=10||ledger.owners.includes(b.owner)||ledger.operations.includes(b.operationId))return false;
+   ledger.owners.push(b.owner);ledger.operations.push(b.operationId);await tx.put("ledger",ledger);return true;
+  });
+  return imageJSON({reserved:ok},ok?200:429);
+ }
+}
+
 export default {
   async fetch(request, env, ctx) {
+    if(new URL(request.url).pathname==="/image-generate")return handleImageGeneration(request,env);
     if(new URL(request.url).pathname==="/creator-discovery")return discoverCreatorUploads(request,ctx);
     if(new URL(request.url).pathname==="/media-assignment")return handleMediaAssignment(request);
     const headers = { "Cache-Control": "no-store" };
@@ -399,7 +474,7 @@ export default {
         ok: true,
         engine: "diamond-core",
         version: ENGINE_VERSION,
-        capabilities: { text: true, unicodeEmoji: true, vision: true, multipleImages: true, sharedMemory: true, imageGeneration:false,imageEditing:false,backgroundRemoval:false,gifCreation:false,videoGeneration:false, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true}, mediaAssignment:{scope:MEDIA_ASSIGNMENT_SCOPE,readOnly:true,localApprovedCatalogOnly:true,modelCalls:false,inlineExternalMedia:false,cacheSeconds:900} },
+        capabilities: { text: true, unicodeEmoji: true, vision: true, multipleImages: true, sharedMemory: true, imageGeneration:imageToolReady(env),imageEditing:false,backgroundRemoval:false,gifCreation:false,videoGeneration:false, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true}, mediaAssignment:{scope:MEDIA_ASSIGNMENT_SCOPE,readOnly:true,localApprovedCatalogOnly:true,modelCalls:false,inlineExternalMedia:false,cacheSeconds:900} },
         modes: MODE_CATALOG,
         modePolicy: MODE_POLICY,
         limits: { messageCharacters: MAX_MESSAGE, historyItems: MAX_HISTORY_ITEMS, images: MAX_IMAGES, totalImageCharacters: MAX_IMAGE_CHARS }
@@ -494,6 +569,8 @@ export default {
     if (capabilityAnswer) {
       return Response.json({ answer: capabilityAnswer, mode, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { headers });
     }
+    const imageAnswer=!images.length&&!screenPermission?imageCapabilityAnswer(message,imageToolReady(env)):"";
+    if(imageAnswer)return Response.json({answer:imageAnswer,mode,engine:"diamond-core",version:ENGINE_VERSION,requestId},{headers});
     if (!env.AI) return unavailable("DIAMOND is not connected to its AI service right now.");
 
     const liveObservation = body?.screenShareActive === true && /live screen-observation mode/i.test(message);
