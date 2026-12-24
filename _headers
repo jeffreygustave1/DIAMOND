@@ -44,3 +44,7 @@
 /diamond-message-renderer.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Access-Control-Allow-Origin: *
+
+/diamond-favicon.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Access-Control-Allow-Origin: *
