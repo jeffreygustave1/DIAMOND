@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import '../diamond-watchdog.js';
+const {createCollector,version}=globalThis.DiamondWatchdog;
+function fixture() {
+  const handlers=new Map(), requests=[];
+  let member=true;
+  const fetch=async function(input,options){requests.push([input,options]);if(String(input).includes('throw'))throw new Error('password=SENSITIVE');return {ok:!String(input).includes('failure'),status:String(input).includes('failure')?503:200,type:'basic'}};
+  const host={
+    location:{origin:'https://example.com'},
+    performance:{now:()=>123,getEntriesByType:()=>[{duration:42.3}]},
+    fetch,addEventListener(type,handler){handlers.set(type,handler)},
+    removeEventListener(type,handler){if(handlers.get(type)===handler)handlers.delete(type)}
+  };
+  const collector=createCollector(host,{isMember:()=>member});
+  return {host,handlers,collector,requests,original:fetch,setMember:(value)=>{member=value}};
+}
+test('explicit member opt-in and guest gating: no recording or check request for guests',async()=>{
+  const f=fixture();f.setMember(false);
+  assert.equal(f.collector.start(),false);
+  assert.equal(await f.collector.check(),null);
+  assert.equal(f.collector.snapshot(),null);
+  assert.equal(f.requests.length,0);assert.equal(f.host.fetch,f.original);
+});
+test('same-origin request outcomes and resource category only; no sensitive content',async()=>{
+  const f=fixture();assert.equal(f.collector.start(),true);
+  await f.host.fetch('https://example.com/failure?token=SENSITIVE',{body:'password=SENSITIVE'});
+  await f.host.fetch('https://elsewhere.example/failure?q=HIDDEN');
+  f.handlers.get('error')({target:{tagName:'SCRIPT',src:'https://example.com/private-file.js?token=secret'},message:'private secret'});
+  f.handlers.get('unhandledrejection')({reason:'my password'});
+  await assert.rejects(f.host.fetch('/throw'),/SENSITIVE/);
+  const report=f.collector.snapshot(),serialized=JSON.stringify(report);
+  assert.deepEqual(report.event_type_counts,{'http-failure':1,'resource-failure':1,'unhandled-rejection':1,'network-failure':1});
+  assert.equal(report.recent_events[0].status,503);
+  assert.equal(report.recent_events[1].resource,'script');
+  assert.equal(report.page_load_ms,42);
+  for(const term of ['SENSITIVE','HIDDEN','private-file','password','secret','token=','body','elsewhere'])assert.ok(!serialized.includes(term),term);
+});
+test('local diagnostics do not capture until consent and stop restores fetch',async()=>{
+  const f=fixture();await f.host.fetch('/failure');
+  assert.equal(f.collector.snapshot().event_count,0);
+  f.collector.start();await f.host.fetch('/failure');f.collector.stop();
+  assert.equal(f.host.fetch,f.original);await f.host.fetch('/failure');
+  assert.equal(f.collector.snapshot().event_count,1);
+});
+test('manual check uses only fixed current-site public root, no cookies, redirects or bodies',async()=>{
+  const f=fixture();const result=await f.collector.check('http://127.0.0.1');
+  assert.equal(result.status,200);
+  const [url,settings]=f.requests[0];assert.equal(url,'https://example.com/');
+  assert.equal(settings.method,'HEAD');assert.equal(settings.credentials,'omit');assert.equal(settings.redirect,'error');
+  assert.equal(settings.cache,'no-store');assert.equal(settings.body,undefined);
+  assert.equal(f.collector.snapshot().event_type_counts['health-check'],1);
+});
+test('bounded reports, detached copies, sign-out removes recording and data',async()=>{
+  const f=fixture();f.collector.start();
+  for(let i=0;i<100;i++)f.handlers.get('error')({target:f.host,message:'secret'});
+  const first=f.collector.snapshot();assert.equal(first.event_count,80);
+  first.recent_events[0].type='FORGED';
+  assert.equal(f.collector.snapshot().recent_events[0].type,'javascript-error');
+  f.setMember(false);f.collector.syncEligibility();assert.equal(f.host.fetch,f.original);
+  assert.equal(f.collector.snapshot(),null);
+  f.setMember(true);assert.equal(f.collector.snapshot().event_count,0);
+});
+test('logout aborts an outstanding health request and does not write stale results',async()=>{
+  let member=true, sig;
+  const host={location:{origin:'https://example.com'},performance:{now:()=>1},fetch:(_url,opts)=>new Promise((_r,reject)=>{sig=opts.signal;sig.addEventListener('abort',()=>reject(new Error('aborted')),{once:true})})};
+  const collector=createCollector(host,{isMember:()=>member});
+  const active=collector.check();member=false;collector.syncEligibility();await active;
+  assert.equal(sig.aborted,true);member=true;assert.equal(collector.snapshot().event_count,0);
+});
+test('workspace integration immediately follows library and shares canonical version',async()=>{
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(html,/<button id="library">[^<]+<\/button><button id="watchdog"/);
+  assert.match(html,/window\.DiamondWatchdog\.mount\(/);
+  assert.match(html,/src="\/royes-entry\.js\?v=1" defer/);
+  const entry=await readFile(new URL("../royes-entry.js",import.meta.url),"utf8");
+  assert.match(entry,/insertBefore\(entry,library\.nextSibling\)/);
+  assert.match(html,/isMember:\(\)=>authenticated/);
+  assert.match(html,/window\.diamondWatchdogWorkspace\?\.syncEligibility\(\)/);
+  const manifest=JSON.parse(await readFile(new URL('../diamond-watchdog-manifest.json',import.meta.url),'utf8'));
+  assert.equal(manifest.version,version);
+  assert.equal(manifest.backgroundMonitoring,false);
+  assert.equal(manifest.serverProxy,false);
+  const headers=await readFile(new URL('../_headers',import.meta.url),'utf8');
+  assert.match(headers,/\/diamond-watchdog\.js\s+Cache-Control: no-store/);
+});
