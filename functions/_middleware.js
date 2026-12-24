@@ -1,6 +1,10 @@
 import { getSessionOwner } from "./api/_auth.js";
 
 const ROUTES = new Map([
+  ["/api/premium/checkout", { maxBytes: 4 * 1024, label: "Premium sandbox checkout" }],
+  ["/api/royes/profile", { maxBytes: 8 * 1024, label: "ROYES preferences" }],
+  ["/api/royes/tasks", { maxBytes: 32 * 1024, label: "ROYES task" }],
+  ["/api/royes/call", { maxBytes: 32 * 1024, label: "ROYES call" }],
   ["/api/chat", { maxBytes: 20 * 1024 * 1024, label: "Chat" }],
   ["/api/research", { maxBytes: 16 * 1024, label: "Research" }],
   ["/api/observe", { maxBytes: 8 * 1024 * 1024, label: "Screen observation" }],

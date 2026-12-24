@@ -1,0 +1,4 @@
+/* Approved still fallback and real, transparent premium WebGL canvas. */
+.royes-visual-host{position:relative}
+.royes-visual-host>.royes-approved-portrait{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;object-position:bottom center;transform:none;animation:none;pointer-events:none}
+.royes-visual-host>canvas{display:block;width:100%;height:100%;max-width:none;max-height:none;pointer-events:none;background:transparent}

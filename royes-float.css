@@ -1,0 +1,45 @@
+body[data-assistant="royes"] .main{position:relative;isolation:isolate;background:radial-gradient(ellipse at 55% 40%,rgba(232,211,174,.24),rgba(190,207,219,.12) 52%,transparent 82%)}
+.royes-chat-backdrop[hidden],.royes-floating[hidden],.royes-floating [hidden]{display:none!important}
+.royes-chat-backdrop{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);width:min(68%,60vh,530px);aspect-ratio:1;pointer-events:none;z-index:0;opacity:.72;background:transparent!important;filter:drop-shadow(0 15px 28px rgba(216,183,126,.12))}
+.royes-chat-backdrop.royes-visual-host>.royes-visual{max-width:none;width:100%;height:100%}
+body[data-assistant="royes"] .center{position:relative;z-index:1;background:transparent}
+body[data-assistant="royes"] .composer{z-index:2;background:rgba(240,225,205,.11);backdrop-filter:blur(16px);border-color:rgba(216,183,126,.35)}
+body[data-assistant="royes"] .message .bubble{color:var(--text);background:rgba(125,110,91,.13);border:1px solid rgba(216,183,126,.22);border-radius:14px;padding:10px 12px;backdrop-filter:blur(10px);text-shadow:0 1px 3px rgba(0,0,0,.12)}
+body[data-assistant="royes"] .welcome{padding:18px 22px;border-radius:22px;background:rgba(216,183,126,.06);backdrop-filter:blur(6px)}
+body[data-assistant="royes"] .welcome p{color:var(--text)}
+#royesPanel{background:color-mix(in srgb,var(--panel) 62%,transparent);backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);border-color:rgba(216,183,126,.48)}
+#royesClose.royes-diamond-close{width:44px;height:44px;display:grid;place-items:center;padding:2px;flex:0 0 44px;background:transparent;border:1px solid rgba(216,183,126,.28)}
+#royesClose img{width:36px;height:36px;display:block;object-fit:contain}
+#royesClose:focus-visible,.royes-floating button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.royes-floating{position:fixed;z-index:32;width:min(156px,calc(100vw - 16px));padding:7px;display:grid;justify-items:center;border:1px solid rgba(216,183,126,.42);border-radius:19px;background:color-mix(in srgb,var(--panel) 35%,transparent);backdrop-filter:blur(16px) saturate(120%);-webkit-backdrop-filter:blur(16px) saturate(120%);box-shadow:0 9px 30px rgba(0,0,0,.14);color:var(--text)}
+.royes-floating-bar{display:flex;align-items:center;gap:4px;width:100%;justify-content:space-between;font-size:11px;color:var(--text);font-weight:700}.royes-floating-bar [data-name]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:77px}
+.royes-floating button{background:rgba(255,255,255,.07);color:var(--text);border:1px solid rgba(216,183,126,.23);border-radius:9px;font:inherit;padding:5px 7px;cursor:pointer}.royes-floating button:disabled{opacity:.5;cursor:not-allowed}
+.royes-floating [data-drag]{touch-action:none;cursor:grab;user-select:none;min-height:30px;min-width:28px}.royes-floating [data-drag]:active{cursor:grabbing}
+.royes-floating [data-avatar-button]{display:grid;place-items:center;width:100%;padding:0;border:0;background:transparent}.royes-floating [data-avatar]{display:block;width:112px;height:112px;background:transparent;pointer-events:none}
+.royes-floating-controls{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%;font-size:10px}.royes-floating-controls [data-end]{color:#ffaaa2}.royes-floating-controls [data-workspace],.royes-floating-controls [data-call-note]{grid-column:1/-1}.royes-floating-controls [data-call-note]{margin:4px;color:var(--text);font-size:10px;line-height:1.35;text-align:center}
+.royes-floating[data-minimized="true"]{width:90px;padding:5px;border-radius:16px}.royes-floating[data-minimized="true"] [data-avatar]{width:55px;height:55px}.royes-floating[data-minimized="true"] [data-name]{display:none}
+@media(max-width:600px){.royes-chat-backdrop{width:min(90%,58vh,360px);top:45%;opacity:.6}.royes-floating{width:124px}.royes-floating [data-avatar]{width:85px;height:85px}.royes-floating[data-minimized="true"]{width:90px}.royes-floating[data-minimized="true"] [data-avatar]{width:55px;height:55px}.royes-floating-controls{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.royes-chat-backdrop,.royes-floating{transition:none!important}}
+
+/* ROYCE uses a luminous transparent crystal surface instead of a dark canvas.
+   Keep this scoped to the entitled assistant; DIAMOND's normal theme is unchanged. */
+body[data-assistant="royes"] .main{
+  color-scheme:light;--text:#302b24;--muted:#655d50;--gold:#725a32;--line:rgba(132,104,60,.24);--bg:rgba(255,255,255,.30);--panel:rgba(248,244,235,.52);
+  color:var(--text);background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.60),rgba(232,215,185,.28) 50%,transparent 77%),linear-gradient(145deg,#f5f1e9,#dce7e9 52%,#eae2d2);
+}
+body[data-assistant="royes"] #prompt,body[data-assistant="royes"] .mode-button,body[data-assistant="royes"] .top,body[data-assistant="royes"] .top button,body[data-assistant="royes"] .welcome h1,body[data-assistant="royes"] .welcome p,body[data-assistant="royes"] .suggestions button,body[data-assistant="royes"] .plus-button{color:var(--text)}
+body[data-assistant="royes"] #prompt::placeholder{color:var(--muted)}
+body[data-assistant="royes"] .message .bubble{background:rgba(255,255,255,.28);color:var(--text);text-shadow:none;border-color:rgba(126,106,76,.22)}
+body[data-assistant="royes"] .composer{background:rgba(255,255,255,.36);box-shadow:0 7px 28px rgba(98,82,55,.10)}
+#royesPanel,.royes-floating{
+  color-scheme:light;--text:#322b24;--muted:#655d50;--gold:#745b30;--line:rgba(130,105,66,.24);--bg:rgba(255,255,255,.32);--panel:rgba(246,243,234,.82);
+  color:var(--text);background:rgba(246,243,234,.65);border-color:rgba(160,127,71,.35);
+}
+.royes-floating{background:rgba(246,243,234,.42)}
+.royes-floating button{background:rgba(255,255,255,.31)}
+.royes-floating-controls [data-end]{color:#812f31}
+
+/* The private 3D scene fills the chat background; the existing independent mini remains draggable. */
+body[data-assistant="royes"] .royes-chat-backdrop{inset:0;top:0;left:0;width:100%;height:100%;aspect-ratio:auto;transform:none;opacity:.82;filter:none}
+.royes-chat-backdrop.royes-visual-host>canvas,.royes-chat-backdrop.royes-visual-host>.royes-approved-portrait{width:100%;height:100%;max-width:none;max-height:none}
+.royes-floating [data-avatar].royes-visual-host>canvas{width:100%;height:100%;object-fit:contain}

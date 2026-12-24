@@ -57,14 +57,14 @@ test("viewport feedback is a one-second pointer-transparent white edge trace, re
  assert.match(html,/wakeTraceTimer=setTimeout\(clearWakeTrace,1000\)/);
 });
 test("Premium long press opens picker without mic; free long press suppresses click with no picker",()=>{
- const a=fixture({premium:true});a.member(true);a.pointer("pointerdown");a.expire();assert.deepEqual(a.picker.premium,["ROYES","ROYCE"]);assert.equal(a.picker.current,"Diamond");a.pointer("pointerup");a.click();assert.equal(a.created,0);
+ const a=fixture({premium:true});a.member(true);a.pointer("pointerdown");a.expire();assert.deepEqual(a.picker.premium,["ROYCE","ROYES"]);assert.equal(a.picker.current,"Diamond");a.pointer("pointerup");a.click();assert.equal(a.created,0);
  a.pointer("pointerdown");a.pointer("pointerup");a.click();assert.equal(a.created,1);
  const b=fixture();b.member(true);assert.equal(b.pickerVisible,false);b.pointer("pointerdown");b.expire();b.pointer("pointerup");b.click();assert.equal(b.picker,null);assert.equal(b.created,0);
  b.pointer("pointerdown");b.pointer("pointerup");b.click();assert.equal(b.created,1);
 });
 test("only verified Premium picker offers all three allowlisted wake names",()=>{
  assert.equal(allowedName("Custom",true),"");assert.equal(allowedName("ROYES",false),"");assert.equal(allowedName("ROYCE",true),"ROYCE");assert.equal(allowedName("ROYES",true),"ROYES");assert.equal(allowedName("ROYES",1),"");
- const a=fixture({premium:true});a.member(true);assert.equal(a.pickerVisible,true);a.w.openPicker();assert.deepEqual(a.picker.premium,["ROYES","ROYCE"]);assert.equal(a.picker.save("Custom"),"Choose an available wake name.");assert.equal(a.picker.save("ROYES"),"");
+ const a=fixture({premium:true});a.member(true);assert.equal(a.pickerVisible,true);a.w.openPicker();assert.deepEqual(a.picker.premium,["ROYCE","ROYES"]);assert.equal(a.picker.save("Custom"),"Choose an available wake name.");assert.equal(a.picker.save("ROYES"),"");
  a.click();a.result("Hey Royce, wrong");assert.equal(a.drafts.length,0);a.result("Hey Royes, hello");assert.deepEqual(a.drafts,["hello"]);
  a.w.openPicker();assert.equal(a.picker.save("ROYCE"),"");a.click();a.result("Hey Royce, hello again");assert.deepEqual(a.drafts,["hello","hello again"]);
  a.setPremium(false);a.w.openPicker();assert.equal(a.picker,null);assert.equal(a.pickerVisible,false);a.click();a.result("Hey Diamond, free");assert.deepEqual(a.drafts,["hello","hello again","free"]);
@@ -74,9 +74,9 @@ test("only verified Premium picker offers all three allowlisted wake names",()=>
 test("ordinary browser long press shows install instructions without menu or recognition",()=>{
  const a=fixture({installed:false,premium:true});a.member(true);a.pointer("pointerdown");a.expire();assert.equal(a.picker,null);assert.equal(a.created,0);assert.match(a.status.textContent,/Add DIAMOND as an app/);
 });
-test("production has no active Premium entitlement and accessible picker defaults hidden",async()=>{
+test("staged picker checks verified server-derived Premium grant and defaults hidden",async()=>{
  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
- assert.match(html,/hasVerifiedPremium:\(\)=>false/);assert.match(html,/id="diamondWakeNameButton"[^>]*hidden/);
+ assert.match(html,/hasVerifiedPremium:\(\)=>authenticated&&watchdogMemberVerified&&window\.DiamondRoyes\?\.hasVerifiedPremiumWakeAccess\(\)===true/);assert.match(html,/wakeChanged\(\)\{window\.diamondWakeWorkspace\?\.sync\(\)\}/);assert.match(html,/id="diamondWakeNameButton"[^>]*hidden/);
  assert.match(html,/\["Diamond",\.\.\.premium\]/);
 });
 test("desktop right-click opens Premium picker, free right-click does nothing, next left-click works",()=>{

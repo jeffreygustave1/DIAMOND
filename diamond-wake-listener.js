@@ -16,7 +16,7 @@ function parseWake(text,armed=false,name='Diamond'){
 function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasVerifiedPremium=()=>false,onPicker=()=>{},onPickerVisibility=()=>{},onClosePicker=()=>{},readPreference=async key=>{const digest=await root.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));const scoped="dc-wake-name:"+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");return {value:root.localStorage.getItem(scoped),save:value=>root.localStorage.setItem(scoped,value)}},isInstalled=installedApp,install=offerInstall,onFlash=()=>{},clearFlash=()=>{},doc= root.document,Recognition=root.SpeechRecognition||root.webkitSpeechRecognition,confirm=message=>root.confirm(message),schedule=(fn,ms)=>root.setTimeout(fn,ms),cancel=id=>root.clearTimeout(id)}){
  let active=null,armed=false,timer=null,alias="Diamond",memberKey="",preference=null,preferenceEpoch=0,selectionVersion=0,premiumVerified=false,hold=null,holdStart=null,suppressClick=false;
  function premiumAvailable(){return isInstalled()&&isMember()&&hasVerifiedPremium()===true}
- function premiumNames(){return premiumAvailable()?["ROYES","ROYCE"]:[]}
+ function premiumNames(){return premiumAvailable()?["ROYCE","ROYES"]:[]}
  function listeningNote(){return `Listening for “${alias}”, “Hey ${alias}”, or “Okay ${alias}”. Tap to stop.`}
  function currentIdentity(){return isMember()?String(getMemberKey()||""):""}
  function setAlias(value){if(!premiumAvailable()||currentIdentity()!==memberKey)return "Wake-name choices require verified Premium access.";const selected=allowedName(value,premiumAvailable());if(!selected)return "Choose an available wake name.";stop("Wake name set to "+selected+". Tap the diamond to listen.");alias=selected;selectionVersion++;try{preference?.save(alias)}catch{}return ""}
@@ -62,7 +62,7 @@ function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasV
          const result=event.results[i];if(!result.isFinal)continue;
          const parsed=parseWake(result[0]?.transcript,armed,alias);if(!parsed)continue;
          if(parsed.wake)onFlash();
-         if(parsed.command){stop("Voice command added to your draft. Review before sending.",parsed.wake);onDraft(parsed.command);return}
+         if(parsed.command){stop("Voice command added to your draft. Review before sending.",parsed.wake);onDraft(parsed.command,alias);return}
          resetArmed();armed=true;note("I’m listening for your command.");
          timer=schedule(()=>{resetArmed();if(active===recorder)note(listeningNote())},10000);
        }

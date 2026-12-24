@@ -52,13 +52,18 @@ export async function decryptGithubToken(value,secret){
 }
 
 export async function getGithubConnection(request,env){
-  if(!githubConfigured(env))throw new GithubError("GitHub coding is not configured for this deployment.",503);
   const session=await getSession(request,env);
   if(!session?.user_id)throw new GithubError("Sign in to a DIAMOND member account before connecting GitHub.",401);
+  return getGithubConnectionForUser(env,session.user_id);
+}
+
+// Internal use only: caller must supply identity established by an authenticated session or leased task.
+export async function getGithubConnectionForUser(env,userId){
+  if(!githubConfigured(env))throw new GithubError("GitHub coding is not configured for this deployment.",503);
   await ensureGithubTables(env);
-  const row=await env.DB.prepare("SELECT github_id,login,encrypted_token FROM github_connections WHERE user_id=?").bind(session.user_id).first();
+  const row=await env.DB.prepare("SELECT github_id,login,encrypted_token FROM github_connections WHERE user_id=?").bind(userId).first();
   if(!row)throw new GithubError("Connect GitHub from your account settings first.",401);
-  return {userId:session.user_id,login:row.login,githubId:row.github_id,token:await decryptGithubToken(row.encrypted_token,env.GITHUB_TOKEN_ENCRYPTION_KEY)};
+  return {userId,login:row.login,githubId:row.github_id,token:await decryptGithubToken(row.encrypted_token,env.GITHUB_TOKEN_ENCRYPTION_KEY)};
 }
 
 export async function githubFetch(token,path,{method="GET",body}={}){

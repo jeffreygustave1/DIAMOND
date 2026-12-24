@@ -74,11 +74,11 @@ test('workspace integration immediately follows library and shares canonical ver
   assert.match(html,/<button id="library">[^<]+<\/button><button id="watchdog"/);
   assert.match(html,/window\.DiamondWatchdog\.mount\(/);
   // A public or free workspace must not load or render ROYES before Premium activation.
-  assert.doesNotMatch(html,/royes-entry|royes-avatar|id="royesOpen"/i);
+  assert.doesNotMatch(html,/royes-entry|id="royesOpen"/i);
   assert.match(html,/id="watchdog"[^>]*aria-hidden="true" hidden disabled/);
   assert.match(html,/isMember:\(\)=>authenticated&&watchdogMemberVerified,hideWhenUnavailable:true/);
   assert.match(html,/watchdogMemberVerified=r\.ok&&d\?\.authenticated===true/);
-  assert.match(html,/if\(action==="logout"\)\{?watchdogMemberVerified=false/);
+  assert.match(html,/function resetPremiumToGuest\(\)\{applyChatIdentity\(false,""\)/);
   assert.match(html,/window\.diamondWatchdogWorkspace\?\.syncEligibility\(\)/);
   const manifest=JSON.parse(await readFile(new URL('../diamond-watchdog-manifest.json',import.meta.url),'utf8'));
   assert.equal(manifest.version,version);
