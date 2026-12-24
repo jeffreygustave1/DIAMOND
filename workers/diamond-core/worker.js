@@ -1,4 +1,67 @@
-const ENGINE_VERSION = "2026.12.24.4";
+const ENGINE_VERSION = "2026.12.24.8";
+// Reviewed public creator metadata discovery. No model, D1, arbitrary network
+// destination, audio, video, thumbnails, playback, private data or user identity.
+const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
+const CREATOR_FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=" + CREATOR_CHANNEL;
+const CREATOR_PLAYLIST = "https://www.youtube.com/playlist?list=UU" + CREATOR_CHANNEL.slice(2);
+const CREATOR_CACHE_KEY = "https://diamondchat.pages.dev/__internal-cache/creator-bingebites-v2";
+// Snapshot metadata verified against the reviewed official Atom feed; the media itself is not cleared.
+const CREATOR_SNAPSHOT = Object.freeze({"verifiedAt":"2026-12-24T16:29:15.058Z","items":[{"id":"dGUKpS-xikA","title":"[FULL] One Little Boy Made an Entire Wolf Pack Kneel | The Wolf Cub Who Called Me Mom","published":"2026-12-05T12:00:15.000Z","url":"https://www.youtube.com/watch?v=dGUKpS-xikA","playback":"external","review":"unreviewed"},{"id":"ownZes4ocYs","title":"[FULL]She Made a 7-Day Bet With Her Best Friend’s Billionaire Dad! | SEVEN DAYS OFF LIMITS","published":"2026-12-03T12:00:10.000Z","url":"https://www.youtube.com/watch?v=ownZes4ocYs","playback":"external","review":"unreviewed"},{"id":"EOLpmYI2A7g","title":"[FULL]She Became the Hated Stepmom… Her Husband Gave Her 30 Days to Change!","published":"2026-11-24T12:00:21.000Z","url":"https://www.youtube.com/watch?v=EOLpmYI2A7g","playback":"external","review":"unreviewed"},{"id":"vDMwHnG2foI","title":"[FULL] I Was the Company Loser... Until I Awakened a Survival System on a Deserted Island!","published":"2026-11-10T00:00:14.000Z","url":"https://www.youtube.com/watch?v=vDMwHnG2foI","playback":"external","review":"unreviewed"},{"id":"iruyyq4QTHU","title":"[FULL] My Billionaire Husband Thought I Was Weak... Until I Sent His Whole Family to Prison!","published":"2026-11-03T01:00:15.000Z","url":"https://www.youtube.com/watch?v=iruyyq4QTHU","playback":"external","review":"unreviewed"},{"id":"0jrqBGyyo9k","title":"[FULL] Betrayed by My Enemies | Reborn as the King of Doom","published":"2026-10-09T12:00:32.000Z","url":"https://www.youtube.com/watch?v=0jrqBGyyo9k","playback":"external","review":"unreviewed"},{"id":"j58TnaLUEnw","title":"[FULL] ✨ My Real Mother is a Billionaire?The Wealthy Family's Adorable Tot Searches for Fam","published":"2026-10-04T13:11:42.000Z","url":"https://www.youtube.com/watch?v=j58TnaLUEnw","playback":"external","review":"unreviewed"},{"id":"7DJzg2gMvVE","title":"[FULL] 🐺 I Escaped My Abusive Ex & Awakened as the Alpha's Fated Mate! | Moonlit Luna Rising","published":"2026-09-29T12:00:35.000Z","url":"https://www.youtube.com/watch?v=7DJzg2gMvVE","playback":"external","review":"unreviewed"},{"id":"w26z4j15CQU","title":"[FULL]🐺I Saved the Dying Alpha with My Milk, Now He Won't Let Me Go!|The Alpha's Forbidden Wet Nurse","published":"2026-09-22T12:00:35.000Z","url":"https://www.youtube.com/watch?v=w26z4j15CQU","playback":"external","review":"unreviewed"}]});
+const CREATOR_TTL = 900000;
+const CREATOR_SCOPE = "reviewed-bingebites-public-upload-metadata-only";
+let creatorMemo=null,creatorPending=null;
+function decodeCreatorText(text) {
+  const named={amp:"&",lt:"<",gt:">",quot:'"',apos:"'"};
+  return text.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/gi,(match,value)=>{
+    const key=value.toLowerCase();if(Object.hasOwn(named,key))return named[key];
+    const number=key[1]==="x"?parseInt(key.slice(2),16):Number(key.slice(1));
+    return Number.isInteger(number)&&number>0&&number<=0x10ffff&&!(number>=0xd800&&number<=0xdfff)?String.fromCodePoint(number):"";
+  }).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim().slice(0,300);
+}
+export function parseCreatorUploads(xml) {
+  if(typeof xml!=="string"||xml.length>262144||!xml.includes("<yt:channelId>"+CREATOR_CHANNEL+"</yt:channelId>"))throw Error("Invalid reviewed creator feed");
+  const output=[],seen=new Set();
+  for(const entry of xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/g)){
+    const field=tag=>entry[1].match(new RegExp("<"+tag+">([\\s\\S]*?)</"+tag+">"))?.[1]||"";
+    const id=field("yt:videoId"),title=decodeCreatorText(field("title")),date=field("published");
+    if(field("yt:channelId")!==CREATOR_CHANNEL||!/^[-_a-zA-Z0-9]{11}$/.test(id)||!title||seen.has(id)||!date||!Number.isFinite(Date.parse(date)))continue;
+    seen.add(id);
+    output.push({id,title,published:new Date(date).toISOString(),url:"https://www.youtube.com/watch?v="+id,playback:"external",review:"unreviewed"});
+    if(output.length>=30)break;
+  }
+  return output;
+}
+function creatorResponse(record) {
+  const status=record.unavailable?503:200;
+  return Response.json(record,{status,headers:{"Cache-Control":record.unavailable?"no-store":"public, max-age=900","X-Content-Type-Options":"nosniff"}});
+}
+function creatorRecord(items,unavailable=false,metadataVerifiedAt=new Date().toISOString()) {
+  return {checkedAt:Date.now(),metadataVerifiedAt,stale:unavailable,creator:"BingeBites Drama",playlist:CREATOR_PLAYLIST,items,source:CREATOR_FEED,engine:"diamond-core",engineVersion:ENGINE_VERSION,permissionScope:CREATOR_SCOPE,unavailable,notice:"Public metadata and official external links only. Uploads are unreviewed for media playback; no in-page video or soundtrack permission is claimed."};
+}
+export async function discoverCreatorUploads(request,ctx,fetcher=globalThis.fetch.bind(globalThis)) {
+  const url=new URL(request.url);
+  if(request.method!=="GET")return Response.json({error:"Method not allowed"},{status:405,headers:{"Cache-Control":"no-store"}});
+  if(url.pathname!=="/creator-discovery"||url.searchParams.size!==1||url.searchParams.get("feed")!=="bingebites")return Response.json({error:"Only the reviewed BingeBites metadata feed is authorized."},{status:400,headers:{"Cache-Control":"no-store"}});
+  const now=Date.now(),cache=globalThis.caches?.default,key=new Request(CREATOR_CACHE_KEY);
+  if(creatorMemo&&now-creatorMemo.checkedAt<CREATOR_TTL)return creatorResponse(creatorMemo);
+  try {const cached=await cache?.match(key);if(cached){const data=await cached.json();if(data.permissionScope===CREATOR_SCOPE&&data.engineVersion===ENGINE_VERSION&&now-data.checkedAt>=0&&now-data.checkedAt<CREATOR_TTL){creatorMemo=data;return creatorResponse(data);}}}catch{}
+  if(!creatorPending)creatorPending=(async()=>{
+    let record;
+    try{
+      const response=await fetcher(CREATOR_FEED,{method:"GET",headers:{Accept:"application/atom+xml"},signal:AbortSignal.timeout(6000),redirect:"error"});
+      if(!response.ok||Number(response.headers.get("content-length")||0)>262144||!response.body)throw Error("Feed unavailable");
+      const reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,xml="";
+      try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>262144)throw Error("Oversize feed");xml+=decoder.decode(value,{stream:true});}xml+=decoder.decode();}finally{await reader.cancel().catch(()=>{});}
+      const items=parseCreatorUploads(xml);if(!items.length)throw Error("No reviewed-channel metadata");
+      record=creatorRecord(items);
+    }catch{const previous=creatorMemo?.items?.length?creatorMemo:null;record=creatorRecord(previous?.items||CREATOR_SNAPSHOT.items,true,previous?.metadataVerifiedAt||CREATOR_SNAPSHOT.verifiedAt);}
+    creatorMemo=record;
+    if(cache){const task=cache.put(key,Response.json(record,{headers:{"Cache-Control":"public, max-age=900"}})).catch(()=>{});if(ctx?.waitUntil)ctx.waitUntil(task);else await task;}
+    return record;
+  })().finally(()=>{creatorPending=null;});
+  return creatorResponse(await creatorPending);
+}
+
 // Browser-visible labels and selectable mode policy belong to the same core that validates requests.
 // The current release remains open. A premium rollout must verify eligibility server-side before
 // enabling premiumOnly modes; never treat this public catalog or a browser flag as authentication.
@@ -24,38 +87,96 @@ const VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 const clean = value => typeof value === "string" ? value.trim() : "";
 const imagePattern = /^data:image\/(?:jpeg|png|webp);base64,/i;
 
-function responseText(value) {
-  if (typeof value === "string") return clean(value);
-  if (Array.isArray(value)) {
-    return value.map(part => typeof part === "string" ? part : clean(part?.text)).filter(Boolean).join("\n").trim();
+// Extract only visible assistant content from supported provider response envelopes.
+// Never traverse reasoning_content, analysis, tool_calls, function arguments, or metadata.
+function responseText(value,depth=0) {
+  if(depth>7||value==null)return "";
+  if(typeof value==="string")return clean(value);
+  if(Array.isArray(value))return value.slice(0,32).map(part=>responseText(part,depth+1)).filter(Boolean).join("\n").trim();
+  if(typeof value!=="object")return "";
+  const type=typeof value.type==="string"?value.type.toLowerCase():"";
+  if(type&&!["text","output_text","message","assistant","chat.completion","chat.completion.chunk","response","response.output_text","refusal"].includes(type))return "";
+  if(value.role&&value.role!=="assistant")return "";
+  if(type==="message"||value.role==="assistant"||Object.hasOwn(value,"content"))return responseText(value.content,depth+1)||responseText(value.refusal,depth+1);
+  if(typeof value.value==="string"&&(!type||type==="text"||type==="output_text"))return clean(value.value);
+  if(Object.hasOwn(value,"text"))return responseText(value.text,depth+1);
+  if(type==="refusal")return responseText(value.refusal,depth+1);
+  return "";
+}
+function modelText(result,depth=0) {
+  if(depth>7||result==null)return "";
+  if(typeof result==="string"||Array.isArray(result))return responseText(result,depth+1);
+  if(typeof result!=="object"||result.error||result.success===false)return "";
+  if(result.type&&/reasoning|analysis|tool|function/i.test(result.type))return "";
+  for(const key of ["answer","caption","description","response","output_text","text"]){
+    const value=responseText(result[key],depth+1)||((key==="response"&&typeof result[key]==="object")?modelText(result[key],depth+1):"");
+    if(value)return value;
+  }
+  const choices=Array.isArray(result.choices)?result.choices.slice(0,5):[];
+  for(const choice of choices){
+    const value=responseText(choice?.message?.content,depth+1)||responseText(choice?.message?.refusal,depth+1)||responseText(choice?.text,depth+1)||responseText(choice?.delta?.content,depth+1);
+    if(value)return value;
+  }
+  const content=responseText(result.message?.content,depth+1)||responseText(result.content,depth+1);
+  if(content)return content;
+  for(const key of ["result","data","output"]){
+    const value=modelText(result[key],depth+1);if(value)return value;
   }
   return "";
 }
-
-function modelText(result) {
-  let current = result;
-  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
-    for (const key of ["answer", "caption", "description", "response", "output_text", "text"]) {
-      const value = responseText(current[key]);
-      if (value) return value;
-    }
-    const choiceText = responseText(current.choices?.[0]?.message?.content ?? current.choices?.[0]?.text);
-    if (choiceText) return choiceText;
-    current = current.result ?? current.data ?? current.output;
-  }
-  return responseText(result);
-}
-
 function sanitizeAnswer(value) {
   return clean(value)
     .replace(/<think(?:\s[^>]*)?>[\s\S]*?<\/think>/gi, "")
     .replace(/<analysis(?:\s[^>]*)?>[\s\S]*?<\/analysis>/gi, "")
-    .replace(/(?:^|\n)(?:analysis|reasoning|chain of thought)\s*:[\s\S]*?(?=\n[A-Z][A-Za-z ]{2,30}:|\n(?:[-*]|\d+[.)])|\n\n|$)/gi, "")
-    .replace(/^(?:analysis|reasoning|chain of thought)\s*:\s*/i, "")
-    .replace(/^\s*\n+/, "")
-    .trim();
+    .replace(/^[\s\S]*?<\/(?:think|analysis)>/i,"")
+    .replace(/<(?:think|analysis)(?:\s[^>]*)?>[\s\S]*$/i,"")
+    .replace(/(?:^|\n)(?:analysis|reasoning|chain of thought)\s*:[\s\S]*?(?=\n(?:final answer|answer|conclusion)\s*:|$)/gi,"")
+    .replace(/^(?:final answer|answer)\s*:\s*/i,"")
+    .replace(/^\s*\n+/,"").trim();
 }
-
+function providerError(error) {
+  const msg=String(error?.message||error||"").toLowerCase(),code=String(error?.code||error?.status||"");
+  if(code==="MODEL_TIMEOUT"||error?.name==="TimeoutError"||/time(?:d)?\s*out|deadline exceeded/.test(msg))return "MODEL_TIMEOUT";
+  if(code==="CLIENT_CANCELLED"||error?.name==="AbortError")return "CLIENT_CANCELLED";
+  if(/quota|daily limit|neurons|billing|usage limit|insufficient credits/.test(msg))return "MODEL_QUOTA";
+  if(code==="429"||/rate.?limit|too many requests/.test(msg))return "MODEL_RATE_LIMIT";
+  if(code==="MODEL_EMPTY")return "MODEL_EMPTY";
+  if(code==="MODEL_TOOL_ONLY")return "MODEL_TOOL_ONLY";
+  return "MODEL_UNAVAILABLE";
+}
+function taggedError(code){const error=new Error(code);error.code=code;return error;}
+function resultError(result){
+  if(result&&typeof result==="object"&&(result.error||result.success===false)){
+    const e=result.error||result.errors?.[0]||"Provider returned an error";
+    const error=new Error(typeof e==="string"?e:String(e.message||"Provider returned an error"));
+    error.code=e.code||result.status||result.code;return error;
+  }
+  return null;
+}
+function toolOnly(result,depth=0){
+  if(depth>5||!result||typeof result!=="object")return false;
+  if(result.tool_calls?.length||result.function_call||result.finish_reason==="tool_calls"||/^(?:tool_call|function_call)$/.test(String(result.type||"")))return true;
+  if(Array.isArray(result))return result.slice(0,20).some(x=>toolOnly(x,depth+1));
+  return ["result","data","output","choices","message"].some(key=>toolOnly(result[key],depth+1));
+}
+// Workers AI binding calls do not expose a portable abort guarantee. Bound waiting
+// time and stop dispatching further attempts after timeout/cancel to avoid concurrent paid work.
+export async function runModelWithDeadline(env,model,options,signal,ms){
+  if(signal?.aborted)throw taggedError("CLIENT_CANCELLED");
+  let timer,onAbort;
+  const deadline=new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(taggedError("MODEL_TIMEOUT")),ms);
+    if(signal){onAbort=()=>reject(taggedError("CLIENT_CANCELLED"));signal.addEventListener("abort",onAbort,{once:true});}
+  });
+  try{
+    const result=await Promise.race([Promise.resolve().then(()=>env.AI.run(model,options)),deadline]);
+    const failure=resultError(result);if(failure)throw failure;
+    const answer=sanitizeAnswer(modelText(result));
+    if(!answer)throw taggedError(toolOnly(result)?"MODEL_TOOL_ONLY":"MODEL_EMPTY");
+    return answer;
+  }finally{clearTimeout(timer);if(onAbort)signal.removeEventListener("abort",onAbort);}
+}
+function mayFallback(code){return ["MODEL_EMPTY","MODEL_TOOL_ONLY","MODEL_UNAVAILABLE"].includes(code);}
 function normalizeImages(body) {
   const images = Array.isArray(body?.images) ? body.images.slice() : [];
   const screenPermission = body?.screenShareActive === true || body?.screenshotAttached === true;
@@ -99,14 +220,15 @@ function githubCapabilityAnswer(message, status) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    if(new URL(request.url).pathname==="/creator-discovery")return discoverCreatorUploads(request,ctx);
     const headers = { "Cache-Control": "no-store" };
     if (request.method === "GET" && new URL(request.url).pathname.endsWith("/health")) {
       return Response.json({
         ok: true,
         engine: "diamond-core",
         version: ENGINE_VERSION,
-        capabilities: { text: true, vision: true, multipleImages: true, sharedMemory: true },
+        capabilities: { text: true, vision: true, multipleImages: true, sharedMemory: true, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true} },
         modes: MODE_CATALOG,
         modePolicy: MODE_POLICY,
         limits: { messageCharacters: MAX_MESSAGE, historyItems: MAX_HISTORY_ITEMS, images: MAX_IMAGES, totalImageCharacters: MAX_IMAGE_CHARS }
@@ -115,8 +237,8 @@ export default {
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers });
     const requestId = crypto.randomUUID();
     headers["X-Request-ID"] = requestId;
-    const unavailable = (message = "DIAMOND is temporarily unavailable. Please try again shortly.", status = 503) =>
-      Response.json({ error: message, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { status, headers });
+    const unavailable = (message = "DIAMOND is temporarily unavailable. Please try again shortly.", status = 503, errorCode = "MODEL_UNAVAILABLE") =>
+      Response.json({ error: message, errorCode, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { status, headers });
 
     const declaredLength = Number(request.headers.get("content-length") || 0);
     if (declaredLength > 20_000_000) return unavailable("Request is too large. Reduce the message or attached media.", 413);
@@ -156,6 +278,9 @@ export default {
     let historyChars = 0;
     const candidates = (Array.isArray(body?.history) ? body.history.slice(-MAX_HISTORY_ITEMS) : [])
       .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string");
+    // Some hosts include the just-submitted user message in history; the request
+    // appends it below already. Preserve earlier turns but do not duplicate it.
+    if(candidates.at(-1)?.role==="user"&&clean(candidates.at(-1).content)===message)candidates.pop();
     for (const item of candidates.reverse()) {
       const content = clean(item.content).slice(0, 6000);
       if (!content || historyChars + content.length > MAX_HISTORY_CHARS) continue;
@@ -201,6 +326,7 @@ export default {
       "For coding tasks, inspect the stated requirements, provide working solutions with assumptions and edge cases, and distinguish tested code from untested suggestions. For math and logic, calculate carefully and show concise, checkable steps. For writing, match the requested audience, format, and tone. For advice and decisions, compare meaningful options and explain tradeoffs. For factual questions, state uncertainty rather than inventing details.",
       "GITHUB CODING ACTIONS: Use the host's verified GITHUB CODING STATUS when supplied; it is authoritative for whether this is a guest workspace, whether the deployment is configured, and whether the member has a saved GitHub connection. GitHub coding is member-only and available only when the deployment is configured and the member has connected GitHub. If unavailable, explain the exact missing step from that status; never imply a guest can use the panel or that an unconfigured integration is enabled. When status is absent, explain the requirements conditionally and do not claim a specific deployment or account is ready. Direct users to the account panel opened from the sidebar account button. Members choose an authorized repository, branch, and files, review the full proposed changes, and explicitly approve each commit. Do not claim live repository access, tests, or a commit unless verified; saved connection status alone does not prove current authorization. A chat request never bypasses the in-app review and approval step.",
       "ANSWER QUALITY: First identify the user's real goal and answer it directly. Resolve straightforward requests in the fewest useful words. For complex requests, give a concise conclusion, the relevant reasoning or steps, and a clear next action. Ask at most one targeted clarifying question only when essential missing context would materially change the answer. Use headings or lists when they improve clarity, but do not add padding, repeated summaries, or generic disclaimers. Do not lead by restating the user's prompt.",
+      "CONVERSATIONAL CONTINUITY: Treat brief greetings, casual small talk, fragments, and emoji as part of the ongoing conversation. Introduce yourself only when a greeting genuinely calls for it, not again after prior turns. Respond to an emoji as a natural short acknowledgement of its apparent tone, drawing on the immediately previous exchange; do not invent a person\x27s feelings, circumstances or relationship. If the person sends a wave after an introduction, acknowledge it briefly; if they send a relaxed or amused emoji, respond in kind or simply acknowledge the mood. Avoid repetitive Hello and How can I help you today? offers after the conversation has begun. Do not force every casual message into a question; a brief, fitting reaction is often enough. Match the member\x27s language and register while staying honest that you are an AI assistant.",
       "CONTEXT AND MEMORY: Preserve relevant facts and decisions from the supplied conversation history and memories. Reconcile contradictions and flag uncertainty instead of confidently guessing. When the user expects a durable artifact, provide a clean draft or implementation-ready result rather than merely describing how to create it.",
       "CURRENTNESS AND UNCERTAINTY: Prefer evidence in the request and label assumptions explicitly. When an answer depends on recent or rapidly changing facts and live evidence is unavailable, state that limit and provide stable context without pretending it is current.",
       "NEVER EXPOSE PRIVATE REASONING: The user should see a clear answer and concise rationale, not hidden chain-of-thought, analysis markers, or deliberation.",
@@ -234,12 +360,11 @@ export default {
           ...history,
           { role: "user", content: imageContent }
         ];
-        const vision = await env.AI.run(VISION_MODEL, {
+        answer = await runModelWithDeadline(env,VISION_MODEL, {
           messages: visionMessages,
           max_tokens: liveObservation ? 110 : liveChatView ? 420 : Math.min(modeSettings[mode].max_tokens, 900),
           temperature: modeSettings[mode].temperature
-        });
-        answer = sanitizeAnswer(modelText(vision));
+        }, request.signal, 14000);
       } else {
         const messages = [
           { role: "system", content: system },
@@ -247,28 +372,28 @@ export default {
           { role: "user", content: message }
         ];
         const options = { messages, max_tokens: modeSettings[mode].max_tokens, temperature: modeSettings[mode].temperature };
-        let result;
-        if (mode === "fast") {
-          try { result = await env.AI.run(FAST_TEXT_MODEL, options); }
-          catch { result = await env.AI.run(TEXT_MODEL, options); }
-        } else {
-          try { result = await env.AI.run(TEXT_MODEL, options); }
-          catch {
-            result = await env.AI.run(FAST_TEXT_MODEL, {
-              ...options,
-              max_tokens: Math.max(380, Math.min(options.max_tokens, 800)),
-              temperature: Math.min(options.temperature, 0.35)
-            });
-          }
+        const primary=mode==="fast"?FAST_TEXT_MODEL:TEXT_MODEL;
+        const secondary=mode==="fast"?TEXT_MODEL:FAST_TEXT_MODEL;
+        try{answer=await runModelWithDeadline(env,primary,options,request.signal,mode==="think"?17000:12000);}
+        catch(error){
+          const code=providerError(error);
+          if(!mayFallback(code)||request.signal?.aborted)throw error;
+          const retryOptions=mode==="fast"?options:{...options,max_tokens:Math.max(380,Math.min(options.max_tokens,800)),temperature:Math.min(options.temperature,0.35)};
+          answer=await runModelWithDeadline(env,secondary,retryOptions,request.signal,8000);
         }
-        answer = sanitizeAnswer(modelText(result));
       }
       return answer
         ? Response.json({ answer, mode, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { headers })
-        : unavailable("DIAMOND's response service returned no text.", 502);
+        : unavailable("The assistant could not produce a visible answer. Please retry or simplify the request.", 502, "MODEL_EMPTY");
     } catch (error) {
-      console.error("DIAMOND request failed", String(error?.message || error).slice(0, 300));
-      return unavailable("DIAMOND is temporarily unavailable. Please try again shortly.", 503);
+      const code=providerError(error);
+      console.error("DIAMOND model request failed",code,requestId);
+      if(code==="MODEL_TIMEOUT")return unavailable("DIAMOND took too long to respond. Please retry in a moment or ask a shorter question.",504,code);
+      if(code==="CLIENT_CANCELLED")return unavailable("The response request was cancelled.",499,code);
+      if(code==="MODEL_RATE_LIMIT")return unavailable("DIAMOND is receiving too many requests. Please wait a moment and retry.",429,code);
+      if(code==="MODEL_QUOTA")return unavailable("DIAMOND has reached its AI service usage limit. Please retry after the service limit resets.",429,code);
+      if(code==="MODEL_EMPTY"||code==="MODEL_TOOL_ONLY")return unavailable(images.length?"DIAMOND could not produce a visible answer for the supplied image. Please retry or attach a clearer image.":"DIAMOND could not produce a visible answer. Please retry or simplify the request. No external action was completed.",502,code);
+      return unavailable("DIAMOND could not reach its response service. Please retry shortly.",503,code);
     }
   }
 };

@@ -16,6 +16,7 @@ export async function onRequestGet({ env }) {
     sharedControls: CONTROL_ASSET,
     watchdog: "https://diamondchat.pages.dev/diamond-watchdog-manifest.json",
     compatibility: 1,
+    capabilities: health.capabilities || {},
     modes: health.modes || [],
     modePolicy: health.modePolicy || null
   }, {
