@@ -27,3 +27,7 @@
 /diamond-support-manifest.json
   Cache-Control: no-store
   Access-Control-Allow-Origin: *
+
+/diamond-assistant-widget.js
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *

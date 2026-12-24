@@ -7,5 +7,12 @@
   "core": "canonical DiamondChat direct binding",
   "status": "staged-disabled",
   "cache": "no-store",
-  "tenantScope": "verified public FAQ only"
+  "tenantScope": "verified public FAQ only",
+  "assistantWidget": "https://diamondchat.pages.dev/diamond-assistant-widget.js",
+  "integrationKinds": [
+    "assistant",
+    "support",
+    "watchdog"
+  ],
+  "assistantMode": "auto-only"
 }
