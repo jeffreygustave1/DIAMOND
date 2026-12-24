@@ -26,6 +26,8 @@ test("live observation forwards explicit frames to the shared engine without per
   assert.equal(body.answer, "[NO_UPDATE]");
   assert.equal(calls.length, 1);
   assert.match(calls[0].body.message, /live screen-observation mode/);
+  assert.match(calls[0].body.message, /Never summarize or inventory the whole page/);
+  assert.match(calls[0].body.screenContext,/fresh frame from the live feed, not a static attachment/);
   assert.match(calls[0].body.message, /Previous visible state/);
   assert.equal(calls[0].body.screenShareActive, true);
   assert.deepEqual(calls[0].body.images, [image]);

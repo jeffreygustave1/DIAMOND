@@ -19,26 +19,26 @@ DIAMOND is a browser-based AI workspace deployed on Cloudflare Pages at https://
 - Account passwords are hashed with PBKDF2-HMAC-SHA-256 (310,000 iterations) and random salts. Sessions use random, hashed, HTTP-only, Secure, SameSite=Lax cookies. Authentication attempts are rate-limited.
 - Library entries can be saved, listed, opened, and deleted through `/api/library`; guest content is migrated when a guest registers or signs into an account.
 - Text-based file attachments (.txt, .md, .csv, .json, .html, .xml, .log), limited to 2 MB in the browser UI.
-- Opt-in browser-tab screen observation through the shared DIAMOND engine. The browser's required permission picker must be used; live mode accepts browser-tab capture only, sends changed frames at up to one per 10 seconds, and shares no audio.
+- Opt-in live browser-tab observation through the shared DIAMOND engine. The browser's required permission picker must be used; live mode analyzes changed frames at up to one per 10 seconds, reports only new changes, and shares no audio.
 - Responsive sidebar, conversation search, and appearance setting.
 
 ## Account providers
 
 Guest chat is available without D1-backed account state. Signed-in members get persistent conversations, memories, and profile pictures.
 
-Configure these Cloudflare environment variables to enable additional providers:
+Configure these Cloudflare Pages environment variables and register the matching callback URLs to enable providers:
 
-- Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
-- Apple: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
-- Phone: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`
+- Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; callback `/api/auth/google`
+- Apple: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`; callback `/api/auth/apple`
+- Phone SMS: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`
 
 DIAMOND ID and email/password remain available through the existing account endpoints.
 
 ## Limits / next work
 
 - Workers AI free allocation is 10,000 Neurons per account per day; requests can fail after the allowance is exhausted.
-- This is currently a guest workspace, not an authenticated multi-user product. Do not enter passwords, payment data, or confidential information.
-- The Library is a placeholder. PDF/image parsing, account sign-in, synced multi-device user accounts, and stronger per-user abuse controls remain future work.
+- D1 account operations require available Cloudflare database capacity. Guest chat continues when D1 reads are exhausted; account creation, sign-in and saved memory need D1.
+- The Library is a placeholder. PDF/image parsing and stronger per-user abuse controls remain future work.
 - The supplied Golden Diamond Chat Bubble artwork is integrated into the DIAMOND icon treatment.
 
 ## Deployment

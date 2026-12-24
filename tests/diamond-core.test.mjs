@@ -85,6 +85,20 @@ test("never treats an ordinary message as permission to view the screen", async 
   assert.equal(ai.calls[0].options.messages.at(-1).content, "Can you see my screen?");
 });
 
+test("describes an active live tab as live viewing, not an uploaded screenshot", async () => {
+  const ai=fakeAI(),image="data:image/jpeg;base64,AAAA";
+  const response=await worker.fetch(new Request("https://core.test/ask",{
+    method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({message:"Can you see my screen?",screenShareActive:true,liveScreenMode:true,screenImage:image})
+  }),{AI:ai.binding});
+  assert.equal(response.status,200);
+  const system=ai.calls[0].options.messages[0].content;
+  assert.match(system,/current frame from an active live browser-tab share, not an uploaded screenshot/i);
+  assert.match(system,/answer briefly/i);
+  assert.doesNotMatch(system,/SCREEN ACCESS IS OFF/);
+});
+
 test("rejects an enabled screen share without a frame", async () => {
   const response = await worker.fetch(new Request("https://core.test/ask", {
     method: "POST",

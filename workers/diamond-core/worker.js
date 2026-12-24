@@ -133,6 +133,7 @@ export default {
     }
 
     const liveObservation = body?.screenShareActive === true && /live screen-observation mode/i.test(message);
+    const liveChatView = body?.screenShareActive === true && body?.liveScreenMode === true && !liveObservation;
     const screenContext = screenPermission && typeof body?.screenContext === "string" ? body.screenContext.slice(0, 1800) : "";
     const system = [
       "You are DIAMOND, one shared assistant engine used across DiamondChat, DiamondSite, Diamond Lounge, Diamond Bot, and connected websites and applications. Trusted product integration context may define the public-facing assistant name for the current surface; use that name while retaining the same shared intelligence and never imply a separate model engine.",
@@ -155,6 +156,7 @@ export default {
       "RESPONSE MODE (" + mode + "): " + modeGuidance[mode],
       "SAVED MEMORIES:\n" + (memory.length ? memory.map((item, index) => (index + 1) + ". " + item).join("\n") : "No saved memories supplied."),
       screenContext ? "EXPLICITLY SHARED SCREEN CONTEXT:\n" + screenContext : "",
+      liveChatView ? "LIVE SCREEN VIEW: The attached frame is one current frame from an active live browser-tab share, not an uploaded screenshot. If asked whether you can see the screen, answer briefly that you can see the live shared tab while it is enabled. Do not provide an unsolicited page inventory or repeat the conversation back. Only describe details when asked." : "",
       screenPermission ? "" : "SCREEN ACCESS IS OFF. No screen image was supplied through the screen-sharing field. Never claim to see the member's screen."
     ].filter(Boolean).join("\n\n");
 
@@ -162,10 +164,12 @@ export default {
       let answer = "";
       if (images.length) {
         const visionGuidance = liveObservation
-          ? "The member explicitly enabled a LIVE screen feed. The attached image or images are fresh frames from that enabled session. Observe only what is visible. For routine unchanged frames, reply exactly [NO_UPDATE]. Comment only when something meaningfully changes, an error appears, a visible action needs explanation, or the member may need help. Never claim to see outside the captured frames."
-          : "The member explicitly attached image content or enabled screen sharing. Analyze all supplied images together and answer using only visible evidence. Do not claim to see anything outside the supplied images. If text or details are unclear, say so.";
+          ? "The member explicitly enabled continuous live viewing of a browser tab. These are fresh live-feed frames, not uploaded screenshots. Report only one new, material change, visible error, or actionable detail in one short sentence. Never narrate or inventory the page or conversation. For unchanged or unimportant frames, reply exactly [NO_UPDATE]. Never claim to see outside the current frames."
+          : liveChatView
+            ? "The member explicitly enabled live viewing of a browser tab. This is a current frame from that active live feed, not a static image attachment. Answer the user's actual question. If they ask whether you can see the screen, confirm briefly and do not enumerate screen contents unless asked. Never claim to see beyond the shared tab."
+            : "The member explicitly attached image content or shared a tab for this message. Analyze the supplied visual evidence and answer the actual question. Do not claim to see anything outside the supplied image. If text or details are unclear, say so.";
         const imageContent = [
-          { type: "text", text: (liveObservation ? "Current live screen frame(s). Observe them according to the live-observation instructions. " : "User question: " + message + "\nInspect all attached images carefully. ") + "Read visible text when possible, identify relevant controls and page content, and answer directly." },
+          { type: "text", text: (liveObservation ? "Current live screen frame(s). Follow the short-change-only instruction. " : liveChatView ? "Current frame from the active live browser-tab feed. Answer the user briefly and do not give an unsolicited screen inventory. User question: " + message : "User question: " + message + "\nInspect the attached image only as relevant to the question. ") + "Answer directly." },
           ...images.map(url => ({ type: "image_url", image_url: { url } }))
         ];
         const visionMessages = [
@@ -175,7 +179,7 @@ export default {
         ];
         const vision = await env.AI.run(VISION_MODEL, {
           messages: visionMessages,
-          max_tokens: liveObservation ? 260 : Math.min(modeSettings[mode].max_tokens, 900),
+          max_tokens: liveObservation ? 110 : liveChatView ? 420 : Math.min(modeSettings[mode].max_tokens, 900),
           temperature: modeSettings[mode].temperature
         });
         answer = sanitizeAnswer(modelText(vision));

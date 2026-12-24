@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {onRequestGet as providersRequest} from "../functions/api/auth/providers.js";
+import {onRequestGet as googleRequest} from "../functions/api/auth/google.js";
+import {onRequestGet as appleRequest} from "../functions/api/auth/apple.js";
+import {onRequestPost as phoneRequest} from "../functions/api/auth/phone.js";
 import { onRequest } from "../functions/_middleware.js";
 import { onRequestGet as sessionRequest } from "../functions/api/session.js";
 import { onRequestPost as chatRequest } from "../functions/api/chat.js";
@@ -199,11 +203,55 @@ test("guest chat works without D1 storage", async () => {
   assert.equal(body.workspace,"guest");
 });
 
-test("homepage removes provider buttons and persists response mode", async () => {
+test("homepage exposes configured provider choices and persists response mode", async () => {
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
-  assert.doesNotMatch(html,/googleSignIn|appleSignIn|phoneSignIn/);
+  assert.match(html,/googleSignIn/);
+  assert.match(html,/appleSignIn/);
+  assert.match(html,/phoneSignIn/);
   assert.match(html,/dc-response-mode/);
   assert.match(html,/responseMode:selectedResponseMode/);
   assert.match(html,/pointerdown/);
-  assert.match(html,/accountPanel.*hidden=true/);
+  assert.match(html,/placePanel/);
+  assert.match(html,/liveScreenMode:!!screenImage&&liveScreenMode/);
+  assert.match(html,/repeatedObservation/);
+  assert.match(html,/hasMeaningfulFrameChange/);
+  assert.match(html,/providerStatus/);
+  const inlineScript=html.match(/<script>\s*([\s\S]*?)<\/script>/);
+  assert.ok(inlineScript);
+  assert.doesNotThrow(()=>new Function(inlineScript[1]));
+});
+
+test("external sign-in controls report missing provider setup instead of pretending to work", async () => {
+  const response=await providersRequest({env:{}});
+  assert.deepEqual(await response.json(),{accountStorage:false,providers:{google:false,apple:false,phone:false,diamond:false,email:false}});
+  const unavailableStorage=await providersRequest({env:{GOOGLE_CLIENT_ID:"google-client",GOOGLE_CLIENT_SECRET:"secret",APPLE_CLIENT_ID:"apple-client",APPLE_TEAM_ID:"team",APPLE_KEY_ID:"key",APPLE_PRIVATE_KEY:"private",TWILIO_ACCOUNT_SID:"account",TWILIO_AUTH_TOKEN:"secret",TWILIO_VERIFY_SERVICE_SID:"service"}});
+  assert.deepEqual(await unavailableStorage.json(),{accountStorage:false,providers:{google:false,apple:false,phone:false,diamond:false,email:false}});
+  const configured=await providersRequest({env:{DB:{},GOOGLE_CLIENT_ID:"google-client",GOOGLE_CLIENT_SECRET:"secret",APPLE_CLIENT_ID:"apple-client",APPLE_TEAM_ID:"team",APPLE_KEY_ID:"key",APPLE_PRIVATE_KEY:"private",TWILIO_ACCOUNT_SID:"account",TWILIO_AUTH_TOKEN:"secret",TWILIO_VERIFY_SERVICE_SID:"service"}});
+  assert.deepEqual(await configured.json(),{accountStorage:true,providers:{google:true,apple:true,phone:true,diamond:true,email:true}});
+  const google=await googleRequest({request:new Request("https://diamondchat.test/api/auth/google"),env:{}});
+  const apple=await appleRequest({request:new Request("https://diamondchat.test/api/auth/apple"),env:{}});
+  const phone=await phoneRequest({request:new Request("https://diamondchat.test/api/auth/phone",{method:"POST",headers:{"Origin":"https://diamondchat.test","content-type":"application/json"},body:"{}"}),env:{}});
+  assert.equal(google.status,503);
+  assert.equal(apple.status,503);
+  assert.equal(phone.status,503);
+});
+
+test("phone sign-in does not start a paid verification when account storage is unavailable", async () => {
+  const response=await phoneRequest({
+    request:new Request("https://diamondchat.test/api/auth/phone",{method:"POST",headers:{"Origin":"https://diamondchat.test","content-type":"application/json"},body:JSON.stringify({action:"send",phone:"+14155552671"})}),
+    env:{TWILIO_ACCOUNT_SID:"account",TWILIO_AUTH_TOKEN:"secret",TWILIO_VERIFY_SERVICE_SID:"service"}
+  });
+  assert.equal(response.status,503);
+  assert.match((await response.json()).error,/Account storage is unavailable/);
+});
+
+test("configured Google and Apple sign-in start with provider redirects and protected state cookies", async () => {
+  const google=await googleRequest({request:new Request("https://diamondchat.test/api/auth/google"),env:{GOOGLE_CLIENT_ID:"google-client",GOOGLE_CLIENT_SECRET:"secret"}});
+  const apple=await appleRequest({request:new Request("https://diamondchat.test/api/auth/apple"),env:{APPLE_CLIENT_ID:"apple-client",APPLE_TEAM_ID:"team",APPLE_KEY_ID:"key",APPLE_PRIVATE_KEY:"private"}});
+  assert.equal(google.status,302);
+  assert.match(google.headers.get("location"),/^https:\/\/accounts\.google\.com\//);
+  assert.match(google.headers.get("set-cookie"),/HttpOnly; Secure; SameSite=Lax/);
+  assert.equal(apple.status,302);
+  assert.match(apple.headers.get("location"),/^https:\/\/appleid\.apple\.com\//);
+  assert.match(apple.headers.get("set-cookie"),/HttpOnly; Secure; SameSite=None/);
 });

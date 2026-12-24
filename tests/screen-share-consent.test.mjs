@@ -20,8 +20,9 @@ test("screen sharing requires an explicit user-activated getDisplayMedia call", 
 test("screen sharing sends one captured frame only with explicit active state", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /async function captureScreenFrame\(\)/);
-  assert.match(html, /screenShareActive:!!screenImage,screenImage/);
-  assert.match(html, /One user-authorized screen frame captured at send time\./);
+  assert.match(html, /screenShareActive:!!screenImage,liveScreenMode:!!screenImage&&liveScreenMode/);
+  assert.match(html, /Current frame from the actively shared live browser tab; this is not an uploaded screenshot\./);
+  assert.match(html, /filter\(item=>!\(item\.role==="assistant"&&\(item\.liveObservation/);
   assert.match(html, /async function observeLiveFrame\(\)/);
   assert.match(html, /fetch\("\/api\/observe"/);
   assert.match(html, /setInterval\(observeLiveFrame,10000\)/);
