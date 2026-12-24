@@ -29,5 +29,5 @@ export async function onRequestPost({request,env}){
     }
     const session=await createAccountSession(env,id);
     return json({ok:true,authenticated:true,email,notice:"Account created. Email ownership is not yet verified."},201,{"set-cookie":sessionCookie(session.token,2592000)});
-  }catch{return json({error:"Account creation failed. Please try again."},500);}
+  }catch(error){if(/D1_ERROR.*(?:daily|limit|quota)|exceeded.*row read limit/i.test(String(error?.message||error)))return json({error:"DIAMOND account storage has reached its daily capacity. Please try again after midnight UTC."},503);return json({error:"Account creation failed. Please try again."},500);}
 }
