@@ -71,3 +71,53 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
   filter:none!important;
   -webkit-filter:none!important;
 }
+
+
+/* BEGIN GENERATED DIAMONDCHAT LOGO FIT
+   All frames of diamondchat-original.gif; 6% radial breathing room.
+   The artwork is never cropped or re-encoded. Run scripts/build_brand_logo_fit.py. */
+:root{
+  --diamondchat-logo-source-width:640;
+  --diamondchat-logo-source-height:360;
+  --diamondchat-logo-alpha-left:127;
+  --diamondchat-logo-alpha-top:16;
+  --diamondchat-logo-alpha-right:510;
+  --diamondchat-logo-alpha-bottom:350;
+  --diamondchat-logo-alpha-radius:202.410474;
+  --diamondchat-logo-fit-diameter:431;
+  --diamondchat-logo-canvas-width:148.491879%;
+  --diamondchat-logo-canvas-height:83.526682%;
+}
+/* END GENERATED DIAMONDCHAT LOGO FIT */
+
+/* Optical content fit for explicitly sized DiamondChat logo slots. The source
+   has transparent side margins; a 100%-wide landscape canvas makes the real
+   diamond too small in a square button. The generated circular envelope
+   includes every visible pixel of every frame and a safety margin. We center
+   the unchanged GIF canvas, containing it uniformly; only empty transparent
+   canvas may extend beyond the slot. The parent retains its own size.
+   The separate, already accepted Lounge radial action is not one of these
+   semantic slots and keeps its original contain treatment above.
+*/
+:is([data-diamondchat-logo-slot],.gem,#send,#composeScreenShare):has(> img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondchat.pages.dev/api/brand-logo"],[src^="https://diamondchat.pages.dev/api/brand-logo?"],[src="diamondchat-original.gif"],[src^="diamondchat-original.gif?"],[src$="/diamondchat-original.gif"],[src*="/diamondchat-original.gif?"])){
+  position:relative;
+  overflow:hidden!important;
+}
+:is([data-diamondchat-logo-slot],.gem,#send,#composeScreenShare) > img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondchat.pages.dev/api/brand-logo"],[src^="https://diamondchat.pages.dev/api/brand-logo?"],[src="diamondchat-original.gif"],[src^="diamondchat-original.gif?"],[src$="/diamondchat-original.gif"],[src*="/diamondchat-original.gif?"]){
+  position:absolute!important;
+  inset:auto!important;
+  left:50%!important;
+  top:50%!important;
+  width:var(--diamondchat-logo-canvas-width)!important;
+  height:var(--diamondchat-logo-canvas-height)!important;
+  max-width:none!important;
+  max-height:none!important;
+  margin:0!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  transform:translate(-50%,-50%)!important;
+  border-radius:0!important;
+  filter:none!important;
+  -webkit-filter:none!important;
+  pointer-events:none!important;
+}
