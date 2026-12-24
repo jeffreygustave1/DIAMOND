@@ -5,8 +5,8 @@ import { readFile } from "node:fs/promises";
 test("screen sharing requires an explicit user-activated getDisplayMedia call", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /id="plusScreen" aria-pressed="false"/);
-  assert.match(html, /async function startScreenShare\(\)/);
-  assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:5\},audio:false\}\)/);
+  assert.match(html, /async function startScreenShare\(mode="selected"\)/);
+  assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:mode==="live"\?12:5\},audio:false\}\)/);
   assert.match(html, /Screen sharing was not allowed\. Nothing was captured\./);
 });
 
