@@ -1,0 +1,8 @@
+# Shared media action foundation (staged)
+The production Diamond Core recognizes Unicode emoji and can analyze supplied JPEG, PNG and WebP images; it has no configured media-generation/edit provider. Production capability flags remain false for image creation, editing, background removal, GIF animation and video generation.
+
+This private adapter is not a public API. It accepts only fixed action IDs and a configured private provider binding. Host code must provide server-authenticated member identity and a durable, exact, separately approved operation from the existing task ledger. The provider must enforce operation-ID idempotency, authorization and quota/cost policy; store media in verified member-scoped artifact storage, returning only an artifact ID or pending job ID. Never supply client URLs, credentials or arbitrary provider endpoints. The dispatch is not proof of completion; a validated stored artifact is required. A provider failure or pending job never becomes a fake media response.
+
+Activation needs: a provider/service account explicitly authorized and budgeted, reviewed provider safety and terms, scoped artifact upload/read/storage and content/MIME validation, durable job/idempotency ledger including approval consumption, a private service binding and configured action allowlist, an authenticated host API and renderer that resolves the owner-scoped artifact ID. No external provider, paid feature, D1 migration, public route, or Dot credential is enabled by this branch. Guests currently remain ephemeral Auto. Member authentication and existing GitHub/ROYES approval boundaries are unchanged.
+
+Tests use fake providers; no actual generated artwork or video exists.
