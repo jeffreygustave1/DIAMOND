@@ -5,8 +5,6 @@ export class GithubError extends Error{
   constructor(message,status=500){super(message);this.status=status}
 }
 
-export const githubConfigured=env=>!!(env.GITHUB_CLIENT_ID&&env.GITHUB_CLIENT_SECRET&&env.GITHUB_TOKEN_ENCRYPTION_KEY);
-
 export async function ensureGithubTables(env){
   if(!env.DB)throw new GithubError("Account storage is unavailable.",503);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS github_connections (user_id TEXT PRIMARY KEY NOT NULL, github_id TEXT NOT NULL, login TEXT NOT NULL, encrypted_token TEXT NOT NULL, connected_at TEXT NOT NULL)").run();
@@ -20,6 +18,17 @@ function encryptionKey(value){
     if(bytes.length===32)return bytes;
   }catch{}
   throw new GithubError("GitHub token encryption is not configured with a valid 32-byte key.",503);
+}
+
+export function githubConfigured(env){
+  if(!env?.GITHUB_CLIENT_ID||!env?.GITHUB_CLIENT_SECRET||!env?.GITHUB_TOKEN_ENCRYPTION_KEY)return false;
+  try{
+    encryptionKey(env.GITHUB_TOKEN_ENCRYPTION_KEY);
+    return true;
+  }catch(error){
+    if(error instanceof GithubError)return false;
+    throw error;
+  }
 }
 
 export async function encryptGithubToken(token,secret){

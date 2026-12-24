@@ -358,18 +358,61 @@ test("keeps host-product context optional and subordinate to general-purpose ass
   assert.match(system, /TRUSTED PRODUCT INTEGRATION CONTEXT/);
 });
 
-test("explains GitHub commits as permission-gated actions instead of categorically refusing", async () => {
+test("answers the exact categorical GitHub-commit question with verified connected-member capabilities", async () => {
   const ai = fakeAI();
   const response = await worker.fetch(new Request("https://core.test/ask", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ message: "Can you commit code to GitHub?" })
+    body: JSON.stringify({
+      message: "My Question: before we start, are u able to commit codes through github directly?",
+      githubCapabilityStatus: { workspace: "member", configured: true, connection: "connected" }
+    })
   }), { AI: ai.binding });
   assert.equal(response.status, 200);
-  const system = ai.calls[0].options.messages[0].content;
-  assert.match(system, /Do not falsely claim that you are categorically unable to commit code/i);
-  assert.match(system, /explicitly approve a commit/);
-  assert.match(system, /Never claim .* a commit was created unless/i);
+  const data = await response.json();
+  assert.match(data.answer, /^Yes—/);
+  assert.match(data.answer, /review and explicitly approve/i);
+  assert.match(data.answer, /cannot commit directly from chat/i);
+  assert.doesNotMatch(data.answer, /I don't have the capability to directly commit code to GitHub or perform any GitHub actions/i);
+  assert.equal(ai.calls.length, 0);
+});
+
+test("explains guest and unconfigured GitHub requirements without claiming they are enabled", async () => {
+  const ai = fakeAI();
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      message: "Can you commit code to GitHub?",
+      githubCapabilityStatus: { workspace: "guest", configured: false, connection: "not_applicable" }
+    })
+  }), { AI: ai.binding });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.match(data.answer, /Guest workspace/i);
+  assert.match(data.answer, /member-only/i);
+  assert.match(data.answer, /not configured/i);
+  assert.match(data.answer, /GITHUB_CLIENT_ID.*GITHUB_CLIENT_SECRET.*GITHUB_TOKEN_ENCRYPTION_KEY/);
+  assert.match(data.answer, /Cloudflare Pages.*Settings > Variables and Secrets/i);
+  assert.match(data.answer, /explicitly approving/i);
+  assert.doesNotMatch(data.answer, /already connected|already enabled/i);
+  assert.equal(ai.calls.length, 0);
+});
+
+test("directs an unconnected member to the actual GitHub setup panel", async () => {
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      message: "Can you commit code to GitHub?",
+      githubCapabilityStatus: { workspace: "member", configured: true, connection: "disconnected" }
+    })
+  }), {});
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.match(data.answer, /account panel from the sidebar account button/i);
+  assert.match(data.answer, /GitHub coding agent > Connect GitHub/);
+  assert.match(data.answer, /explicitly approving/i);
 });
 
 test("uses answer-quality instructions and rejects hidden reasoning markers", async () => {

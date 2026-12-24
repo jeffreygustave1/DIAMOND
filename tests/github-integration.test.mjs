@@ -19,6 +19,9 @@ test("GitHub tokens are encrypted at rest and decrypt only with the configured k
 test("GitHub connection requires OAuth credentials and a 32-byte token key",()=>{
   assert.equal(githubConfigured(configuredEnv),true);
   assert.equal(githubConfigured({GITHUB_CLIENT_ID:"id",GITHUB_CLIENT_SECRET:"secret"}),false);
+  assert.equal(githubConfigured({...configuredEnv,GITHUB_TOKEN_ENCRYPTION_KEY:"not-a-32-byte-key"}),false);
+  assert.equal(githubConfigured({...configuredEnv,GITHUB_TOKEN_ENCRYPTION_KEY:Buffer.alloc(31,7).toString("base64")}),false);
+  assert.equal(githubConfigured({...configuredEnv,GITHUB_TOKEN_ENCRYPTION_KEY:"a".repeat(64)}),true);
 });
 
 test("GitHub coding validates repository, branch, and file paths before API access",()=>{

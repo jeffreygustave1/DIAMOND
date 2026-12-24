@@ -43,6 +43,7 @@ POST `/ask` JSON:
 - `screenShareActive`: must be explicitly true to activate live-screen semantics.
 - `screenshotAttached`: explicit signal for an attached screenshot.
 - `screenContext`: optional context used only when image/screen permission is explicitly enabled.
+- `githubCapabilityStatus`: optional trusted host state for direct GitHub commit-capability questions: `{ workspace: "member" | "guest", configured: boolean, connection: "connected" | "disconnected" | "unknown" | "not_applicable" }`. DiamondChat derives it from the authenticated workspace, deployment bindings, and the member's saved GitHub connection. The Worker answers these direct questions from that verified state; it does not infer access from conversation history.
 
 GET `/health` returns the deployed engine version and capabilities. The internal `/ask` contract also accepts an optional bounded `systemContext` string for product-specific instructions and retrieved evidence; product adapters remain responsible for labeling untrusted content.
 

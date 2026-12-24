@@ -12,10 +12,15 @@ test("shared assistant requests prefer the configured Worker binding", async () 
         return expected;
       }
     }
-  }, { message: "Hello", mode: "auto" });
+  }, {
+    message: "Hello",
+    mode: "auto",
+    githubCapabilityStatus: { workspace: "member", configured: true, connection: "connected" }
+  });
   assert.equal(response, expected);
   assert.equal(target.url, "https://diamond-core-internal/ask");
   assert.equal(JSON.parse(target.init.body).message, "Hello");
+  assert.deepEqual(JSON.parse(target.init.body).githubCapabilityStatus,{workspace:"member",configured:true,connection:"connected"});
 });
 
 test("missing Worker binding routes through DiamondSite's existing shared-engine endpoint", async () => {
@@ -29,12 +34,14 @@ test("missing Worker binding routes through DiamondSite's existing shared-engine
     const response = await askSharedAssistant({}, {
       message: "Hello",
       memory: ["prefers concise answers"],
-      mode: "intelligent"
+      mode: "intelligent",
+      githubCapabilityStatus: { workspace: "guest", configured: false, connection: "not_applicable" }
     });
     assert.equal(response.status, 200);
     assert.equal(target.url, "https://diamondsite.pages.dev/api/assistant");
     assert.equal(target.init.headers.origin, "https://diamondsite.pages.dev");
     assert.deepEqual(JSON.parse(target.init.body).memory, ["prefers concise answers"]);
+    assert.deepEqual(JSON.parse(target.init.body).githubCapabilityStatus,{workspace:"guest",configured:false,connection:"not_applicable"});
   } finally {
     globalThis.fetch = originalFetch;
   }

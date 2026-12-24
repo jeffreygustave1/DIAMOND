@@ -214,7 +214,7 @@ test("guest chat works without D1 storage", async () => {
   assert.equal(body.workspace,"guest");
 });
 
-test("chat explains permission-gated GitHub commits instead of refusing categorically", async () => {
+test("chat passes verified guest and unconfigured GitHub state to the shared assistant", async () => {
   let assistantRequest;
   const env={
     ASSISTANT:{fetch:async(_url,requestOptions)=>{
@@ -228,9 +228,48 @@ test("chat explains permission-gated GitHub commits instead of refusing categori
     data:{ownerId:"guest:test"}
   });
   assert.equal(response.status,200);
-  assert.match(assistantRequest.systemContext,/do not categorically refuse/i);
-  assert.match(assistantRequest.systemContext,/explicitly approve the commit/i);
-  assert.match(assistantRequest.systemContext,/not yet configured for this deployment/i);
+  assert.deepEqual(assistantRequest.githubCapabilityStatus,{workspace:"guest",configured:false,connection:"not_applicable"});
+  assert.match(assistantRequest.systemContext,/Guest workspace/i);
+  assert.match(assistantRequest.systemContext,/deployment integration=not configured/i);
+  assert.match(assistantRequest.systemContext,/signed-in DIAMOND members/i);
+  assert.match(assistantRequest.systemContext,/explicitly approve each commit/i);
+  assert.match(assistantRequest.systemContext,/GITHUB_CLIENT_ID/);
+});
+
+test("chat forwards the verified member GitHub connection state", async () => {
+  let assistantRequest;
+  const env={
+    DB:{
+      prepare(query){
+        return {
+          args:[],
+          bind(...args){this.args=args;return this;},
+          async run(){return {};},
+          async all(){return {results:[]};},
+          async first(){
+            if(query.includes("FROM guest_sessions"))return {owner_id:"member-1",user_id:"member-1"};
+            if(query.includes("FROM conversations"))return {id:this.args[0]};
+            if(query.includes("FROM github_connections"))return {login:"octocat"};
+            return null;
+          }
+        };
+      }
+    },
+    GITHUB_CLIENT_ID:"client",
+    GITHUB_CLIENT_SECRET:"secret",
+    GITHUB_TOKEN_ENCRYPTION_KEY:"a".repeat(64),
+    ASSISTANT:{fetch:async(_url,requestOptions)=>{
+      assistantRequest=JSON.parse(requestOptions.body);
+      return new Response(JSON.stringify({answer:"Member answer"}),{headers:{"content-type":"application/json"}});
+    }}
+  };
+  const response=await chatRequest({
+    request:request("/api/chat",JSON.stringify({message:"Can you commit code to GitHub?",history:[]})),
+    env,
+    data:{ownerId:"member-1"}
+  });
+  assert.equal(response.status,200);
+  assert.deepEqual(assistantRequest.githubCapabilityStatus,{workspace:"member",configured:true,connection:"connected"});
 });
 
 test("homepage exposes configured provider choices and persists response mode", async () => {
