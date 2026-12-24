@@ -23,29 +23,29 @@
   `;
   doc.head.appendChild(s);
  }
- async function copyText(text,doc){
+ async function copyText(text,doc,host){
   try{await doc.defaultView.navigator.clipboard.writeText(text);return true}catch{}
   const field=doc.createElement("textarea");field.value=text;field.readOnly=true;field.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
-  const last=doc.activeElement;doc.body.appendChild(field);field.select();let ok=false;try{ok=doc.execCommand("copy")===true}catch{}field.remove();last?.focus?.();return ok;
+  const last=doc.activeElement;(host||doc.body).appendChild(field);field.select();let ok=false;try{ok=doc.execCommand("copy")===true}catch{}field.remove();last?.focus?.();return ok;
  }
- function editPrompt(text,callback,status,doc,button,dialogHost){
+ function editPrompt(text,callback,status,doc,button,dialogHost,editMode){
   const dialog=doc.createElement("dialog");dialog.className="diamond-user-edit-dialog";dialog.setAttribute("aria-label","Edit your message");
   const form=doc.createElement("form");form.innerHTML='<h3>Edit your message</h3><p>Regenerate Diamond’s reply in a new branch. Your original conversation is preserved.</p><textarea aria-label="Edited message" required maxlength="32000"></textarea><p role="status" aria-live="polite"></p><div class="diamond-edit-buttons"><button type="button" data-cancel>Cancel</button><button type="submit">Regenerate</button></div>';
-  dialog.appendChild(form);(dialogHost||doc.body).appendChild(dialog);const input=form.querySelector("textarea"),notice=form.querySelector("[role=status]"),save=form.querySelector("[type=submit]"),cancel=form.querySelector("[data-cancel]");input.value=text;
+  dialog.appendChild(form);(dialogHost||doc.body).appendChild(dialog);const input=form.querySelector("textarea"),notice=form.querySelector("[role=status]"),save=form.querySelector("[type=submit]"),cancel=form.querySelector("[data-cancel]");input.value=text;if(editMode==='replace')form.querySelector('p').textContent='Regenerate this reply. The edited message and later replies in this session will be replaced.';
   cancel.onclick=()=>dialog.close();
-  dialog.addEventListener("close",()=>{dialog.remove();button?.focus?.()},{once:true});
-  form.onsubmit=async e=>{e.preventDefault();const next=input.value.trim();if(!next)return;if(next===text.trim()){notice.textContent="Make a change before regenerating.";return}save.disabled=true;cancel.disabled=true;input.disabled=true;notice.textContent="Regenerating…";try{await callback(next);dialog.close();status("Message edited in a new branch.")}catch(error){notice.textContent=String(error?.message||"Could not regenerate. Try again.").slice(0,240);save.disabled=false;cancel.disabled=false;input.disabled=false}};
+  dialog.addEventListener("close",()=>{dialog.remove();if(button?.isConnected)button.focus?.()},{once:true});
+  form.onsubmit=async e=>{e.preventDefault();const next=input.value.trim();if(!next)return;if(next===text.trim()){notice.textContent="Make a change before regenerating.";return}save.disabled=true;cancel.disabled=true;input.disabled=true;notice.textContent="Regenerating…";try{await callback(next);dialog.close();status(editMode==="replace"?"Message edited and reply regenerated.":"Message edited in a new branch.")}catch(error){notice.textContent=String(error?.message||"Could not regenerate. Try again.").slice(0,240);save.disabled=false;cancel.disabled=false;input.disabled=false}};
   dialog.showModal();input.focus();
  }
- function attach(container,{text,onEdit,onStatus,dialogHost=container}={}){
+ function attach(container,{text,onEdit,onStatus,dialogHost=container,editMode="branch"}={}){
   if(!container||mounted.has(container)||typeof text!=="string")return null;
   mounted.add(container);const doc=container.ownerDocument;style(doc);const nav=doc.createElement("div");nav.className="diamond-user-message-actions";nav.setAttribute("role","group");nav.setAttribute("aria-label","Your message actions");
   const status=value=>{try{onStatus?.(value)}catch{};announcer.textContent=value};
   const announcer=doc.createElement("span");announcer.setAttribute("role","status");announcer.setAttribute("aria-live","polite");announcer.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)";
   function action(label,icon,fn){const b=doc.createElement("button");b.type="button";b.setAttribute("aria-label",label+" your message");b.title=label+" your message";const i=doc.createElement("span");i.textContent=icon;i.setAttribute("aria-hidden","true");b.append(i,doc.createTextNode(label));b.onclick=fn;nav.appendChild(b);return b}
-  action("Copy","▣",async()=>status(await copyText(text,doc)?"Message copied.":"Clipboard unavailable; select the message to copy."));
-  const edit=action("Edit","✎",()=>{if(typeof onEdit==="function")editPrompt(text,onEdit,status,doc,edit,dialogHost)});edit.disabled=typeof onEdit!=="function";
-  action("Share","↗",async()=>{const navigator=doc.defaultView.navigator;if(typeof navigator.share==="function"){try{await navigator.share({text});status("Share completed.");return}catch(e){if(e?.name==="AbortError")return}}status(await copyText(text,doc)?"Message copied. Paste it where you want to share.":"Sharing unavailable; select the message to copy.")});
+  action("Copy","▣",async()=>status(await copyText(text,doc,dialogHost)?"Message copied.":"Clipboard unavailable; select the message to copy."));
+  const edit=action("Edit","✎",()=>{if(typeof onEdit==="function")editPrompt(text,onEdit,status,doc,edit,dialogHost,editMode)});edit.disabled=typeof onEdit!=="function";
+  action("Share","↗",async()=>{const navigator=doc.defaultView.navigator;if(typeof navigator.share==="function"){try{await navigator.share({text});status("Share completed.");return}catch(e){if(e?.name==="AbortError")return}}status(await copyText(text,doc,dialogHost)?"Message copied. Paste it where you want to share.":"Sharing unavailable; select the message to copy.")});
   nav.appendChild(announcer);container.appendChild(nav);return nav;
  }
  function hideScrollbars(element){if(!element)return;style(element.ownerDocument);element.classList.add("diamond-conversation-scroll");}

@@ -82,8 +82,8 @@ export async function onRequestPost({request,env,data}) {
     if(canPersist){
       try{
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS user_memories (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
-        const rememberMatch=message.match(/^(?:please\s+)?(?:remember|save|keep in mind|don't forget|do not forget)(?:\s+that)?[,: ]+(.{3,1800})$/i);
-        const forgetMatch=message.match(/^(?:please\s+)?(?:forget|delete|remove)\s+(?:that\s+)?memory(?:\s+about)?\s+(.{2,300})$/i);
+        const rememberMatch=body.regenerateOnly?null:message.match(/^(?:please\s+)?(?:remember|save|keep in mind|don't forget|do not forget)(?:\s+that)?[,: ]+(.{3,1800})$/i);
+        const forgetMatch=body.regenerateOnly?null:message.match(/^(?:please\s+)?(?:forget|delete|remove)\s+(?:that\s+)?memory(?:\s+about)?\s+(.{2,300})$/i);
         if(rememberMatch){
           const savedMemory=rememberMatch[1].trim();
           const existing=await env.DB.prepare("SELECT id FROM user_memories WHERE owner_id=? AND lower(content)=lower(?)").bind(ownerId,savedMemory).first();
