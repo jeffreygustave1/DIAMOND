@@ -77,16 +77,16 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
    All frames of diamondchat-original.gif; 6% radial breathing room.
    The artwork is never cropped or re-encoded. Run scripts/build_brand_logo_fit.py. */
 :root{
-  --diamondchat-logo-source-width:640;
-  --diamondchat-logo-source-height:360;
-  --diamondchat-logo-alpha-left:127;
-  --diamondchat-logo-alpha-top:16;
-  --diamondchat-logo-alpha-right:510;
-  --diamondchat-logo-alpha-bottom:350;
-  --diamondchat-logo-alpha-radius:202.410474;
-  --diamondchat-logo-fit-diameter:431;
-  --diamondchat-logo-canvas-width:148.491879%;
-  --diamondchat-logo-canvas-height:83.526682%;
+  --diamondchat-logo-source-width:320;
+  --diamondchat-logo-source-height:180;
+  --diamondchat-logo-alpha-left:72;
+  --diamondchat-logo-alpha-top:8;
+  --diamondchat-logo-alpha-right:246;
+  --diamondchat-logo-alpha-bottom:175;
+  --diamondchat-logo-alpha-radius:97.308787;
+  --diamondchat-logo-fit-diameter:208;
+  --diamondchat-logo-canvas-width:153.846154%;
+  --diamondchat-logo-canvas-height:86.538462%;
 }
 /* END GENERATED DIAMONDCHAT LOGO FIT */
 
@@ -177,3 +177,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:n
 .filters button:is(.active,:hover){color:inherit!important;border-color:currentColor!important}
 .empty-state .primary-button{color:#2d739f!important}
 @media(forced-colors:active){:where(button,input[type="button"],input[type="submit"],a.primary-button,a.button,a.btn,[data-diamond-glass-button]){forced-color-adjust:auto}}
+
+/* DIAMOND disclosures stay functional without decorative arrow glyphs.
+   Do not hide directional controls (Back, Forward, media or carousel arrows).
+   Keep native details and single-select semantics, focus and keyboard use. */
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::marker{content:""}
+select:not([multiple]):is(:not([size]),[size="1"]){appearance:none;-webkit-appearance:none;-moz-appearance:none}
+:where([data-diamond-disclosure-chevron],.dropdown-chevron,.disclosure-chevron,.dropdown-arrow,.disclosure-arrow,.select-chevron,.select-arrow,.workspace-switcher > .chevron){display:none!important}

@@ -1,6 +1,7 @@
 /* Optional member voice-note pilot. No audio is captured or uploaded by default. */
 (function(){
 "use strict";
+function install(){
 const $=id=>document.getElementById(id),button=$("diamondAudioNote"),status=$("diamondVoiceStatus"),prompt=$("prompt");
 if(!button||!status||!prompt)return;
 const support=!!(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder&&window.AudioContext&&window.OfflineAudioContext);
@@ -10,9 +11,9 @@ function reset(){
  epoch++;if(timer!==null)clearTimeout(timer);timer=null;if(rec){rec.onstop=null;try{if(rec.state!=="inactive")rec.stop()}catch{}rec=null}
  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(upload){upload.abort();upload=null}
  if(uri){URL.revokeObjectURL(uri);uri=null}blob=null;if(panel){panel.remove();panel=null}
- button.textContent=ready?"Record voice note":"Audio note unavailable";button.setAttribute("aria-pressed","false");button.disabled=!ready;button.hidden=!ready;
+ button.textContent=ready?"Record voice note":"Audio note unavailable";button.setAttribute("aria-pressed","false");button.disabled=!ready;button.hidden=!ready;button.hidden=!ready;
 }
-async function refresh(member=false){ready=false;reset();if(!member||!support)return;const id=epoch;try{const res=await fetch("/api/audio-note",{credentials:"same-origin",cache:"no-store"}),data=await res.json();if(id!==epoch)return;ready=res.ok&&data.available===true;button.disabled=!ready;button.textContent=ready?"Record voice note":"Audio note unavailable";button.title=ready?"Record and review a short voice note before transcription":"Voice notes unavailable; use voice typing";}catch{}}
+async function refresh(member=false){ready=false;reset();if(!member||!support)return;const id=epoch;try{const res=await fetch("/api/audio-note",{credentials:"same-origin",cache:"no-store"}),data=await res.json();if(id!==epoch)return;ready=res.ok&&data.available===true;button.disabled=!ready;button.hidden=!ready;button.textContent=ready?"Record voice note":"Audio note unavailable";button.title=ready?"Record and review a short voice note before transcription":"Voice notes unavailable; use voice typing";}catch{}}
 function preview(){
  if(!blob?.size){reset();note("No voice note was captured.");return}
  panel=document.createElement("div");panel.setAttribute("role","group");panel.setAttribute("aria-label","Review voice note");
@@ -49,5 +50,7 @@ button.onclick=async()=>{
 };
 document.addEventListener("visibilitychange",()=>{if(document.hidden)reset()});window.addEventListener("pagehide",reset);window.DiamondAudioNote=Object.freeze({refresh,reset});
 for(const id of ["diamondMic","diamondTalk","diamondWakeButton"])$(id)?.addEventListener("click",reset,true);
-refresh(false);
+refresh(typeof authenticated!=="undefined"&&authenticated===true&&watchdogMemberVerified===true);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",install,{once:true});else install();
 })();
