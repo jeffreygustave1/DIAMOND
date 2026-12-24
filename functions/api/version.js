@@ -1,6 +1,6 @@
 import {getSharedAssistantHealth} from "../_shared-assistant.js";
 
-const RELEASE = "2026.12.24.3";
+const RELEASE = "2026.12.24.4";
 const CONTROL_ASSET = "https://diamondchat.pages.dev/diamond-ai-controls.js";
 
 export async function onRequestGet({ env }) {

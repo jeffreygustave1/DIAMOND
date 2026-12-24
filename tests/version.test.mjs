@@ -12,7 +12,7 @@ test("version endpoint uses the shared DiamondSite engine when the local binding
     const response = await onRequestGet({ env: {} });
     assert.equal(response.status, 200);
     const body = await response.json();
-    assert.equal(body.release, "2026.12.24.3");
+    assert.equal(body.release, "2026.12.24.4");
     assert.equal(body.routing, "shared-gateway");
     assert.equal(body.engineVersion, "2026.12.23.1");
   } finally {

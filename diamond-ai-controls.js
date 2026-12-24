@@ -81,10 +81,18 @@
       const mode = catalog.get(button.dataset.mode || button.dataset.aiMode);
       if (!mode) continue;
       const title = button.querySelector("strong");
-      if (title) { if (title.textContent !== mode.label) title.textContent = mode.label; }
+      if (title) {
+        const labelNode = [...title.childNodes].find(node => node.nodeType === 3 && node.nodeValue.trim());
+        if (labelNode && labelNode.nodeValue.trim() !== mode.label) labelNode.nodeValue = mode.label;
+        else if (!title.childNodes.length) title.textContent = mode.label;
+      }
       else if (button.firstChild?.nodeType === 3 && button.firstChild.nodeValue.trim() !== mode.label) button.firstChild.nodeValue = mode.label;
       const detail = button.querySelector("small");
-      if (detail && detail.textContent !== mode.description) detail.textContent = mode.description;
+      if (detail) {
+        const detailNode = [...detail.childNodes].find(node => node.nodeType === 3 && node.nodeValue.trim());
+        if (detailNode && detailNode.nodeValue.trim() !== mode.description) detailNode.nodeValue = mode.description;
+        else if (!detail.childNodes.length) detail.textContent = mode.description;
+      }
     }
     const currentSite = document.getElementById("aiModeCurrentLabel");
     const selectedSite = document.querySelector("#aiModeMenu [aria-checked='true']");
@@ -93,7 +101,7 @@
     const currentChat = document.getElementById("modeButton");
     if (currentChat) {
       let selected = "auto";
-      try { selected = localStorage.getItem("dc-response-mode") || "auto"; } catch {}
+      try { selected = currentChat.dataset.selectedMode || localStorage.getItem("dc-response-mode") || "auto"; } catch {}
       const mode = catalog.get(selected);
       if (mode && currentChat.firstChild?.nodeType === 3) {
         const label = mode.label + " ";
