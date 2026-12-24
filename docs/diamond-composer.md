@@ -22,3 +22,21 @@ const composer=DiamondComposer.mount({
 });
 ```
 Call composer.refreshAccess() after verified identity change; server independently authorizes actual request modes. Do not treat public embed visitors as members based on browser storage. Optional allowModes/allowVoice/allowScreen false omit unsupported controls (Support variants should omit personal modes and screen). Server voice notes remain hidden until a separate approved service is enabled. Host calls composer.setScreenState({active,live}) after actual permission/capture state changes; mount never requests mic or screen on its own. For spoken replies capture composer.captureReply() before sending and call composer.speakReply(answer,token) only for matching current reply. composer.reset() stops voice and clears menu on workspace/conversation change. Host status and draft text not automatically transmitted; onSend called only by explicit keyboard submit. For old canonical IDs use ids mapping and optional render(container,{ids}) before host captures DOM. Both use stable no-store hosted source; do not vendor/copy or hardcode version-pinned code; version 1 API stays compatible and future shared improvements propagate automatically. No cross-origin credentials, attachment upload, native call, or premium activation in this module.
+
+   
+## Ordinary product message composers (not AI)
+For a product chat, retain its existing attachment + on the left and editor in the center, and mount the animated product Diamond options at the right. No AI capabilities are implied. Examples: Emoji, Stickers, GIF, Gifts are host action IDs only, not implementations or automatic purchases.
+```js
+const controls=DiamondComposer.mount({
+ container:document.getElementById("messageOptions"),
+ draft:document.getElementById("messageEditor"),
+ idPrefix:"loungeChat",variant:"host-actions",
+ brandLogo:"/diamond.gif", // actual official same-origin product animation
+ menuLabel:"Open message options",
+ actions:[{id:"emoji",label:"Emoji"},{id:"stickers",label:"Stickers"},{id:"gif",label:"GIF"},{id:"gifts",label:"Gifts"}],
+ isActionAllowed:id=>hostCanUse(id)===true,
+ onAction:id=>openExistingHostPicker(id),
+ keyboardSend:false // host already owns keyboard-to-send, no duplicate handler
+});
+```
+If this is a new composer and host does not have keyboard logic, omit keyboardSend:false and provide onSend and canSend. The component disables unavailable entries; call refreshActions() after permissions change. It never creates an emoji/sticker/GIF/gift service, invokes payment, sends a message, or grants entitlement on selection; the host callback opens its existing UI and enforces actual permissions server-side. Labels and descriptions are inserted as text, action identifiers are validated, and unapproved brand URLs fail safely to the canonical logo; use a genuine same-origin HTTPS GIF/brand endpoint or supported DIAMOND origin. Product art is contained in its own slot; Chat's optical crop does not apply. Do not mount this component on search bars, checkout fields, or unrelated form inputs. Only real message composers use this standard.
