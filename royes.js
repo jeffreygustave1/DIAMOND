@@ -121,13 +121,13 @@ window.DiamondRoyes=(()=>{
     const picker=$("royesCharacter"),status=$("royesCharacterStatus");if(pc||callStarting){picker.value=profile.character;status.textContent="End the current call before switching characters.";return}
     if(character===profile.character||picker.disabled)return;
     picker.disabled=true;await prefChain.catch(()=>{});if(!hasRoyes()||!$("royesPanel"))return;
-    const generation=++profileGeneration;status.textContent="Switching your assistant…";
+    const generation=++profileGeneration;verifiedProfile=false;callbacks.wakeChanged?.();status.textContent="Switching your assistant…";
     try{
       const result=await api("/api/royes/profile",{action:"character",character});
       if(generation!==profileGeneration||!hasRoyes())return;
       voiceStatus=result.voice||{};verifiedProfile=true;applyProfile(result.profile,true);callbacks.characterChanged?.(profile.character);status.textContent="Your selected character is saved.";
       await refreshProfile();
-    }catch(error){if(generation===profileGeneration&&hasRoyes()){picker.value=profile.character;status.textContent=error.message}}
+    }catch(error){if(generation===profileGeneration&&hasRoyes()){picker.value=profile.character;status.textContent=error.message;void refreshProfile()}}
     finally{if(generation===profileGeneration&&hasRoyes())picker.disabled=false}
   }
   async function refreshProfile(){if(!hasRoyes()||!$("royesPanel"))return;const generation=profileGeneration;try{const result=await api("/api/royes/profile");if(!hasRoyes()||!$("royesPanel")||profileGeneration!==generation)return;if((pc||callStarting)&&result.profile?.character&&result.profile.character!==profile.character)await hangup("Selected character changed; start a new call.");verifiedProfile=true;voiceStatus=result.voice||{};applyProfile(result.profile,true);if(pc&&!callReady())void hangup("The selected voice profile is no longer verified.");$("royesEnrollVoice").disabled=!voiceStatus.enrollmentAvailable;$("royesVoice").disabled=!membership.voice;$("royesVoiceStatus").textContent=voiceStatus.personalAvailable?"Your consented personal voice is verified.":voiceStatus.defaultAvailable?"The selected character’s consented default voice is available.":"The default founder voice and personal enrollment require a verified provider.";}catch(error){verifiedProfile=false;callbacks.wakeChanged?.();if($("royesProfileStatus"))$("royesProfileStatus").textContent=error.message}}
