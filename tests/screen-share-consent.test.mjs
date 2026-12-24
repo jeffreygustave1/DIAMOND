@@ -4,16 +4,16 @@ import { readFile } from "node:fs/promises";
 
 test("screen sharing requires an explicit user-activated getDisplayMedia call", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const menu = html.match(/<div class="send-menu" id="sendMenu" hidden>([\s\S]*?)<\/div>/);
-  assert.ok(menu);
-  assert.equal([...menu[1].matchAll(/<button\b/g)].length, 2);
+  const menu = await readFile(new URL("../diamond-composer.js",import.meta.url),"utf8");
+  assert.match(html,/selected:"sendSelectedTab"/);assert.match(html,/live:"sendLiveScreen"/);assert.match(html,/stopScreen:"diamondStopScreen"/);
+  assert.match(menu,/onScreenShare\("selected"\)/);assert.match(menu,/onScreenShare\("live"\)/);
   assert.match(html, /id="plusScreen" aria-pressed="false"/);
   assert.match(html, /async function startScreenShare\(mode="selected"\)/);
   assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:\{ideal:8,max:12\},displaySurface:"browser"\},audio:false,preferCurrentTab:true,selfBrowserSurface:"include",surfaceSwitching:"exclude"\}\)/);
-  assert.match(html, /id="sendLiveScreen"/);
+  assert.match(html, /live:"sendLiveScreen"/);
   assert.match(html, /preferCurrentTab:true,selfBrowserSurface:"include"/);
   assert.match(html, /surface!=="browser"/);
-  assert.match(html, /if\(liveScreenMode\)\{stopScreenShare\(\);return\}/);
+  assert.match(menu, /if\(screen.active\)onStopScreenShare\(\)/);
   assert.match(html, /Screen sharing was not allowed\. Nothing was captured\./);
 });
 

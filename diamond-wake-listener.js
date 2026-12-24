@@ -2,6 +2,13 @@
 "use strict";
 let installPrompt=null;root.addEventListener?.("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event});root.addEventListener?.("appinstalled",()=>{installPrompt=null});
 function installedApp(){return root.navigator?.standalone===true||["standalone","window-controls-overlay"].some(mode=>root.matchMedia?.("(display-mode: "+mode+")").matches)}
+function desktopBrowser(nav=root.navigator||{},match=root.matchMedia?.bind(root)){
+ if(typeof match!=="function")return false;
+ const ua=String(nav.userAgent||""),platform=String(nav.platform||"");
+ if(nav.userAgentData?.mobile===true||/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|Windows Phone/i.test(ua)||Number(nav.maxTouchPoints||0)>1)return false;
+ if(!/(Windows NT|Macintosh|X11|CrOS|Linux x86_64)/i.test(ua+" "+platform))return false;
+ try{return match("(hover: hover) and (pointer: fine)").matches===true&&!match("(pointer: coarse)").matches}catch{return false}
+}
 function installInstructions(){const nav=root.navigator||{};const ios=/iPhone|iPad|iPod/i.test(nav.userAgent||"")||(/Mac/.test(nav.platform||"")&&nav.maxTouchPoints>1);return ios?"Add DIAMOND as an app: in Safari, tap Share, choose Add to Home Screen, enable Open as Web App if offered, then tap Add. Open it from your Home Screen.":"Add DIAMOND as an app: use your browser’s Install app or Add to Home screen menu if offered, then open DiamondChat from your apps. If unavailable, use a browser that supports installing web apps."}
 async function offerInstall(note){note(installInstructions());const prompt=installPrompt;if(!prompt)return;installPrompt=null;try{await prompt.prompt();const choice=await prompt.userChoice;if(choice?.outcome==="accepted")note("DIAMOND app added. Open it from your apps to enable voice listening.")}catch{note(installInstructions())}}
 function normalizedName(value){return String(value||'').trim().replace(/ +/g,' ')}
@@ -13,19 +20,20 @@ function parseWake(text,armed=false,name='Diamond'){
  if(prefix){const command=value.slice(prefix[0].length).trim();return {wake:true,command};}
  return armed?{wake:false,command:value}:null;
 }
-function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasVerifiedPremium=()=>false,onPicker=()=>{},onPickerVisibility=()=>{},onClosePicker=()=>{},readPreference=async key=>{const digest=await root.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));const scoped="dc-wake-name:"+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");return {value:root.localStorage.getItem(scoped),save:value=>root.localStorage.setItem(scoped,value)}},isInstalled=installedApp,install=offerInstall,onFlash=()=>{},clearFlash=()=>{},doc= root.document,Recognition=root.SpeechRecognition||root.webkitSpeechRecognition,confirm=message=>root.confirm(message),schedule=(fn,ms)=>root.setTimeout(fn,ms),cancel=id=>root.clearTimeout(id)}){
+function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasVerifiedPremium=()=>false,onPicker=()=>{},onPickerVisibility=()=>{},onClosePicker=()=>{},readPreference=async key=>{const digest=await root.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));const scoped="dc-wake-name:"+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");return {value:root.localStorage.getItem(scoped),save:value=>root.localStorage.setItem(scoped,value)}},isInstalled=installedApp,isDesktop=desktopBrowser,install=offerInstall,onFlash=()=>{},clearFlash=()=>{},doc= root.document,Recognition=root.SpeechRecognition||root.webkitSpeechRecognition,confirm=message=>root.confirm(message),schedule=(fn,ms)=>root.setTimeout(fn,ms),cancel=id=>root.clearTimeout(id)}){
  let active=null,armed=false,timer=null,alias="Diamond",memberKey="",preference=null,preferenceEpoch=0,selectionVersion=0,premiumVerified=false,hold=null,holdStart=null,suppressClick=false;
- function premiumAvailable(){return isInstalled()&&isMember()&&hasVerifiedPremium()===true}
+ function environmentAllowed(){return isInstalled()||isDesktop()}
+ function premiumAvailable(){return environmentAllowed()&&isMember()&&hasVerifiedPremium()===true}
  function premiumNames(){return premiumAvailable()?["ROYES","ROYCE"]:[]}
  function listeningNote(){return `Listening for “${alias}”, “Hey ${alias}”, or “Okay ${alias}”. Tap to stop.`}
  function currentIdentity(){return isMember()?String(getMemberKey()||""):""}
  function setAlias(value){if(!premiumAvailable()||currentIdentity()!==memberKey)return "Wake-name choices require verified Premium access.";const selected=allowedName(value,premiumAvailable());if(!selected)return "Choose an available wake name.";stop("Wake name set to "+selected+". Tap the diamond to listen.");alias=selected;selectionVersion++;try{preference?.save(alias)}catch{}return ""}
- function openPicker(){if(!isInstalled()){note(installInstructions());return}if(!premiumAvailable())return;if(active)stop("Listening stopped. Choose a wake name.");onPicker({current:alias,premium:premiumNames(),save:setAlias})}
+ function openPicker(){if(!environmentAllowed()){note(installInstructions());return}if(!premiumAvailable())return;if(active)stop("Listening stopped. Choose a wake name.");onPicker({current:alias,premium:premiumNames(),save:setAlias})}
  function clearHold(){if(hold!==null){cancel(hold);hold=null}holdStart=null}
  button.addEventListener("pointerdown",event=>{if(event.button!==undefined&&event.button!==0)return;clearHold();suppressClick=false;holdStart={x:event.clientX,y:event.clientY};hold=schedule(()=>{hold=null;suppressClick=true;openPicker()},550)});
  button.addEventListener("pointermove",event=>{if(holdStart&&Math.hypot(event.clientX-holdStart.x,event.clientY-holdStart.y)>12)clearHold()});
  for(const name of ["pointerup","pointercancel","pointerleave"])button.addEventListener(name,clearHold);
- button.addEventListener("contextmenu",event=>{event.preventDefault();clearHold();if(!suppressClick){suppressClick=true;openPicker()}});
+ button.addEventListener("contextmenu",event=>{clearHold();if(!premiumAvailable())return;event.preventDefault();if(!suppressClick){suppressClick=true;openPicker()}});
  function note(text){status.textContent=text}
  function resetArmed(){armed=false;if(timer!==null){cancel(timer);timer=null}}
  function idle(text="Tap the diamond to listen."){
@@ -37,9 +45,9 @@ function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasV
    if(!keepFlash)clearFlash();idle(message);
  }
  function sync(){
-   const available=isInstalled()&&isMember(),eligible=premiumAvailable();onPickerVisibility(eligible);const key=available?currentIdentity():"";
+   const available=environmentAllowed()&&isMember(),eligible=premiumAvailable();onPickerVisibility(eligible);const key=available?currentIdentity():"";
    if(key!==memberKey||!available||premiumVerified!==eligible){if(active)stop();clearHold();onClosePicker();if(key===memberKey&&premiumVerified&&!eligible){try{preference?.save("Diamond")}catch{}}alias="Diamond";preference=null;memberKey=key;premiumVerified=eligible;const epoch=++preferenceEpoch,selection=selectionVersion;if(key&&eligible)Promise.resolve().then(()=>readPreference(key)).then(record=>{if(epoch!==preferenceEpoch||key!==currentIdentity()||!premiumAvailable())return;preference=record;if(selectionVersion!==selection){try{preference?.save(alias)}catch{}return}const saved=allowedName(record?.value,premiumAvailable());if(saved&&saved!==alias){if(active)stop();alias=saved;note("Wake name: "+alias+". Tap the diamond to listen.")}}).catch(()=>{});}
-   if(!isInstalled()){stop("Add DIAMOND as an app to enable voice listening.");return}
+   if(!environmentAllowed()){stop("Add DIAMOND as an app on this device to enable voice listening.");return}
    if(!isMember()){stop("Sign in to use the voice wake listener.");return}
    if(!allowedName(alias,premiumAvailable())){if(active)stop();alias="Diamond";onClosePicker();try{preference?.save(alias)}catch{}}
    if(!active)idle(Recognition?(eligible?"Wake name: "+alias+". Tap to listen; hold or right-click to choose a name.":"Tap the diamond to listen for Diamond."):"Voice recognition is unavailable here. Type your message.");
@@ -47,7 +55,7 @@ function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasV
  button.addEventListener("click",event=>{
    if(suppressClick){suppressClick=false;event?.preventDefault?.();return}
    if(active){stop();return}
-   if(!isInstalled()){install(note);return}
+   if(!environmentAllowed()){install(note);return}
    if(!isMember()){sync();onSignIn?.();return}
    if(doc.hidden){note("Open this page to listen.");return}
    if(!Recognition){note("Voice recognition is unavailable here. Type your message.");return}
@@ -55,9 +63,9 @@ function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasV
    let recorder;
    try{
      recorder=new Recognition();active=recorder;recorder.continuous=true;recorder.interimResults=false;recorder.lang=root.navigator?.language||"en-US";
-     recorder.onstart=()=>{if(active!==recorder)return;if(!isInstalled()||!isMember()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumAvailable())){stop();return}onFlash();button.setAttribute("aria-pressed","true");button.classList.add("diamond-wake-active");note(listeningNote())};
+     recorder.onstart=()=>{if(active!==recorder)return;if(!environmentAllowed()||!isMember()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumAvailable())){stop();return}onFlash();button.setAttribute("aria-pressed","true");button.classList.add("diamond-wake-active");note(listeningNote())};
      recorder.onresult=event=>{
-       if(active!==recorder||!isMember()||!isInstalled()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumAvailable())){stop();return}
+       if(active!==recorder||!isMember()||!environmentAllowed()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumAvailable())){stop();return}
        for(let i=event.resultIndex;i<event.results.length;i++){
          const result=event.results[i];if(!result.isFinal)continue;
          const parsed=parseWake(result[0]?.transcript,armed,alias);if(!parsed)continue;
@@ -76,5 +84,5 @@ function mount({button,status,isMember,onSignIn,onDraft,getMemberKey=()=>"",hasV
  root.addEventListener?.("pagehide",()=>{if(active)stop()});
  sync();return {stop,sync,openPicker,get active(){return !!active}};
 }
-root.DiamondWakeListener={mount,parseWake,validName,allowedName,installedApp,installInstructions};
+root.DiamondWakeListener={mount,parseWake,validName,allowedName,installedApp,desktopBrowser,installInstructions};
 })(globalThis);

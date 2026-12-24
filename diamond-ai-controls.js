@@ -6,7 +6,7 @@
   css.textContent = `
     #sendMenu,.screen-share-menu{width:270px!important;min-width:270px!important;padding:7px!important;border:1px solid rgba(213,185,139,.38)!important;border-radius:16px!important;background:rgba(35,32,29,.98)!important;box-shadow:0 14px 42px #000b!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important}
     #sendMenu button,.screen-share-menu button{display:flex!important;align-items:flex-start!important;gap:11px!important;width:100%!important;padding:11px 10px!important;border:0!important;border-radius:10px!important;background:transparent!important;color:#eee5da!important;text-align:left!important;box-shadow:none!important;font:inherit!important;white-space:normal!important}
-    #sendMenu button:hover,.screen-share-menu button:hover{background:rgba(255,255,255,.07)!important}
+    #sendMenu button[hidden],.screen-share-menu button[hidden]{display:none!important}\n    #sendMenu button:hover,.screen-share-menu button:hover{background:rgba(255,255,255,.07)!important}
     #sendMenu button+button,.screen-share-menu button+button{border-top:0!important}
     #sendMenu strong,.screen-share-menu strong{display:block!important;font-size:12px!important;font-weight:650!important}
     #sendMenu small,.screen-share-menu small{display:block!important;margin-top:3px!important;color:#a99d8f!important;font-size:10px!important;line-height:1.4!important}
@@ -46,7 +46,7 @@
         image.dataset.diamondControls = "true";
         button.replaceChildren(image);
       }
-      const label = isLive ? "End live" : isActive ? "End screen sharing" : "Open screen-sharing options";
+      const label = button.dataset.diamondOptions==="true" ? (isActive?"Open Diamond options; screen sharing active":"Open Diamond options") : isLive ? "End live" : isActive ? "End screen sharing" : "Open screen-sharing options";
       button.setAttribute("aria-label", label);
       button.title = label;
     }

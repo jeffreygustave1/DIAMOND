@@ -7,6 +7,7 @@ export async function onRequestGet({ env }) {
   const health = await getSharedAssistantHealth(env);
   return Response.json({
     product: "DiamondChat",
+    assistantName: "Diamond",
     release: RELEASE,
     sharedUiRelease: RELEASE,
     engineVersion: health.version,

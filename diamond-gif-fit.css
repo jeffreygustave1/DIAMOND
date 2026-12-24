@@ -77,16 +77,16 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
    All frames of diamondchat-original.gif; 6% radial breathing room.
    The artwork is never cropped or re-encoded. Run scripts/build_brand_logo_fit.py. */
 :root{
-  --diamondchat-logo-source-width:640;
-  --diamondchat-logo-source-height:360;
-  --diamondchat-logo-alpha-left:127;
-  --diamondchat-logo-alpha-top:16;
-  --diamondchat-logo-alpha-right:510;
-  --diamondchat-logo-alpha-bottom:350;
-  --diamondchat-logo-alpha-radius:202.410474;
-  --diamondchat-logo-fit-diameter:431;
-  --diamondchat-logo-canvas-width:148.491879%;
-  --diamondchat-logo-canvas-height:83.526682%;
+  --diamondchat-logo-source-width:320;
+  --diamondchat-logo-source-height:180;
+  --diamondchat-logo-alpha-left:72;
+  --diamondchat-logo-alpha-top:8;
+  --diamondchat-logo-alpha-right:246;
+  --diamondchat-logo-alpha-bottom:175;
+  --diamondchat-logo-alpha-radius:97.308787;
+  --diamondchat-logo-fit-diameter:208;
+  --diamondchat-logo-canvas-width:153.846154%;
+  --diamondchat-logo-canvas-height:86.538462%;
 }
 /* END GENERATED DIAMONDCHAT LOGO FIT */
 
@@ -121,3 +121,68 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
   -webkit-filter:none!important;
   pointer-events:none!important;
 }
+
+/* Optical baseline for adjacent product wordmarks. Shift only the text,
+   not the logo or the parent controls. Existing transforms remain intact. */
+:root{--diamond-wordmark-offset:clamp(2px,.16em,4px)}
+:is([data-diamond-wordmark],.header-brand > .brand-wordmark,.brand-lockup:has(> .brand-gem-image) > span,.brand:has(> img.gem) > span,.ai-brand:has(> .ai-spark) > span,.brand:has(> .brand-gem-clip) > span:last-child,.brand:has(> .mark > .official-diamond) > div:last-child,.dl-ai-assistant-header:has(> .dl-ai-assistant-gem-close) > div:last-child){
+  translate:0 var(--diamond-wordmark-offset);
+}
+
+/* DIAMOND product baseline: keep all scrolling functional while hiding the
+   scrollbar chrome. Future DIAMOND apps should import this shared stylesheet;
+   never apply these rules to third-party pages or change overflow behavior. */
+html,body,* { scrollbar-width:none; }
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:none; width:0; height:0; }
+
+/* Shared DIAMOND glass typography. This is a light-catching edge and a
+   shallow shadow behind the existing ink, never a transparent glyph fill.
+   Foreground colors, font sizing, contrast and app-specific themes stay
+   under each product's control. Future products inherit on import. */
+:root{
+  --diamond-glass-text-highlight:color-mix(in srgb,currentColor 20%,transparent);
+  --diamond-glass-text-depth:rgb(0 0 0 / 18%);
+  --diamond-glass-text-shadow:0 -.35px 0 var(--diamond-glass-text-highlight),0 .9px 1.2px var(--diamond-glass-text-depth);
+}
+:where(html[data-theme="light"],html[data-theme="white"],html[data-theme="day"],html[data-color-theme="light"]){--diamond-glass-text-depth:rgb(0 0 0 / 12%)}
+:where(body,h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,caption,th,td,label,summary,strong,b,em,small,legend,[data-diamond-wordmark]){text-shadow:var(--diamond-glass-text-shadow)}
+/* Exclude editable surfaces, placeholder text, logos and standalone icons.
+   SVG/IMG colors and transparent GIFs are never restyled. */
+:where(input,textarea,select,option,[contenteditable="true"],[role="textbox"],[aria-hidden="true"],svg,img,canvas,.avatar,.icon,.glyph,.gem,.app-logo,.brand-gem-clip,.lux-crystal,.mark,.diamond-image-full){text-shadow:none}
+:where(input,textarea)::placeholder{text-shadow:none}
+@media (forced-colors:active){:where(body,h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,caption,th,td,label,summary,strong,b,em,small,legend,[data-diamond-wordmark]){text-shadow:none}}
+
+/* Shared DIAMOND glass controls. Surfaces stay transparent, not gray or
+   opaque. Avoid restyling menu rows, standalone icons, switches, provider
+   branding and danger/warning controls, whose original affordances matter. */
+:root{
+  --diamond-glass-button-surface:linear-gradient(155deg,rgb(255 255 255 / 5%),transparent 65%);
+  --diamond-glass-button-hover:linear-gradient(155deg,rgb(216 183 126 / 12%),rgb(216 183 126 / 3%));
+  --diamond-glass-button-selected:linear-gradient(155deg,rgb(216 183 126 / 20%),rgb(216 183 126 / 5%));
+  --diamond-glass-button-edge:inset 0 0 0 1px color-mix(in srgb,currentColor 26%,transparent);
+}
+:where(html[data-theme="light"],html[data-theme="white"],html[data-theme="day"],html[data-color-theme="light"]){
+  --diamond-glass-button-surface:linear-gradient(155deg,rgb(255 255 255 / 22%),transparent 65%);
+}
+:is(button,input[type="button"],input[type="submit"],a.primary-button,a.button,a.btn,[data-diamond-glass-button]):not(:is([data-diamond-glass-optout],[role="switch"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="tab"],[aria-pressed],.provider-grid button,.account-provider-row button,.oauth-provider,.google-button,.apple-button,.danger,.destructive,.warning,.error,[class*="danger"],[class*="destructive"],[class*="warning"],[class*="hangup"],[class*="hang-up"],[class*="end-call"],.nav button,.history button,.send-menu button,.plus-menu button,.mode-menu button,[data-diamondchat-logo-slot],.gem,.icon-button,.text-button,.sidebar-hide,.diamond-wake-button,button:has(>svg:only-child),button:has(>img:only-child),.browser-menu button,.browser-tab-context button,[role="menu"] button,.menu button,.crawler-tools button,button[id*="hangup" i],button[id*="hang-up" i],button[id*="endcall" i],button[id*="end-call" i],button[id*="delete" i],button[id*="signout" i],button[class*="oauth" i],button[class*="google" i],button[class*="apple" i])){
+  background-color:transparent!important;
+  background-image:var(--diamond-glass-button-surface)!important;
+  box-shadow:var(--diamond-glass-button-edge)!important;
+}
+:is(button,input[type="button"],input[type="submit"],a.primary-button,a.button,a.btn,[data-diamond-glass-button]):not(:is([data-diamond-glass-optout],[role="switch"],[role^="menuitem"],[role="tab"],[aria-pressed],.provider-grid button,.account-provider-row button,.oauth-provider,.google-button,.apple-button,.danger,.destructive,.warning,.error,[class*="danger"],[class*="destructive"],[class*="warning"],[class*="hangup"],[class*="hang-up"],[class*="end-call"],.nav button,.history button,.send-menu button,.plus-menu button,.mode-menu button,[data-diamondchat-logo-slot],.gem,.icon-button,.text-button,.sidebar-hide,.diamond-wake-button,button:has(>svg:only-child),button:has(>img:only-child),.browser-menu button,.browser-tab-context button,[role="menu"] button,.menu button,.crawler-tools button,button[id*="hangup" i],button[id*="hang-up" i],button[id*="endcall" i],button[id*="end-call" i],button[id*="delete" i],button[id*="signout" i],button[class*="oauth" i],button[class*="google" i],button[class*="apple" i])):is(:hover,:focus-visible):not(:disabled,[aria-disabled="true"]){background-image:var(--diamond-glass-button-hover)!important}
+:is(button,a.primary-button,a.button,a.btn,[data-diamond-glass-button]):not(:is([data-diamond-glass-optout],[role="switch"],[role^="menuitem"],[role="tab"],[aria-pressed],.provider-grid button,.account-provider-row button,.danger,.destructive,.warning,.error,[class*="danger"],[class*="destructive"],[class*="warning"],[class*="hangup"],[class*="hang-up"],[class*="end-call"],.nav button,.history button,.send-menu button,.plus-menu button,.mode-menu button,[data-diamondchat-logo-slot],.gem,.icon-button,.text-button,.sidebar-hide,.diamond-wake-button,button:has(>svg:only-child),button:has(>img:only-child),.browser-menu button,.browser-tab-context button,[role="menu"] button,.menu button,.crawler-tools button,button[id*="hangup" i],button[id*="hang-up" i],button[id*="endcall" i],button[id*="end-call" i],button[id*="delete" i],button[id*="signout" i],button[class*="oauth" i],button[class*="google" i],button[class*="apple" i])):is(.active,.selected,[aria-selected="true"],[aria-expanded="true"]){background-image:var(--diamond-glass-button-selected)!important}
+:where(button,input[type="button"],input[type="submit"],a.primary-button,a.button,a.btn,[data-diamond-glass-button]):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+/* Existing solid-fill foregrounds which need contrast after conversion. */
+:where(.auth-actions) button:not(.secondary,.danger,.destructive,[data-diamond-glass-optout]){color:var(--text,inherit)!important}
+.filters button:is(.active,:hover){color:inherit!important;border-color:currentColor!important}
+.empty-state .primary-button{color:#2d739f!important}
+@media(forced-colors:active){:where(button,input[type="button"],input[type="submit"],a.primary-button,a.button,a.btn,[data-diamond-glass-button]){forced-color-adjust:auto}}
+
+/* DIAMOND disclosures stay functional without decorative arrow glyphs.
+   Do not hide directional controls (Back, Forward, media or carousel arrows).
+   Keep native details and single-select semantics, focus and keyboard use. */
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::marker{content:""}
+select:not([multiple]):is(:not([size]),[size="1"]){appearance:none;-webkit-appearance:none;-moz-appearance:none}
+:where([data-diamond-disclosure-chevron],.dropdown-chevron,.disclosure-chevron,.dropdown-arrow,.disclosure-arrow,.select-chevron,.select-arrow,.workspace-switcher > .chevron){display:none!important}

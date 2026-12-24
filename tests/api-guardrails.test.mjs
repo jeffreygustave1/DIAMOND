@@ -320,9 +320,9 @@ test("homepage exposes provider choices, defaults to Auto and locks guest modes"
   assert.match(html,/googleSignIn/);
   assert.match(html,/appleSignIn/);
   assert.match(html,/phoneSignIn/);
-  assert.match(html,/dc-response-mode/);
+  assert.match(html,/DiamondComposer\.mount/);
   assert.match(html,/let selectedResponseMode="auto"/);
-  assert.match(html,/data-member-mode type="button" disabled aria-disabled="true"/);
+  assert.match(html,/isMember:\(\)=>authenticated&&watchdogMemberVerified/);
   assert.match(html,/refreshModeAccess\(\)/);
   assert.match(html,/responseMode:selectedResponseMode/);
   assert.match(html,/pointerdown/);
