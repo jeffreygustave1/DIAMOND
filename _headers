@@ -37,6 +37,14 @@
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Access-Control-Allow-Origin: *
 
+/diamond-browser-intents.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Access-Control-Allow-Origin: *
+
+/diamond-message-renderer.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Access-Control-Allow-Origin: *
+
 /diamond-support-widget.js
   Cache-Control: no-store
   Access-Control-Allow-Origin: *

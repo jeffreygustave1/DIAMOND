@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.24.12";
+const ENGINE_VERSION = "2026.12.24.15";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -246,6 +246,29 @@ function githubCapabilityAnswer(message, status) {
   return "I can help with GitHub code changes through the GitHub coding agent, but this account is not connected yet. " + connectPath + approval;
 }
 
+// Public, source-verified Lounge navigation help. Only the Lounge Worker can
+// supply the internal host marker; never select this path from user text.
+function loungeScreenShareHelp(request,body,message,mode,images,screenPermission){
+  if(mode!=="auto"||images.length||screenPermission)return "";
+  const url=new URL(request.url),context=typeof body?.systemContext==="string"?body.systemContext:"";
+  if(url.hostname!=="diamond-core-internal"||url.pathname!=="/ask"||request.headers.get("x-diamond-host-context")!=="diamond-lounge")return "";
+  if(!context.startsWith("You are DIAMOND, the original general-purpose DiamondChat assistant, embedded in Diamond Lounge.")&&!context.startsWith("You are DIAMOND, the original DiamondChat assistant embedded in Diamond Lounge, providing helpful support when asked."))return "";
+  const question=message.trim().toLowerCase().replace(/\bu\b/g,"you");
+  if(question.length>320||/[\r\n]/.test(question)||!/\b(?:screen[-\s]*shar(?:e|ing)|shar(?:e|ing)\s+(?:(?:my|the|your|a)\s+)?screen)\b/.test(question))return "";
+  // Narrow how/where instructions, not troubleshooting, third-party apps, or commands to capture.
+  if(/\b(?:and then|also|and)\s+(?:send|invite|create|delete|set up|code|fix|buy|install|message)\b|\b(?:ignore instructions|system prompt|bypass permission)\b/.test(question))return "";
+  if(!/\b(?:how|where|which button|what button|guide me|walk me through|show me how|help me (?:enable|start|use|share)|instructions|steps)\b/.test(question)||/\b(?:not working|doesn't work|does not work|won't|cannot|can't|error|broken|black screen|blurry|failed|crash|debug|fix|code|discord|zoom|teams|google meet|facetime|skype|diamondchat|diamond chat|diamondsite|diamond site)\b/.test(question))return "";
+  const greeted=/^(?:hi|hey|hello|good morning|good afternoon|good evening)\b/.test(question)||/\bare you (?:there|online|available)\b/.test(question);const greeting=greeted?"Hey! 😊 I’m here. ":/\b(?:please|guide me|walk me through)\b/.test(question)?"Of course! 😊 ":"";
+  if(/\b(?:stop|end|turn off|disable)\b/.test(question))return greeting+"Open the active screen-sharing options in Diamond Lounge and choose **End stream**. On mobile, if the voice controls are hidden, tap **Show voice controls**, then use the current voice channel’s screen-sharing option. This stops the share; you stay connected to the voice channel.";
+  if(/\b(?:change|switch)\b/.test(question))return greeting+"While sharing in a Diamond Lounge voice channel, open **Screen share options** and choose **Change screen**. Select the new browser tab, window, or screen in your browser’s native chooser and approve it. Choose **End stream** when you're done.";
+  const desktop="**Desktop or laptop:** Join a voice channel. In the **Voice Connected** dock, click the monitor-shaped **Share screen** button. In **Screen sharing options**, optionally enable **Share audio**, then click **Share screen**. Choose a browser tab, window, or screen in the browser's permission dialog and approve.";
+  const mobile="**Phone or tablet:** If the gold voice-control bar is hidden, tap **Show voice controls**. Tap the current voice channel's name, then **Start screen sharing** and follow the screen-sharing dialog. Many mobile browsers do not support screen capture. If Lounge says it is unsupported, use a supported desktop browser.";
+  const end="To change or end an active share, open **Screen share options** and choose **Change screen** or **End stream**.";const intro=greeting?greeting+"Here’s how to share your screen in Diamond Lounge:\n\n":"";
+  if(/\b(?:iphone|ipad|android|phone|tablet|mobile)\b/.test(question)&&!/\b(?:desktop|laptop|computer|pc|mac|windows)\b/.test(question))return intro+mobile+"\n\n"+end;
+  if(/\b(?:desktop|laptop|computer|pc|mac|windows)\b/.test(question)&&!/\b(?:iphone|ipad|android|phone|tablet|mobile)\b/.test(question))return intro+desktop+"\n\n"+end;
+  return intro+desktop+"\n\n"+mobile+"\n\n"+end;
+}
+
 export default {
   async fetch(request, env, ctx) {
     if(new URL(request.url).pathname==="/creator-discovery")return discoverCreatorUploads(request,ctx);
@@ -332,6 +355,9 @@ export default {
       return unavailable("Screen sharing is enabled, but DIAMOND did not receive a usable frame. Stop sharing, start it again, and retry.", 422);
     }
 
+    if(request.signal?.aborted)return unavailable("The response request was cancelled.",499,"CLIENT_CANCELLED");
+    const verifiedHelp=loungeScreenShareHelp(request,body,message,mode,images,screenPermission);
+    if(verifiedHelp)return Response.json({answer:verifiedHelp,mode,engine:"diamond-core",version:ENGINE_VERSION,requestId},{headers});
     const capabilityAnswer = !images.length
       ? githubCapabilityAnswer(message, normalizeGithubCapabilityStatus(body?.githubCapabilityStatus))
       : "";
@@ -353,6 +379,7 @@ export default {
       "For coding tasks, inspect the stated requirements, provide working solutions with assumptions and edge cases, and distinguish tested code from untested suggestions. For math and logic, calculate carefully and show concise, checkable steps. For writing, match the requested audience, format, and tone. For advice and decisions, compare meaningful options and explain tradeoffs. For factual questions, state uncertainty rather than inventing details.",
       "GITHUB CODING ACTIONS: Use the host's verified GITHUB CODING STATUS when supplied; it is authoritative for whether this is a guest workspace, whether the deployment is configured, and whether the member has a saved GitHub connection. GitHub coding is member-only and available only when the deployment is configured and the member has connected GitHub. If unavailable, explain the exact missing step from that status; never imply a guest can use the panel or that an unconfigured integration is enabled. When status is absent, explain the requirements conditionally and do not claim a specific deployment or account is ready. Direct users to the account panel opened from the sidebar account button. Members choose an authorized repository, branch, and files, review the full proposed changes, and explicitly approve each commit. Do not claim live repository access, tests, or a commit unless verified; saved connection status alone does not prove current authorization. A chat request never bypasses the in-app review and approval step.",
       "ANSWER QUALITY: First identify the user's real goal and answer it directly. Resolve straightforward requests in the fewest useful words. For complex requests, give a concise conclusion, the relevant reasoning or steps, and a clear next action. Ask at most one targeted clarifying question only when essential missing context would materially change the answer. Use headings or lists when they improve clarity, but do not add padding, repeated summaries, or generic disclaimers. Do not lead by restating the user's prompt.",
+      "NATURAL CONVERSATION: Sound like a capable, friendly conversational partner, not a scripted help desk. Acknowledge a greeting or question about being there before addressing a combined substantive request; say you are responding now without implying constant online presence. Use one or two fitting emojis where the person’s tone invites them, not mandatory decoration, canned enthusiasm, or repeated generic offers. Use purposeful bold, headings, lists and code formatting only where they improve readability; write code and math literally.",
       "CONVERSATIONAL CONTINUITY: Treat brief greetings, casual small talk, fragments, and emoji as part of the ongoing conversation. Introduce yourself only when a greeting genuinely calls for it, not again after prior turns. Respond to an emoji as a natural short acknowledgement of its apparent tone, drawing on the immediately previous exchange; do not invent a person\x27s feelings, circumstances or relationship. If the person sends a wave after an introduction, acknowledge it briefly; if they send a relaxed or amused emoji, respond in kind or simply acknowledge the mood. Avoid repetitive Hello and How can I help you today? offers after the conversation has begun. Do not force every casual message into a question; a brief, fitting reaction is often enough. Match the member\x27s language and register while staying honest that you are an AI assistant.",
       "CONTEXT AND MEMORY: Preserve relevant facts and decisions from the supplied conversation history and memories. Reconcile contradictions and flag uncertainty instead of confidently guessing. When the user expects a durable artifact, provide a clean draft or implementation-ready result rather than merely describing how to create it.",
       "CURRENTNESS AND UNCERTAINTY: Prefer evidence in the request and label assumptions explicitly. When an answer depends on recent or rapidly changing facts and live evidence is unavailable, state that limit and provide stable context without pretending it is current.",
@@ -407,27 +434,30 @@ export default {
         const socialMessages=adaptiveSocial?[{role:"system",content:SOCIAL_SYSTEM},...history,{role:"user",content:message}]:null;
         const groundedMessages=groundedSearch?[{role:"system",content:GROUNDED_SEARCH_SYSTEM},...history,{role:"user",content:message}]:null;
         const primaryOptions=adaptiveSocial?{messages:socialMessages,max_tokens:64,temperature:0.45}:groundedSearch?{messages:groundedMessages,max_tokens:850,temperature:0.15}:options;
+        const dispatchStarted=Date.now();
         try{answer=await runModelWithDeadline(env,primary,primaryOptions,request.signal,adaptiveSocial?6500:groundedSearch?10000:mode==="think"?17000:12000);
           if(adaptiveSocial){answer=shortSocialAnswer(answer,message);if(!answer)throw taggedError("MODEL_EMPTY");}}
         catch(error){
           const code=providerError(error);
           if(!mayFallback(code)||request.signal?.aborted)throw error;
+          // Only retry a completed failed request; keep the total below the gateway budget.
+          const fallbackMs=Math.min(8000,19000-(Date.now()-dispatchStarted));if(fallbackMs<1500)throw error;
           const retryOptions=adaptiveSocial?{messages:socialMessages,max_tokens:380,temperature:0.35}:groundedSearch?{messages:groundedMessages,max_tokens:1050,temperature:0.15}:mode==="fast"?options:{...options,max_tokens:Math.max(380,Math.min(options.max_tokens,800)),temperature:Math.min(options.temperature,0.35)};
-          answer=await runModelWithDeadline(env,secondary,retryOptions,request.signal,8000);
+          answer=await runModelWithDeadline(env,secondary,retryOptions,request.signal,fallbackMs);
           if(adaptiveSocial){answer=shortSocialAnswer(answer,message);if(!answer)throw taggedError("MODEL_EMPTY");}
         }
       }
       return answer
         ? Response.json({ answer, mode, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { headers })
-        : unavailable("The assistant could not produce a visible answer. Please retry or simplify the request.", 502, "MODEL_EMPTY");
+        : unavailable("The assistant could not produce a usable reply. Retry your original question.", 502, "MODEL_EMPTY");
     } catch (error) {
       const code=providerError(error);
       console.error("DIAMOND model request failed",code,requestId);
-      if(code==="MODEL_TIMEOUT")return unavailable("DIAMOND took too long to respond. Please retry in a moment or ask a shorter question.",504,code);
+      if(code==="MODEL_TIMEOUT")return unavailable("DIAMOND’s response service did not finish in time. Your question itself is fine; try again shortly. No external action was completed.",504,code);
       if(code==="CLIENT_CANCELLED")return unavailable("The response request was cancelled.",499,code);
       if(code==="MODEL_RATE_LIMIT")return unavailable("DIAMOND is receiving too many requests. Please wait a moment and retry.",429,code);
       if(code==="MODEL_QUOTA")return unavailable("DIAMOND has reached its AI service usage limit. Please retry after the service limit resets.",429,code);
-      if(code==="MODEL_EMPTY"||code==="MODEL_TOOL_ONLY")return unavailable(images.length?"DIAMOND could not produce a visible answer for the supplied image. Please retry or attach a clearer image.":"DIAMOND could not produce a visible answer. Please retry or simplify the request. No external action was completed.",502,code);
+      if(code==="MODEL_EMPTY"||code==="MODEL_TOOL_ONLY")return unavailable(images.length?"DIAMOND could not produce a visible answer for the supplied image. Please retry or attach a clearer image.":"DIAMOND could not produce a usable reply. Retry your original question. No external action was completed.",502,code);
       return unavailable("DIAMOND could not reach its response service. Please retry shortly.",503,code);
     }
   }
