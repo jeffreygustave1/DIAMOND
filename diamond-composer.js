@@ -10,6 +10,17 @@ function approvedLogo(value){
  if(url.protocol==="https:"&&!url.username&&!url.password&&(url.origin===origin||known.includes(url.origin)))return url.href;
  }catch{}return logo;
 }
+function buildActions(menu,doc,registered){
+ const actionButtons=new Map();
+ for(const action of (Array.isArray(registered)?registered:[]).slice(0,12)){
+  if(!action||typeof action.id!=="string"||!/^[a-z][a-z0-9_-]{0,31}$/.test(action.id)||actionButtons.has(action.id)||typeof action.label!=="string"||!action.label.trim())continue;
+  const button=doc.createElement("button");button.type="button";button.dataset.diamondAction=action.id;
+  const title=doc.createElement("span");title.textContent=action.label.trim().slice(0,60);button.append(title);
+  if(typeof action.description==="string"&&action.description.trim()){const detail=doc.createElement("small");detail.textContent=action.description.trim().slice(0,120);title.append(detail)}
+  actionButtons.set(action.id,{button,disabled:action.disabled===true});menu.append(button);
+ }
+ return actionButtons;
+}
 function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,allowVoice=true,allowScreen=true,allowLive=allowScreen,liveContext=false,variant="assistant",brandLogo=logo,menuLabel="Open message options",actions=[],hostActions=[]}={}){
  const custom=variant==="host-actions";if(custom)allowModes=allowVoice=allowScreen=allowLive=false;
  if(instances.has(container))return instances.get(container);
@@ -22,18 +33,11 @@ function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,all
  ((allowScreen||allowLive)?'<button type="button" id="'+id("stopScreen")+'" hidden>Stop screen share / live</button>':'')+
  (allowModes?'<div class="mode-wrap diamond-composer-mode"><button class="mode-button" id="'+id("modeButton")+'" type="button" aria-expanded="false" aria-controls="'+id("modeMenu")+'">Auto</button><div class="mode-menu" id="'+id("modeMenu")+'" hidden>'+Object.entries(modes).map(([key,[label,desc]])=>'<button data-mode="'+key+'" '+(key==="auto"?'':'data-member-mode disabled aria-disabled="true" ')+'type="button"><strong>'+label+'</strong>'+(key==="auto"?'':' <span class="mode-member-badge">Member</span>')+'<small>'+desc+'</small></button>').join("")+'<p id="'+id("modeNote")+'" class="mode-access-note" role="status">Guest chat uses Auto. Sign in for other modes. Premium is coming soon.</p></div></div>':'')+'</div>';
  const names=["launcher","menu","mic","talk","stopVoice","audioNote","selected","live","stopScreen","modeButton","modeMenu","modeNote"],refs=Object.fromEntries(names.map(name=>[name,container.querySelector("#"+id(name))]));
- const actionButtons=new Map();
  if(custom){container.dataset.diamondComposerVariant="host-actions";refs.launcher.classList.remove("send");refs.menu.classList.remove("send-menu");refs.launcher.removeAttribute("data-diamondchat-logo-slot");refs.launcher.removeAttribute("data-diamond-options");refs.launcher.setAttribute("data-diamond-product-logo-slot","");refs.launcher.setAttribute("aria-label",String(menuLabel||"Open message options").slice(0,80));refs.launcher.title=refs.launcher.getAttribute("aria-label");refs.menu.setAttribute("aria-label",refs.launcher.title);
  const image=refs.launcher.querySelector("img");image.removeAttribute("data-diamond-controls");image.src=approvedLogo(brandLogo);
  }
  const registered=custom?actions:hostActions;
- for(const action of (Array.isArray(registered)?registered:[]).slice(0,12)){
-  if(!action||typeof action.id!=="string"||!/^[a-z][a-z0-9_-]{0,31}$/.test(action.id)||actionButtons.has(action.id)||typeof action.label!=="string"||!action.label.trim())continue;
-  const button=container.ownerDocument.createElement("button");button.type="button";button.dataset.diamondAction=action.id;
-  const title=container.ownerDocument.createElement("span");title.textContent=action.label.trim().slice(0,60);button.append(title);
-  if(typeof action.description==="string"&&action.description.trim()){const detail=container.ownerDocument.createElement("small");detail.textContent=action.description.trim().slice(0,120);title.append(detail)}
-  actionButtons.set(action.id,{button,disabled:action.disabled===true});refs.menu.append(button);
- }
+ const actionButtons=buildActions(refs.menu,container.ownerDocument,registered);
  if(!allowModes&&!allowVoice&&!allowScreen&&!allowLive&&!actionButtons.size){refs.launcher.hidden=true;container.hidden=true}const record={refs,container,allowModes,allowVoice,allowScreen,allowLive,liveContext:liveContext===true,custom,actionButtons};instances.set(container,record);return record;
 }
 function mount({container,draft,idPrefix,ids,allowModes=true,allowVoice=true,allowScreen=true,allowLive=allowScreen,liveContext=false,status,onStatus=()=>{},onSend=()=>{},onScreenShare,onStopScreenShare,onMode=()=>{},isMember=()=>false,canSend=()=>true,stopWake=()=>{},variant="assistant",brandLogo=logo,menuLabel,actions=[],hostActions=[],onAction,isActionAllowed,keyboardSend=true}){
@@ -68,5 +72,24 @@ function mount({container,draft,idPrefix,ids,allowModes=true,allowVoice=true,all
  rec.controller={version,refs,voice,get mode(){return mode},setMode,refreshAccess,refreshActions,setScreenState,close,submit,captureReply:()=>voice?.captureReply()??null,speakReply:(text,token)=>voice?.speakReply(text,token)??false,reset:message=>{close();voice?.reset(message);refreshAccess()}};
  return rec.controller;
 }
-root.DiamondComposer=Object.freeze({version,render,mount});
+const plusInstances=new WeakMap();
+function mountPlus({container,idPrefix="diamondPlus",actions=[],onAction,isActionAllowed,status}={}){
+ if(!container||!container.ownerDocument)return null;if(plusInstances.has(container))return plusInstances.get(container);
+ if(!/^[A-Za-z][A-Za-z0-9_-]{0,60}$/.test(idPrefix))throw Error("Invalid attachment menu ID");
+ const doc=container.ownerDocument,launcher=doc.createElement("button"),menu=doc.createElement("div");
+ container.setAttribute("data-diamond-composer","");container.setAttribute("data-diamond-composer-plus","");
+ launcher.id=idPrefix+"-launcher";launcher.type="button";launcher.className="diamond-composer-plus-launcher";launcher.textContent="＋";launcher.setAttribute("aria-label","Add attachments");launcher.setAttribute("aria-expanded","false");launcher.setAttribute("aria-controls",idPrefix+"-menu");
+ menu.id=idPrefix+"-menu";menu.className="diamond-composer-menu diamond-composer-plus-menu";menu.hidden=true;menu.setAttribute("role","group");menu.setAttribute("aria-label","Attachment options");
+ container.replaceChildren(launcher,menu);const items=buildActions(menu,doc,actions);
+ function allowed(id,item){try{return !item.disabled&&typeof onAction==="function"&&typeof isActionAllowed==="function"&&isActionAllowed(id)===true}catch{return false}}
+ function refreshActions(){for(const [id,item] of items){item.button.disabled=!allowed(id,item);item.button.setAttribute("aria-disabled",String(item.button.disabled))}}
+ function close(restore=false){menu.hidden=true;launcher.setAttribute("aria-expanded","false");if(restore)launcher.focus()}
+ function note(error){if(status)status.textContent=String(error?.message||"This attachment option is unavailable.").slice(0,160)}
+ for(const [id,item] of items)item.button.addEventListener("click",event=>{if(!allowed(id,item))return;close(true);try{const result=onAction(id,event);if(result&&typeof result.then==="function")result.catch(note)}catch(error){note(error)}});
+ launcher.addEventListener("click",e=>{e.stopPropagation();refreshActions();if(!menu.hidden){close(true);return}menu.hidden=false;launcher.setAttribute("aria-expanded","true");menu.querySelector("button:not([disabled]):not([hidden])")?.focus()});
+ menu.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true)}});
+ doc.addEventListener("pointerdown",e=>{const path=e.composedPath?.()||[];if(!path.includes(container)&&!container.contains(e.target))close()});
+ if(!items.size){launcher.hidden=true;container.hidden=true}refreshActions();const result={version,refs:{launcher,menu},refreshActions,close};plusInstances.set(container,result);return result;
+}
+root.DiamondComposer=Object.freeze({version,render,mount,mountPlus});
 })(globalThis);

@@ -41,3 +41,14 @@ test("current page Live capability is independently available without native tab
  const denied=fixture({allowModes:false,allowScreen:false,allowLive:true,liveContext:true,onScreenShare:undefined});assert.equal(denied.c.refs.live,null);assert.equal(denied.c.refs.launcher.hidden,true);
  const general=fixture({allowModes:false,allowScreen:true});assert.ok(general.c.refs.selected);assert.ok(general.c.refs.live);assert.match(general.container.html,/Choose a browser tab. Diamond analyzes changing screen content/);
 });
+
+test("shared left plus opens only actual attachment callbacks with explicit permission and focus",()=>{
+ const events={},doc={addEventListener(k,fn){events[k]=fn}},make=(id)=>({id,hidden:false,attrs:{},dataset:{},children:[],listeners:{},setAttribute(k,v){this.attrs[k]=v},append(...els){this.children.push(...els)},replaceChildren(...els){this.children=els},classList:{add(){}},addEventListener(k,fn){this.listeners[k]=fn},focus(){this.focused=true},querySelector(){return this.children.find(x=>!x.disabled)||null}});doc.createElement=make;
+ const container=make("left");container.ownerDocument=doc;container.contains=()=>false;const status=make("status"),calls=[];let media=true;
+ const plus=globalThis.DiamondComposer.mountPlus({container,status,idPrefix:"left",actions:[{id:"media",label:"Choose image or video"},{id:"camera-studio",label:"Open camera studio"}],isActionAllowed:id=>id==="media"&&media,onAction:id=>calls.push(id)});
+ assert.equal(plus.refs.launcher.attrs["aria-label"],"Add attachments");assert.equal(plus.refs.menu.hidden,true);assert.deepEqual(calls,[]);
+ plus.refs.launcher.listeners.click({stopPropagation(){}});assert.equal(plus.refs.menu.hidden,false);const [image,camera]=plus.refs.menu.children;assert.equal(image.disabled,false);assert.equal(camera.disabled,true);camera.listeners.click({});assert.deepEqual(calls,[]);
+ media=false;image.listeners.click({});assert.deepEqual(calls,[]);media=true;plus.refreshActions();image.listeners.click({});assert.deepEqual(calls,["media"]);assert.equal(plus.refs.menu.hidden,true);assert.equal(plus.refs.launcher.focused,true);
+ plus.refs.launcher.listeners.click({stopPropagation(){}});plus.refs.menu.listeners.keydown({key:"Escape",preventDefault(){},stopPropagation(){}});assert.equal(plus.refs.menu.hidden,true);
+ const empty=make("empty");empty.ownerDocument=doc;empty.contains=()=>false;const unavailable=globalThis.DiamondComposer.mountPlus({container:empty,idPrefix:"empty",actions:[]});assert.equal(unavailable.refs.launcher.hidden,true);
+});

@@ -27,3 +27,10 @@
 [data-diamond-composer][hidden],[data-diamond-composer] .diamond-composer-launcher[hidden]{display:none!important}
 
 [data-diamond-composer-variant="host-actions"] .diamond-composer-launcher[data-diamond-product-logo-slot] img{position:static!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;transform:none!important;filter:none!important}
+
+[data-diamond-composer-plus]{position:relative;flex:0 0 auto}
+[data-diamond-composer-plus] .diamond-composer-plus-launcher{display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid rgba(225,197,151,.48);border-radius:50%;background:transparent!important;color:inherit;font:22px/1 system-ui;cursor:pointer}
+[data-diamond-composer-plus] .diamond-composer-plus-launcher:focus-visible{outline:2px solid #d8b77e;outline-offset:2px}
+[data-diamond-composer-plus] .diamond-composer-plus-menu{left:0;right:auto}
+[data-diamond-composer-plus][hidden],[data-diamond-composer-plus] .diamond-composer-plus-launcher[hidden]{display:none!important}
+@media(pointer:coarse){[data-diamond-composer-plus] .diamond-composer-plus-launcher{width:44px;height:44px}}

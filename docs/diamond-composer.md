@@ -58,3 +58,18 @@ AI host actions require an explicit permission callback returning true and an ac
    
 ## Current-page Live context versus screen pixels
 A browser-style host may opt into `allowLive:true,liveContext:true` independently of `allowScreen` when it actually has a safe same-origin content representation. The canonical menu distinguishes Allow Live ("Current page content only · no screen capture. Context is included only when you ask.") from Share a selected tab (native browser picker). `onScreenShare("live")` starts only the host's explicit current-page context mode; `onScreenShare("selected")` still invokes native browser/OS capture permission if supported. The host must implement bounded visible content/state extraction, exclude the assistant UI, credentials, form inputs, private/hidden/cross-origin content, and provide no pixels or unverified content. No background transmission. Attach context only to the next explicit ask while mode active, and clear on stop or navigation as appropriate. Call `setScreenState({active:true,live:true})` only after real host activation and `setScreenState({active:false,live:false})` after stop. This module itself does not read webpages, capture screens, or bypass permissions. Existing standalone DiamondChat and other actual screen-sharing hosts leave `liveContext:false` (default), where Allow Live still invokes the native picker. External text-only Support does not enable either capability.
+
+   
+## Shared left + for actual host attachments
+A host with real attachment/capture actions can mount the matching left control without copying a toolbar. Place its empty slot before the editor. The right Diamond options mount remains independent.
+```js
+const plus=DiamondComposer.mountPlus({
+ container:document.getElementById("attachmentOptions"),
+ idPrefix:"lounge-ai-attach",
+ actions:[{id:"media",label:"Choose image or video"},{id:"camera-studio",label:"Open camera studio"}],
+ isActionAllowed:id=>hostPermissionCheck(id)===true,
+ onAction:id=>openExistingAttachmentPicker(id),
+ status:document.getElementById("status")
+});
+```
+Only supplied, valid actions appear; a real callback and explicit permission are required, rechecked at selection. The host owns the native picker, preview and any subsequent send or camera permission. No fake generic document, media upload, capture or paid service is added. Empty slots with no supported actions are hidden. Existing host attachments may keep their current UI; this helper is for consistent centrally hosted appearance and interaction.
