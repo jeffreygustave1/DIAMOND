@@ -1,0 +1,25 @@
+/* Stable canonical Diamond options UI; host owns surrounding composer layout and attachments. */
+[data-diamond-composer]{position:relative;flex:0 0 auto}
+[data-diamond-composer] .diamond-composer-launcher{position:relative;display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;overflow:hidden;cursor:pointer;background:transparent!important;border:1px solid rgba(225,197,151,.48);color:inherit}
+[data-diamond-composer] .diamond-composer-launcher img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+[data-diamond-composer] .diamond-composer-launcher.sharing{border-color:#d8b77e}
+[data-diamond-composer] .diamond-composer-launcher.live{outline:2px solid #d8b77e;outline-offset:2px}
+[data-diamond-composer] .diamond-composer-menu{position:absolute;right:0;bottom:calc(100% + 8px);width:min(270px,calc(100vw - 24px));max-height:min(66dvh,560px);overflow:auto;padding:7px;z-index:45;color:var(--text,#eee5da);background:var(--diamond-panel,rgba(35,32,29,.97));border:1px solid rgba(213,185,139,.38);border-radius:16px;box-shadow:0 14px 42px #0008;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+[data-diamond-composer] .diamond-composer-menu[hidden],[data-diamond-composer] .diamond-composer-menu [hidden]{display:none!important}
+[data-diamond-composer] .diamond-composer-menu button{display:flex;align-items:flex-start;gap:9px;width:100%;padding:10px;border:0;border-radius:9px;background:transparent!important;box-shadow:none!important;color:inherit;text-align:left;font:inherit;cursor:pointer}
+[data-diamond-composer] .diamond-composer-menu button:hover:not(:disabled){background:rgba(216,183,126,.09)!important}
+[data-diamond-composer] .diamond-composer-menu button:focus-visible,[data-diamond-composer] .diamond-composer-launcher:focus-visible{outline:2px solid #d8b77e;outline-offset:-2px}
+[data-diamond-composer] .diamond-composer-menu button:disabled{opacity:.5;cursor:not-allowed}
+[data-diamond-composer] .diamond-composer-menu button[aria-pressed=true]{color:#d8b77e}
+[data-diamond-composer] .diamond-composer-menu strong,[data-diamond-composer] .diamond-composer-menu small{display:block}
+[data-diamond-composer] .diamond-composer-menu small{font-size:11px;opacity:.73;margin-top:3px;line-height:1.4}
+[data-diamond-composer] .diamond-voice-controls{display:grid;grid-template-columns:1fr;gap:3px}
+[data-diamond-composer] .mode-menu{position:static;width:100%;max-height:none;overflow:visible;box-shadow:none;background:transparent;border:0;padding:0}
+[data-diamond-composer] .mode-wrap{width:100%}
+[data-diamond-composer] .mode-access-note{font-size:11px;opacity:.8;padding:8px}
+[data-diamond-composer] .mode-member-badge{font-size:10px;opacity:.7}
+[data-diamond-composer] .send-menu-icon{flex:0 0 22px;font-size:14px}
+.diamond-composer-status{font-size:11px;line-height:1.4}.diamond-composer-status:empty{display:none}
+@media(max-width:720px){[data-diamond-composer] .diamond-composer-launcher{width:42px;height:42px}}
+
+.diamond-composer-draft{font:inherit;color:inherit;background:transparent;resize:none;min-width:0}
