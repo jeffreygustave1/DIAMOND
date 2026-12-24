@@ -57,5 +57,10 @@ CREATE TABLE IF NOT EXISTS royes_profiles (
   glasses TEXT NOT NULL DEFAULT 'aviator' CHECK(glasses IN ('none','aviator','round','square')),
   earrings TEXT NOT NULL DEFAULT 'stud' CHECK(earrings IN ('none','stud','hoop','gold')),
   voice_preference TEXT NOT NULL DEFAULT 'default' CHECK(voice_preference IN ('default','personal')),
+  assistant_name TEXT NOT NULL DEFAULT 'ROYES' CHECK(length(assistant_name) BETWEEN 1 AND 32),
+  pronouns TEXT NOT NULL DEFAULT 'she/her' CHECK(pronouns IN ('she/her','he/him','they/them')),
+  overlay_x REAL NOT NULL DEFAULT 0.92 CHECK(overlay_x BETWEEN 0 AND 1),
+  overlay_y REAL NOT NULL DEFAULT 0.82 CHECK(overlay_y BETWEEN 0 AND 1),
+  overlay_minimized INTEGER NOT NULL DEFAULT 0 CHECK(overlay_minimized IN (0,1)),
   updated_at TEXT NOT NULL
 );

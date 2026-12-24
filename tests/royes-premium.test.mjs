@@ -106,8 +106,8 @@ test("durable worker stores a scoped task, generates a reviewable proposal, and 
 });
 test("homepage includes plan controls and explicit no-provider messaging",async()=>{
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8"),ui=await readFile(new URL("../royes.js",import.meta.url),"utf8");
-  assert.match(html,/id="royesOpen"/);assert.match(html,/let selectedResponseMode="auto"/);assert.equal([...html.matchAll(/data-mode="[^"]+" data-premium/g)].length,5);
-  assert.match(ui,/Premium subscriptions are not open for purchase yet/);assert.match(ui,/Review every selected change/);assert.match(ui,/navigator.mediaDevices.getUserMedia/);
+  assert.doesNotMatch(html,/id="royesOpen"|id="royesTop"|id="royesPanel"/);assert.match(ui,/signedIn&&membership\.plan==="premium"&&membership\.royes===true/);assert.match(ui,/id="diamondPremiumInfo"/);assert.match(ui,/if\(!hasRoyes\(\)\|\|\$\("royesPanel"\)\)return/);assert.match(html,/let selectedResponseMode="auto"/);assert.equal([...html.matchAll(/data-mode="[^"]+" data-premium/g)].length,5);
+  assert.match(ui,/Premium subscriptions are not open for purchase yet/);assert.match(ui,/Review every selected change/);assert.match(ui,/navigator.mediaDevices.getUserMedia/);assert.match(ui,/https:\/\/diamondcloud\.pages\.dev\/diamond\.gif/);assert.match(ui,/aria-label="Close ROYES workspace"/);
 });
 
 test("sandbox Checkout mapping, signed lifecycle webhook, duplicate and stale events, and production isolation",async()=>{
@@ -147,13 +147,17 @@ test("sandbox Checkout mapping, signed lifecycle webhook, duplicate and stale ev
 test("ROYES appearance is scoped to the member and explicit allowlisted natural-language customization",async()=>{
   const {sql,env}=await fixture({premium:true});
   try{
-    const initial=await profileGet({request:get("/api/royes/profile"),env});assert.equal((await initial.json()).profile.hat,"none");
+    const initial=await profileGet({request:get("/api/royes/profile"),env});const defaultIdentity=(await initial.json()).profile;assert.equal(defaultIdentity.hat,"none");assert.equal(defaultIdentity.assistantName,"ROYES");assert.equal(defaultIdentity.pronouns,"she/her");
     const invalid=await profilePost({request:req("/api/royes/profile",{accessories:{hat:"<script>"}}),env});assert.equal(invalid.status,400);
     const r=await profilePost({request:req("/api/royes/profile",{userId:"other-user",action:"command",command:"ROYES wear a cowboy hat"}),env});assert.equal(r.status,200);assert.equal((await r.json()).profile.hat,"cowboy");
     assert.equal(sql.prepare("SELECT COUNT(*) AS count FROM royes_profiles WHERE user_id='other-user'").get().count,0);
     const chatChange=await chat({request:req("/api/chat",{message:"ROYES remove your glasses",assistant:"royes"}),env,data:{ownerId:"user1"}});
     assert.equal(chatChange.status,200);assert.equal((await chatChange.json()).avatarProfile.glasses,"none");
     const saved=await profileGet({request:get("/api/royes/profile"),env});assert.equal((await saved.json()).profile.glasses,"none");
+    const invalidIdentity=await profilePost({request:req("/api/royes/profile",{action:"preferences",preferences:{assistantName:"<script>"}}),env});assert.equal(invalidIdentity.status,400);
+    const preference=await profilePost({request:req("/api/royes/profile",{action:"preferences",userId:"other-user",preferences:{assistantName:"Luna",pronouns:"they/them",overlayX:.32,overlayY:.58,overlayMinimized:true}}),env});assert.equal(preference.status,200);const profile=(await preference.json()).profile;assert.equal(profile.assistantName,"Luna");assert.equal(profile.pronouns,"they/them");assert.equal(profile.overlayX,.32);assert.equal(profile.overlayY,.58);assert.equal(profile.overlayMinimized,true);assert.equal(profile.glasses,"none");assert.equal(profile.hat,"cowboy");
+    const invalidPos=await profilePost({request:req("/api/royes/profile",{action:"preferences",preferences:{overlayX:1.2}}),env});assert.equal(invalidPos.status,400);
+    let selectedIdentity;env.ASSISTANT.fetch=async(_url,init)=>{selectedIdentity=JSON.parse(init.body).systemContext;return Response.json({answer:"Hello from your assistant"})};const personalized=await chat({request:req("/api/chat",{message:"Hello",assistant:"royes"}),env,data:{ownerId:"user1"}});assert.equal(personalized.status,200);assert.equal((await personalized.json()).assistantName,"Luna");assert.match(selectedIdentity,/"name":"Luna","pronouns":"they\/them"/);assert.match(selectedIdentity,/female by default \(she\/her\)/);
     const noVoice=await profilePost({request:req("/api/royes/profile",{action:"voice",voicePreference:"personal"}),env});assert.equal(noVoice.status,403);
     env.ROYES_VOICE_ENROLL_ORIGIN="https://enroll.example.test";
     let enrolled;

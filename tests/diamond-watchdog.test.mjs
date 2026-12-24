@@ -71,13 +71,14 @@ test('logout aborts an outstanding health request and does not write stale resul
 });
 test('workspace integration immediately follows library and shares canonical version',async()=>{
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/<button id="library">[^<]+<\/button><button id="royesOpen"[\s\S]*?<\/button><button id="watchdog"/);
+  assert.match(html,/<button id="library">[^<]+<\/button><button id="watchdog"/);
   assert.match(html,/window\.DiamondWatchdog\.mount\(/);
-  assert.match(html,/id="royesStageIcon"/);
-  assert.match(html,/src="\/royes-avatar-visual\.js\?v=1"/);
-  const entry=await readFile(new URL("../royes-entry.js",import.meta.url),"utf8");
-  assert.match(entry,/insertBefore\(entry,library\.nextSibling\)/);
-  assert.match(html,/isMember:\(\)=>authenticated/);
+  // A public or free workspace must not load or render ROYES before Premium activation.
+  assert.doesNotMatch(html,/royes-entry|id="royesOpen"/i);
+  assert.match(html,/id="watchdog"[^>]*aria-hidden="true" hidden disabled/);
+  assert.match(html,/isMember:\(\)=>authenticated&&watchdogMemberVerified,hideWhenUnavailable:true/);
+  assert.match(html,/watchdogMemberVerified=r\.ok&&d\?\.authenticated===true/);
+  assert.match(html,/function resetPremiumToGuest\(\)\{applyChatIdentity\(false,""\)/);
   assert.match(html,/window\.diamondWatchdogWorkspace\?\.syncEligibility\(\)/);
   const manifest=JSON.parse(await readFile(new URL('../diamond-watchdog-manifest.json',import.meta.url),'utf8'));
   assert.equal(manifest.version,version);
@@ -85,4 +86,26 @@ test('workspace integration immediately follows library and shares canonical ver
   assert.equal(manifest.serverProxy,false);
   const headers=await readFile(new URL('../_headers',import.meta.url),'utf8');
   assert.match(headers,/\/diamond-watchdog\.js\s+Cache-Control: no-store/);
+});
+
+function mockWorkspace() {
+ const make=()=>({dataset:{},classList:{add(){}},attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},addEventListener(){},hidden:false,disabled:false,textContent:""});
+ const launch=make(),icon=make(),badge=make(),nodes=new Map();
+ launch.querySelector=name=>name==="img"?icon:badge;
+ const dialog=make();dialog.open=false;dialog.showModal=()=>{dialog.open=true};dialog.close=()=>{dialog.open=false};dialog.querySelector=name=>{if(!nodes.has(name))nodes.set(name,make());return nodes.get(name)};
+ const host={document:{getElementById:()=>null,createElement:tag=>tag==="dialog"?dialog:make(),head:{appendChild(){}},body:{appendChild(){}}},location:{origin:"https://example.com"},performance:{now:()=>1,getEntriesByType:()=>[]},fetch:async()=>({ok:true,status:200}),addEventListener(){},removeEventListener(){}};
+ return {host,launch,dialog,nodes};
+}
+test('DiamondChat hidden-launch policy denies unknown/guests and closes on sign-out',()=>{
+ const {host,launch,dialog,nodes}=mockWorkspace();let member=false;
+ const mount=globalThis.DiamondWatchdog.mount({host,launchButton:launch,isMember:()=>member,hideWhenUnavailable:true});
+ assert.equal(launch.hidden,true);assert.equal(launch.disabled,true);assert.equal(launch.attrs["aria-hidden"],"true");
+ assert.equal(mount.open(),false);assert.equal(dialog.open,false);assert.equal(nodes.get("[data-locked]").hidden,true);
+ member=true;mount.syncEligibility();assert.equal(launch.hidden,false);assert.equal(launch.disabled,false);assert.equal(launch.attrs["aria-hidden"],undefined);assert.equal(mount.open(),true);assert.equal(dialog.open,true);
+ member=false;mount.syncEligibility();assert.equal(launch.hidden,true);assert.equal(mount.open(),false);assert.equal(dialog.open,false);assert.equal(nodes.get("[data-member]").hidden,true);
+});
+test('Lounge keeps its existing visible guest sign-in launcher unless it opts into hidden policy',()=>{
+ const {host,launch,dialog,nodes}=mockWorkspace();
+ const mount=globalThis.DiamondWatchdog.mount({host,launchButton:launch,isMember:()=>false});
+ assert.equal(launch.hidden,false);assert.equal(mount.open(),true);assert.equal(dialog.open,true);assert.equal(nodes.get("[data-locked]").hidden,false);assert.equal(nodes.get("[data-member]").hidden,true);
 });

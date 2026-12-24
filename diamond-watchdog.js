@@ -1,7 +1,7 @@
 /* DIAMOND Watchdog — canonical, opt-in browser diagnostics. No telemetry is uploaded. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.24.1";
+  const VERSION = "2026.12.24.2";
   const MAX = 80;
   const TYPES = new Set(["javascript-error", "unhandled-rejection", "resource-failure", "http-failure", "network-failure", "health-check"]);
   const resourceNames = new Set(["SCRIPT","LINK","IMG","VIDEO","AUDIO","SOURCE","IFRAME"]);
@@ -136,6 +136,7 @@
     style.id = "diamond-watchdog-style";
     style.textContent = `
       button.diamond-watchdog-launch{display:flex;align-items:center;gap:7px;min-height:44px;width:100%;line-height:1.15;padding:4px 10px!important;text-align:left;cursor:pointer}
+      button.diamond-watchdog-launch[hidden]{display:none!important}
       .diamond-watchdog-gem{position:relative;display:block;width:32px;height:32px;flex:0 0 32px;overflow:hidden}
       .diamond-watchdog-gem img{position:absolute;left:50%;top:50%;margin-left:-32px;margin-top:-32px;width:64px;height:64px;max-width:none!important;max-height:none!important;object-fit:contain;transform:none!important;filter:none!important}
       .diamond-watchdog-launch .dw-wordmark{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.4px}
@@ -186,7 +187,13 @@
     function render() {
       const member = eligible();
       const report = member ? collector.snapshot() : null;
-      el("locked").hidden = member;
+      if (options.hideWhenUnavailable === true) {
+        launcher.hidden = !member;
+        launcher.disabled = !member;
+        if (member) launcher.removeAttribute("aria-hidden"); else launcher.setAttribute("aria-hidden", "true");
+        if (!member) close();
+      }
+      el("locked").hidden = member || options.hideWhenUnavailable === true;
       el("member").hidden = !member;
       el("state").dataset.running = String(!!report?.recording);
       el("state-text").textContent = report?.recording ? "Recording in this tab · " + report.event_count + " events" : "Recording off · " + (report?.event_count || 0) + " events";
@@ -199,7 +206,7 @@
       el("signin").hidden = typeof options.onSignIn !== "function";
     }
     function close() { if (dialog.open) dialog.close(); }
-    function open() { collector.syncEligibility(); render(); if (!dialog.open) dialog.showModal(); }
+    function open() { collector.syncEligibility(); render(); if (options.hideWhenUnavailable === true && !eligible()) return false; if (!dialog.open) dialog.showModal(); return true; }
     launcher.addEventListener("click", open);
     host.addEventListener("pagehide", () => { collector.stop(); collector.clear(); });
     el("close").addEventListener("click", close);

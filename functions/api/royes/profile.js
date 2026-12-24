@@ -1,7 +1,7 @@
 import {getSession} from "../_auth.js";
 import {readPremiumMembership,premiumAccessError} from "../_premium.js";
 import {sameOrigin} from "../auth/_shared.js";
-import {avatarPatch,parseAvatarCommand,getProfile,saveProfile,voiceProfileStatus} from "./_profile.js";
+import {avatarPatch,preferencesPatch,parseAvatarCommand,getProfile,saveProfile,voiceProfileStatus} from "./_profile.js";
 
 const json=(value,status=200)=>Response.json(value,{status,headers:{"cache-control":"no-store"}});
 async function access(request,env){
@@ -33,6 +33,10 @@ export async function onRequestPost({request,env}){
       if(!["default","personal"].includes(body.voicePreference))return json({error:"Unknown voice preference."},400);
       if(body.voicePreference==="personal"&&!(await voiceProfileStatus(env,auth.userId)).personalAvailable)return json({error:"Finish verified consented personal voice enrollment first."},403);
       return json({profile:await saveProfile(env,auth.userId,{},body.voicePreference)});
+    }
+    if(body.action==="preferences"){
+      const patch=preferencesPatch(body.preferences);if(!patch)return json({error:"Use an allowed name, pronouns, or on-screen position."},400);
+      return json({profile:await saveProfile(env,auth.userId,patch)});
     }
     const patch=body.action==="command"?parseAvatarCommand(body.command):avatarPatch(body.accessories);
     if(!patch)return json({error:"Choose an allowed accessory or say, for example, 'ROYES wear a cowboy hat'."},400);

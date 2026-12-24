@@ -1,6 +1,6 @@
 /* Neutral placeholder only. User-supplied avatar assets can be installed separately after approval. */
 window.DiamondRoyesAvatar=(()=>{
-  let element=null,visual=null,accessories={hat:"none",glasses:"aviator",earrings:"stud"},state="idle",audioContext=null,analyser=null,source=null,frame=0,connected=false,muted=false,thinking=false,reactionTimer=null;
+  const addedTargets=new Set();let element=null,visual=null,accessories={hat:"none",glasses:"aviator",earrings:"stud"},state="idle",audioContext=null,analyser=null,source=null,frame=0,connected=false,muted=false,thinking=false,reactionTimer=null;
   function mount(target){
     if(!target)return;
     target.classList.add("royes-avatar");
@@ -12,7 +12,7 @@ window.DiamondRoyesAvatar=(()=>{
   }
   function setState(next,mouth=0){
     const changed=state!==next;state=next;if(!element)return;
-    if(visual?.render)visual.render(element,next,Math.max(0,Math.min(1,mouth)),accessories);
+    if(visual?.render){visual.render(element,next,Math.max(0,Math.min(1,mouth)),accessories);for(const target of addedTargets)visual.render(target,next,Math.max(0,Math.min(1,mouth)),accessories)}
     element.dataset.state=next;element.style.setProperty("--mouth-open",String(Math.max(0,Math.min(1,mouth))));
     const label={idle:"Idle",listening:"Listening",thinking:"Thinking",speaking:"Speaking",happy:"Response ready",muted:"Muted"}[next]||"Idle";
     const fallbackStatus=element.querySelector(".royes-avatar-state");if(fallbackStatus)fallbackStatus.textContent=label;
@@ -59,5 +59,5 @@ window.DiamondRoyesAvatar=(()=>{
     connected=false;muted=false;cancelAnimationFrame(frame);frame=0;try{source?.disconnect()}catch{}
     source=null;analyser=null;if(audioContext)void audioContext.close().catch(()=>{});audioContext=null;update();
   }
-  return {mount,prepareAudio,attachRemote,setConnection,setMute,setThinking,react,endAudio,setAccessories(value){accessories={hat:value.hat||"none",glasses:value.glasses||"aviator",earrings:value.earrings||"stud"};setState(state)}};
+  return {mount,addTarget(target){if(!target)return;addedTargets.add(target);if(window.RoyesAvatarVisual){window.RoyesAvatarVisual.mount(target);window.RoyesAvatarVisual.render(target,state,0,accessories)}},removeTarget(target){addedTargets.delete(target);window.RoyesAvatarVisual?.destroy(target)},prepareAudio,attachRemote,setConnection,setMute,setThinking,react,endAudio,setAccessories(value){accessories={hat:value.hat||"none",glasses:value.glasses||"aviator",earrings:value.earrings||"stud"};setState(state)}};
 })();
