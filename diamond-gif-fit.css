@@ -135,22 +135,33 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
 html,body,* { scrollbar-width:none; }
 html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:none; width:0; height:0; }
 
-/* Shared DIAMOND glass typography. This is a light-catching edge and a
-   shallow shadow behind the existing ink, never a transparent glyph fill.
-   Foreground colors, font sizing, contrast and app-specific themes stay
-   under each product's control. Future products inherit on import. */
+/* Shared DIAMOND faceted glass typography. Keep the original opaque ink
+   for contrast. Crisp reflected champagne rims and shallow zero-blur facets
+   provide a distinct optical edge without haze or a white glow. */
 :root{
-  --diamond-glass-text-highlight:color-mix(in srgb,currentColor 20%,transparent);
-  --diamond-glass-text-depth:rgb(0 0 0 / 18%);
-  --diamond-glass-text-shadow:0 -.35px 0 var(--diamond-glass-text-highlight),0 .9px 1.2px var(--diamond-glass-text-depth);
+  --diamond-glass-text-highlight:color-mix(in srgb,currentColor 62%,#cbb991 38%);
+  --diamond-glass-text-depth:color-mix(in srgb,currentColor 19%,#191511 81%);
+  --diamond-glass-text-shadow:0 -.65px 0 var(--diamond-glass-text-highlight),0 .65px 0 color-mix(in srgb,var(--diamond-glass-text-depth) 38%,transparent);
+  --diamond-glass-text-rim:color-mix(in srgb,currentColor 57%,#cdbb96 43%);
+  --diamond-glass-title-shadow:0 -1px 0 var(--diamond-glass-text-highlight),0 1px 0 color-mix(in srgb,var(--diamond-glass-text-depth) 62%,transparent),0 2px 0 color-mix(in srgb,var(--diamond-glass-text-depth) 22%,transparent);
 }
-:where(html[data-theme="light"],html[data-theme="white"],html[data-theme="day"],html[data-color-theme="light"]){--diamond-glass-text-depth:rgb(0 0 0 / 12%)}
+:where(html[data-theme="light"],html[data-theme="white"],html[data-theme="day"],html[data-color-theme="light"]){
+  --diamond-glass-text-highlight:color-mix(in srgb,currentColor 72%,#c7b891 28%);
+  --diamond-glass-text-rim:color-mix(in srgb,currentColor 75%,#b5a480 25%);
+}
 :where(body,h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,caption,th,td,label,summary,strong,b,em,small,legend,[data-diamond-wordmark]){text-shadow:var(--diamond-glass-text-shadow)}
-/* Exclude editable surfaces, placeholder text, logos and standalone icons.
-   SVG/IMG colors and transparent GIFs are never restyled. */
-:where(input,textarea,select,option,[contenteditable="true"],[role="textbox"],[aria-hidden="true"],svg,img,canvas,.avatar,.icon,.glyph,.gem,.app-logo,.brand-gem-clip,.lux-crystal,.mark,.diamond-image-full){text-shadow:none}
-:where(input,textarea)::placeholder{text-shadow:none}
-@media (forced-colors:active){:where(body,h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,caption,th,td,label,summary,strong,b,em,small,legend,[data-diamond-wordmark]){text-shadow:none}}
+/* Large titles and brand wordmarks have the stronger sculpted glass rim. */
+:is(h1,h2,h3,[data-diamond-wordmark],.brand-wordmark,.brand-lockup>span,.brand>strong,.brand>span:last-child,.brand>.mark+div,.dl-ai-assistant-header>div:last-child):not([aria-hidden="true"],[data-diamond-glass-optout]){
+  -webkit-text-stroke:clamp(.22px,.013em,1.1px) var(--diamond-glass-text-rim);
+  text-shadow:var(--diamond-glass-title-shadow);
+}
+/* Actual controls with readable text, not standalone pictogram controls. */
+:is(button,a):not([aria-hidden="true"],[data-diamond-glass-optout],.icon-button,.gem,.diamond-wake-button,[data-diamondchat-logo-slot],:has(>svg:only-child),:has(>img:only-child)){text-shadow:var(--diamond-glass-text-shadow)}
+button.landing-support-link{text-shadow:var(--diamond-glass-text-shadow)!important}
+/* Editable text, placeholder, images and icon artwork remain unchanged. */
+:where(input,textarea,select,option,[contenteditable="true"],[role="textbox"],[aria-hidden="true"],svg,img,canvas,.avatar,.icon,.glyph,.gem,.app-logo,.brand-gem-clip,.lux-crystal,.mark,.diamond-image-full){text-shadow:none;-webkit-text-stroke:0}
+:where(input,textarea)::placeholder{text-shadow:none;-webkit-text-stroke:0}
+@media(forced-colors:active){:is(body,h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,caption,th,td,label,summary,strong,b,em,small,legend,button,a,[data-diamond-wordmark],.brand-wordmark,.brand-lockup>span,.brand>strong,.brand>span:last-child,.brand>.mark+div,.dl-ai-assistant-header>div:last-child){text-shadow:none!important;-webkit-text-stroke:0!important}}
 
 /* Shared DIAMOND glass controls. Surfaces stay transparent, not gray or
    opaque. Avoid restyling menu rows, standalone icons, switches, provider
