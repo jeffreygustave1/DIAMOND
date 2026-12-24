@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DiamondChat shared panel preview</title><style>
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#17120f;color:#eee7db;display:grid;place-items:center;min-height:100dvh;padding:16px;box-sizing:border-box}main{max-width:920px;width:100%;display:grid;grid-template-columns:1fr minmax(300px,430px);gap:20px}h1{font-size:26px;margin:0 0 12px}.mock{padding:12px;border:1px solid #8d7351;border-radius:12px}diamond-chat-panel{height:min(76dvh,660px)}@media(max-width:680px){main{display:block}diamond-chat-panel{height:65dvh;margin-top:16px}}
+</style><script src="/diamondchat-embed.js" defer></script></head><body><main><div><h1>DIAMOND shared panel preview</h1><p>This is a staged component, not a replacement of the live DiamondChat layout. The host supplies its wrapper and same-origin transport. The shared component owns its layout, labels, modes and composer.</p><p class="mock">Demo transport only. Replies are mock UI test responses, not real model output or authenticated member access. No premium membership, payment, or voice claimed.</p></div><diamond-chat-panel id="sharedPanel"><span slot="tools" style="font-size:12px;color:#cbb99f">Host-specific tools slot (screen share, website tools, or Lounge commands)</span></diamond-chat-panel></main><script>
+document.addEventListener("DOMContentLoaded",()=>{
+ document.getElementById("sharedPanel").configure({
+   workspaceLabel:"Preview · mock transport",
+   transport:async ({message,mode,signal})=>{
+     await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,250);signal.addEventListener("abort",()=>{clearTimeout(timer);reject(new DOMException("Canceled","AbortError"));},{once:true})});
+     return {answer:"Demo response ("+mode+"): "+message};
+   }
+ });
+});
+</script></body></html>
