@@ -158,6 +158,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:n
 /* Actual controls with readable text, not standalone pictogram controls. */
 :is(button,a):not([aria-hidden="true"],[data-diamond-glass-optout],.icon-button,.gem,.diamond-wake-button,[data-diamondchat-logo-slot],:has(>svg:only-child),:has(>img:only-child)){text-shadow:var(--diamond-glass-text-shadow)}
 button.landing-support-link{text-shadow:var(--diamond-glass-text-shadow)!important}
+/* Lounge's legacy glow/none rules previously superseded the shared optical
+   style in the actual dashboard. Keep ordinary labels crisp; member-selected
+   cosmetic nameplates and status badges aren't matched. */
+:is(.channel-title,.section-heading,.text-channel>span:not(.channel-symbol),.created-server-channel-item,.server-modal-description,.dl-ai-assistant-panel .dl-ai-line,.support-bot-message,.landing-support-message){text-shadow:var(--diamond-glass-text-shadow)!important}
+:is(.created-server-chat-header-title,.workspace-title,.server-modal h2,.dl-ai-assistant-header strong){-webkit-text-stroke:clamp(.22px,.013em,1.1px) var(--diamond-glass-text-rim);text-shadow:var(--diamond-glass-title-shadow)!important}
+#serverView:not([hidden]) .created-server-chat-header-title{text-shadow:var(--diamond-glass-title-shadow)!important}
+@media(forced-colors:active){:is(.channel-title,.section-heading,.text-channel>span:not(.channel-symbol),.created-server-channel-item,.server-modal-description,.dl-ai-assistant-panel .dl-ai-line,.support-bot-message,.landing-support-message,.created-server-chat-header-title,.workspace-title,.server-modal h2,.dl-ai-assistant-header strong),#serverView:not([hidden]) .created-server-chat-header-title{text-shadow:none!important;-webkit-text-stroke:0!important}}
+
 /* Editable text, placeholder, images and icon artwork remain unchanged. */
 :where(input,textarea,select,option,[contenteditable="true"],[role="textbox"],[aria-hidden="true"],svg,img,canvas,.avatar,.icon,.glyph,.gem,.app-logo,.brand-gem-clip,.lux-crystal,.mark,.diamond-image-full){text-shadow:none;-webkit-text-stroke:0}
 :where(input,textarea)::placeholder{text-shadow:none;-webkit-text-stroke:0}
