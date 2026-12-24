@@ -89,12 +89,12 @@ test('workspace integration immediately follows library and shares canonical ver
 });
 
 function mockWorkspace() {
- const make=()=>({dataset:{},classList:{add(){}},attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},addEventListener(){},hidden:false,disabled:false,textContent:""});
+ const make=()=>({dataset:{},classList:{add(){}},attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},listeners:{},addEventListener(name,fn){this.listeners[name]=fn},hidden:false,disabled:false,textContent:""});
  const launch=make(),icon=make(),badge=make(),nodes=new Map();
  launch.querySelector=name=>name==="img"?icon:badge;
- const dialog=make();dialog.open=false;dialog.showModal=()=>{dialog.open=true};dialog.close=()=>{dialog.open=false};dialog.querySelector=name=>{if(!nodes.has(name))nodes.set(name,make());return nodes.get(name)};
+ const dialog=make();dialog.open=false;dialog.showModal=()=>{dialog.open=true};dialog.close=()=>{dialog.open=false;dialog.listeners.close?.()};dialog.querySelector=name=>{if(!nodes.has(name))nodes.set(name,make());return nodes.get(name)};
  const host={document:{getElementById:()=>null,createElement:tag=>tag==="dialog"?dialog:make(),head:{appendChild(){}},body:{appendChild(){}}},location:{origin:"https://example.com"},performance:{now:()=>1,getEntriesByType:()=>[]},fetch:async()=>({ok:true,status:200}),addEventListener(){},removeEventListener(){}};
- return {host,launch,dialog,nodes};
+ return {host,launch,dialog,nodes,badge,make};
 }
 test('DiamondChat hidden-launch policy denies unknown/guests and closes on sign-out',()=>{
  const {host,launch,dialog,nodes}=mockWorkspace();let member=false;
@@ -108,4 +108,16 @@ test('Lounge keeps its existing visible guest sign-in launcher unless it opts in
  const {host,launch,dialog,nodes}=mockWorkspace();
  const mount=globalThis.DiamondWatchdog.mount({host,launchButton:launch,isMember:()=>false});
  assert.equal(launch.hidden,false);assert.equal(mount.open(),true);assert.equal(dialog.open,true);assert.equal(nodes.get("[data-locked]").hidden,false);assert.equal(nodes.get("[data-member]").hidden,true);
+});
+
+test("secondary compact Watchdog launchers share one collector, verified member gate and focus handoff",()=>{
+ const {host,launch,dialog,nodes,badge,make}=mockWorkspace();let member=false,before=0,restore=0;
+ const control=globalThis.DiamondWatchdog.mount({host,launchButton:launch,isMember:()=>member,hideWhenUnavailable:true,compact:true});
+ const second=make(),secondIcon=make(),secondBadge=make();second.querySelector=name=>name==="img"?secondIcon:secondBadge;
+ assert.equal(control.addLauncher(second,{compact:true,beforeOpen:()=>{before++},restoreFocus:()=>{restore++}}),true);
+ assert.equal(control.addLauncher(second),false);assert.equal(second.hidden,true);assert.equal(second.disabled,true);second.listeners.click();assert.equal(before,0);assert.equal(dialog.open,false);
+ member=true;control.syncEligibility();assert.equal(second.hidden,false);second.listeners.click();assert.equal(before,1);assert.equal(dialog.open,true);assert.equal(badge.textContent,"");assert.equal(secondBadge.textContent,"");
+ nodes.get("[data-start]").onclick();assert.match(badge.textContent,/● 0/);assert.equal(secondBadge.textContent,badge.textContent);
+ control.close();assert.equal(restore,1);launch.listeners.click();assert.equal(dialog.open,true);assert.equal(before,1);assert.match(secondBadge.textContent,/● 0/);
+ member=false;control.syncEligibility();assert.equal(second.hidden,true);assert.equal(launch.hidden,true);assert.equal(dialog.open,false);
 });
