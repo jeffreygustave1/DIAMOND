@@ -77,16 +77,16 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
    All frames of diamondchat-original.gif; 6% radial breathing room.
    The artwork is never cropped or re-encoded. Run scripts/build_brand_logo_fit.py. */
 :root{
-  --diamondchat-logo-source-width:640;
-  --diamondchat-logo-source-height:360;
-  --diamondchat-logo-alpha-left:127;
-  --diamondchat-logo-alpha-top:16;
-  --diamondchat-logo-alpha-right:510;
-  --diamondchat-logo-alpha-bottom:350;
-  --diamondchat-logo-alpha-radius:202.410474;
-  --diamondchat-logo-fit-diameter:431;
-  --diamondchat-logo-canvas-width:148.491879%;
-  --diamondchat-logo-canvas-height:83.526682%;
+  --diamondchat-logo-source-width:320;
+  --diamondchat-logo-source-height:180;
+  --diamondchat-logo-alpha-left:72;
+  --diamondchat-logo-alpha-top:8;
+  --diamondchat-logo-alpha-right:246;
+  --diamondchat-logo-alpha-bottom:175;
+  --diamondchat-logo-alpha-radius:97.308787;
+  --diamondchat-logo-fit-diameter:208;
+  --diamondchat-logo-canvas-width:153.846154%;
+  --diamondchat-logo-canvas-height:86.538462%;
 }
 /* END GENERATED DIAMONDCHAT LOGO FIT */
 
