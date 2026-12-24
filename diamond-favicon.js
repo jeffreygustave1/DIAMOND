@@ -15,16 +15,17 @@
  const fallback=links.map(link=>({link,href:link.getAttribute("href"),type:link.getAttribute("type")}));
  const motion=matchMedia("(prefers-reduced-motion: reduce)");
  let frames=[],index=0,timer=null,loaded=false,loading=false;
- function stop(restore=false){if(timer!==null){clearTimeout(timer);timer=null;}if(restore){for(const {link,href,type} of fallback){if(href)link.setAttribute("href",href);if(type)link.setAttribute("type",type);else link.removeAttribute("type");}}}
+ function applyFrame(f){for(const link of links){link.type="image/png";link.href=f.src;}}
+ function stop(restore=false){if(timer!==null){clearTimeout(timer);timer=null;}if(restore){if(frames.length){applyFrame(frames[0]);return;}for(const {link,href,type} of fallback){if(href)link.setAttribute("href",href);if(type)link.setAttribute("type",type);else link.removeAttribute("type");}}}
  function active(){return !document.hidden&&!motion.matches;}
- function tick(){timer=null;if(!active()||!frames.length)return;const f=frames[index];for(const link of links){link.type="image/png";link.href=f.src;}index=(index+1)%frames.length;timer=setTimeout(tick,f.delay);}
- async function enable(){if(!active())return;if(loaded){if(timer===null)tick();return;}if(loading)return;loading=true;
+ function tick(){timer=null;if(!active()||!frames.length)return;const f=frames[index];applyFrame(f);index=(index+1)%frames.length;timer=setTimeout(tick,f.delay);}
+ async function enable(){if(document.hidden)return;if(loaded){if(motion.matches){stop(true);return;}if(timer===null)tick();return;}if(loading)return;loading=true;
    try{const response=await fetch(local.href,{credentials:"same-origin",cache:"force-cache"});if(!response.ok)return;const body=await response.json();
      if(!Array.isArray(body)||body.length<2||body.length>24||!body.every(f=>typeof f?.src==="string"&&f.src.startsWith("data:image/png;base64,")&&f.src.length<=16000&&Number.isFinite(f.delay)&&f.delay>=150&&f.delay<=1000))return;
-     frames=body;loaded=true;if(active())tick();
+     frames=body;loaded=true;if(active())tick();else if(motion.matches)stop(true);
    }catch{}finally{loading=false;}
  }
- function sync(){if(active())void enable();else stop(motion.matches);}
+ function sync(){if(document.hidden)stop();else void enable();}
  document.addEventListener("visibilitychange",sync);
  if(motion.addEventListener)motion.addEventListener("change",sync);else motion.addListener?.(sync);
  window.addEventListener("pagehide",()=>stop());
