@@ -1,7 +1,7 @@
 /* DIAMOND Watchdog — canonical, opt-in browser diagnostics. No telemetry is uploaded. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.24.3";
+  const VERSION = "2026.12.24.4";
   const DISPLAY_KEY="diamond-watchdog-display-v1";
   const DISPLAY_MODES=new Set(["icon","inline","stacked"]);
   const displayValue=(value,fallback="inline")=>DISPLAY_MODES.has(value)?value:DISPLAY_MODES.has(fallback)?fallback:"inline";
@@ -145,7 +145,15 @@
       .diamond-watchdog-launch .dw-wordmark{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.4px;min-width:0;white-space:normal;overflow-wrap:normal}
       .diamond-watchdog-launch .dw-badge{margin-left:auto;white-space:nowrap;font:10px system-ui;color:var(--muted,#a59c91)}
       button.diamond-watchdog-launch.dw-compact{position:relative;flex:0 0 44px;width:44px!important;min-width:44px;height:44px;padding:0!important;justify-content:center;gap:0;background:transparent!important}
-      .dw-inline .dw-wordmark{white-space:nowrap!important}.dw-stacked .dw-wordmark{display:flex;flex-direction:column;line-height:1.05;white-space:nowrap!important}.dw-compact .dw-wordmark{display:none!important}.dw-compact .dw-badge{position:absolute;right:0;bottom:1px;margin:0;font-size:9px;color:var(--gold,#d8b77e)}
+      /* Inline is a single unbreakable optical unit: host styles must not turn
+         its two word spans into blocks or force the launcher below its contents. */
+      button.diamond-watchdog-launch.dw-inline{display:inline-flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start;box-sizing:border-box;flex:0 0 auto!important;width:max-content!important;min-width:max-content!important;max-width:none!important;gap:6px;padding:4px 6px!important}
+      button.diamond-watchdog-launch.dw-inline>.dw-wordmark{display:inline-flex!important;flex:0 0 auto!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:.24em;width:max-content!important;min-width:max-content!important;max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;line-height:1.15!important;font-size:clamp(9px,2.8vw,11px)}
+      button.diamond-watchdog-launch.dw-inline>.dw-wordmark>span{display:inline!important;flex:none!important;width:auto!important;min-width:0!important;max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;line-height:inherit!important}
+      button.diamond-watchdog-launch.dw-inline>.dw-badge{flex:0 0 auto;margin-left:0;font-size:9px}
+      button.diamond-watchdog-launch.dw-inline>.dw-badge:empty{display:none!important}
+      button.diamond-watchdog-launch.dw-stacked>.dw-wordmark{display:flex!important;flex-direction:column!important;line-height:1.05!important;white-space:nowrap!important}
+      .dw-compact .dw-wordmark{display:none!important}.dw-compact .dw-badge{position:absolute;right:0;bottom:1px;margin:0;font-size:9px;color:var(--gold,#d8b77e)}
       .diamond-watchdog-dialog{box-sizing:border-box;width:min(570px,calc(100% - 28px));max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;border:1px solid rgba(216,183,126,.34);border-radius:20px;padding:22px;color:var(--text,#f2efeb);background:var(--panel,#191715);font:14px/1.55 system-ui,sans-serif;box-shadow:0 25px 96px #0009}
       .diamond-watchdog-dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(5px)}
       .diamond-watchdog-dialog [hidden]{display:none!important}

@@ -145,3 +145,12 @@ test("owner preview uses actual canonical animated art and all variants without 
  const original=f.host.fetch;
  for(const mode of ["icon","inline","stacked"]){assert.equal(globalThis.DiamondWatchdog.renderPreview(preview,mode),true);assert.equal(preview.dataset.dwDisplay,mode);assert.equal(preview.disabled,true);assert.match(image.src,/diamond-watchdog\.gif$/);assert.equal(preview.dataset.diamondWatchdogMounted,undefined);assert.equal(f.host.fetch,original)}
 });
+
+test("inline layout is explicitly one horizontal unbreakable unit and preserves original gem size",async()=>{
+ const source=await readFile(new URL("../diamond-watchdog.js",import.meta.url),"utf8");
+ assert.match(source,/button\.diamond-watchdog-launch\.dw-inline\{[^}]*display:inline-flex!important[^}]*flex-wrap:nowrap!important[^}]*min-width:max-content!important/);
+ assert.match(source,/\.dw-inline>\.dw-wordmark\{[^}]*flex-direction:row!important[^}]*flex-wrap:nowrap!important[^}]*white-space:nowrap!important/);
+ assert.match(source,/\.dw-inline>\.dw-wordmark>span\{[^}]*display:inline!important[^}]*white-space:nowrap!important/);
+ assert.match(source,/\.dw-stacked>\.dw-wordmark\{[^}]*flex-direction:column!important/);
+ assert.match(source,/\.diamond-watchdog-gem\{[^}]*width:32px;height:32px;flex:0 0 32px/);
+});
