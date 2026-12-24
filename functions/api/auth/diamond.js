@@ -4,6 +4,23 @@ import { json, sameOrigin, passwordHash } from "./_shared.js";
 const USERINFO_URL = "https://diamondbot.pages.dev/api/auth/oauth2/userinfo";
 const DIAMOND_ID_CLAIM = "https://diamondbot.pages.dev/claims/diamond_id";
 
+// A provider outage or exhausted database is not an invalid credential.
+function temporaryIdentityFailure(message = "DIAMOND sign-in is temporarily unavailable. Please try again later.") {
+  return json({ error: message }, 503);
+}
+function isDailyD1Limit(error) {
+  const detail = String(error?.message || error);
+  return /D1_ERROR.*(?:daily row read limit|free tier daily|daily.*quota)|exceeded.*(?:daily )?row read limit/i.test(detail);
+}
+function accountCapacityFailure() {
+  const now = new Date();
+  const retryAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  return json(
+    { error: "DIAMOND account storage has reached its daily capacity. Please try again after midnight UTC.", retryAt: retryAt.toISOString() },
+    503, { "retry-after": String(Math.max(1, Math.ceil((retryAt - now) / 1000))) },
+  );
+}
+
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
   if (!env.DB) return json({ error: "Account storage is unavailable." }, 503);
@@ -13,12 +30,19 @@ export async function onRequestPost({ request, env }) {
     const accessToken = String(body.accessToken || "");
     if (!/^[A-Za-z0-9_-]{24,256}$/.test(accessToken)) return json({ error: "A valid DIAMOND access token is required." }, 400);
 
-    const profileResponse = await fetch(USERINFO_URL, {
-      headers: { authorization: `Bearer ${accessToken}` },
-      cf: { cacheTtl: 0 },
-    });
-    if (!profileResponse.ok) return json({ error: "DIAMOND could not verify this account. Please sign in again." }, 401);
-    const profile = await profileResponse.json();
+    let profile;
+    try {
+      const profileResponse = await fetch(USERINFO_URL, {
+        headers: { authorization: `Bearer ${accessToken}` },
+        cf: { cacheTtl: 0 },
+      });
+      if (profileResponse.status === 429 || profileResponse.status >= 500) return temporaryIdentityFailure();
+      if (!profileResponse.ok) return json({ error: "DIAMOND could not verify this account. Please sign in again." }, 401);
+      profile = await profileResponse.json();
+      if (!profile || typeof profile !== "object" || Array.isArray(profile)) return temporaryIdentityFailure();
+    } catch {
+      return temporaryIdentityFailure();
+    }
     const sub = String(profile.sub || "");
     const diamondId = String(profile[DIAMOND_ID_CLAIM] || profile.preferred_username || "");
     if (!sub || !/^[A-Za-z0-9._-]{3,32}$/.test(diamondId)) {
@@ -78,6 +102,7 @@ export async function onRequestPost({ request, env }) {
       name: String(profile.name || diamondId),
     }, 200, { "set-cookie": sessionCookie(session.token, 2592000) });
   } catch (error) {
+    if (isDailyD1Limit(error)) return accountCapacityFailure();
     if (/unique|constraint/i.test(String(error?.message || error))) {
       return json({ error: "This DIAMOND ID or DiamondChat account is already linked elsewhere." }, 409);
     }
