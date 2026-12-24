@@ -13,12 +13,21 @@ export async function getSession(request,env){
   if(!env.DB)return null;
   const token=readCookie(request);
   if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))return null;
-  const hash=await digest(token);
-  return await env.DB.prepare("SELECT owner_id,user_id,token_hash FROM guest_sessions WHERE token_hash=? AND expires_at>?").bind(hash,new Date().toISOString()).first();
+  try{
+    const hash=await digest(token);
+    return await env.DB.prepare("SELECT owner_id,user_id,token_hash FROM guest_sessions WHERE token_hash=? AND expires_at>?").bind(hash,new Date().toISOString()).first();
+  }catch{
+    return null;
+  }
 }
 export async function getSessionOwner(request,env){
-  const session=await getSession(request,env);
-  return session?.owner_id||null;
+  try{
+    const session=await getSession(request,env);
+    if(session?.owner_id)return session.owner_id;
+  }catch{}
+  const token=readCookie(request);
+  if(/^[A-Za-z0-9_-]{40,60}$/.test(token))return "guest:"+await digest(token);
+  return null;
 }
 export async function createAccountSession(env,userId){
   const bytes=crypto.getRandomValues(new Uint8Array(32));

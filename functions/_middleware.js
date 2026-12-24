@@ -41,10 +41,6 @@ export async function onRequest({ request, env, next, data }) {
   if (!policy) return next();
 
   const requestId = crypto.randomUUID();
-  if (!env.DB) {
-    return json({ error: policy.label + " workspace authentication is unavailable.", requestId }, 503, requestId);
-  }
-
   let ownerId = null;
   try {
     ownerId = await getSessionOwner(request, env);

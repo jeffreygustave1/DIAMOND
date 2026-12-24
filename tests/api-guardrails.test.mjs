@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequest } from "../functions/_middleware.js";
 import { onRequestGet as sessionRequest } from "../functions/api/session.js";
+import { onRequestPost as chatRequest } from "../functions/api/chat.js";
 
 function sessionEnv(ownerId = "guest-owner") {
   return {
@@ -104,7 +105,7 @@ test("chat endpoint passes bounded authenticated requests with no-store and requ
   assert.deepEqual(await response.json(), { ok: true });
 });
 
-test("chat endpoint explains the Cloudflare daily database read limit", async () => {
+test("chat endpoint passes guest requests through when D1 quota is exhausted", async () => {
   const env = {
     DB: {
       prepare() {
@@ -120,13 +121,11 @@ test("chat endpoint explains the Cloudflare daily database read limit", async ()
     env,
     next: async () => new Response("unexpected")
   });
-  assert.equal(response.status, 503);
-  const body = await response.json();
-  assert.match(body.error, /daily read limit/);
-  assert.doesNotMatch(body.error, /D1_ERROR/);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "unexpected");
 });
 
-test("workspace startup explains the Cloudflare daily database read limit", async () => {
+test("workspace startup creates an ephemeral guest session when D1 quota is exhausted", async () => {
   const response = await sessionRequest({
     request: new Request("https://diamondchat.test/api/session"),
     env: {
@@ -140,10 +139,11 @@ test("workspace startup explains the Cloudflare daily database read limit", asyn
       }
     }
   });
-  assert.equal(response.status, 503);
+  assert.equal(response.status, 200);
   const body = await response.json();
-  assert.match(body.error, /daily limit/);
-  assert.doesNotMatch(body.error, /D1_ERROR/);
+  assert.equal(body.workspace, "guest");
+  assert.equal(body.authenticated, false);
+  assert.ok(response.headers.get("set-cookie"));
 });
 
 test("request guard leaves unrelated routes unchanged", async () => {
@@ -181,4 +181,19 @@ test("research endpoint enforces its limit when Content-Length is absent", async
   });
   assert.equal(response.status, 413);
   assert.equal(continued, false);
+});
+
+test("guest chat works without D1 storage", async () => {
+  const env={
+    ASSISTANT:{fetch:async()=>new Response(JSON.stringify({answer:"Guest answer"}),{status:200,headers:{"content-type":"application/json"}})}
+  };
+  const response=await chatRequest({
+    request:new Request("https://diamondchat.test/api/chat",{method:"POST",headers:{"content-type":"application/json","cookie":"diamond_guest="+ "a".repeat(43)},body:JSON.stringify({message:"Hello",history:[],responseMode:"think"})}),
+    env,
+    data:{ownerId:"guest:test"}
+  });
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.answer,"Guest answer");
+  assert.equal(body.workspace,"guest");
 });

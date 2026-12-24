@@ -1,7 +1,7 @@
 import {getSessionOwner} from "./_auth.js";
 export async function onRequestGet({ request, env }) {
   const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
-  if(!env.DB) return json({error:"Conversation storage is not configured."},503);
+  if(!env.DB) return json({conversations:[],conversation:null,messages:[]});
   const params=new URL(request.url).searchParams;
   const id=params.get("id");
   const ownerId=await getSessionOwner(request,env);
