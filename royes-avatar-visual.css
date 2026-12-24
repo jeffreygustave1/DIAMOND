@@ -1,28 +1,3 @@
-/* A responsive, original 3D-look ROYES avatar. All face frames share a grid. */
+/* Approved portrait fallback: a fully transparent still, not an animated sprite. */
 .royes-visual-host{position:relative}
-.royes-visual-host>.royes-visual{display:block;position:relative;width:100%;height:100%;max-width:none;aspect-ratio:1/1;margin:auto;isolation:isolate}
-.royes-visual .royes-visual-head{display:block;position:absolute;inset:0;transform:none;animation:none}
-.royes-visual .royes-visual-face{display:block;position:absolute;inset:0;background-image:url("./assets/royes/face-expressions.png");background-repeat:no-repeat;background-size:300% 300%;background-position:0 0}
-.royes-visual .royes-visual-face[data-frame="1"]{background-position:50% 0}
-.royes-visual .royes-visual-face[data-frame="2"]{background-position:100% 0}
-.royes-visual .royes-visual-face[data-frame="3"]{background-position:0 50%}
-.royes-visual .royes-visual-face[data-frame="4"]{background-position:50% 50%}
-.royes-visual .royes-visual-face[data-frame="5"]{background-position:100% 50%}
-.royes-visual .royes-visual-face[data-frame="6"]{background-position:0 100%}
-.royes-visual .royes-visual-face[data-frame="7"]{background-position:50% 100%}
-.royes-visual .royes-visual-face[data-frame="8"]{background-position:100% 100%}
-.royes-visual .royes-visual-layer{display:block;position:absolute;inset:0;pointer-events:none}
-.royes-visual .royes-visual-layer>svg.royes-visual-accessories{display:block;width:100%;height:100%;position:absolute;inset:0;overflow:visible;pointer-events:none}
-.royes-visual [data-royes-hat],.royes-visual [data-royes-glasses],.royes-visual [data-royes-earrings]{display:none}
-.royes-visual[data-hat="cowboy"] [data-royes-hat="cowboy"],.royes-visual[data-hat="fedora"] [data-royes-hat="fedora"],.royes-visual[data-hat="cap"] [data-royes-hat="cap"],.royes-visual[data-glasses="aviator"] [data-royes-glasses="aviator"],.royes-visual[data-glasses="round"] [data-royes-glasses="round"],.royes-visual[data-glasses="square"] [data-royes-glasses="square"],.royes-visual[data-earrings="stud"] [data-royes-earrings="stud"],.royes-visual[data-earrings="gold"] [data-royes-earrings="gold"],.royes-visual[data-earrings="hoop"] [data-royes-earrings="hoop"]{display:inline}
-/* Fixed camera. Only the lower chest layer breathes; the head never tilts as a flat image. */
-.royes-visual .royes-visual-torso{pointer-events:none;mask-image:linear-gradient(transparent 63%,#000 75%);-webkit-mask-image:linear-gradient(transparent 63%,#000 75%);transform-origin:center bottom;animation:royes-visual-breath 5.5s ease-in-out infinite}
-@keyframes royes-visual-breath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.005)}}
-@media(prefers-reduced-motion:reduce){.royes-visual .royes-visual-torso{animation:none;transform:none}}
-
-/* Accessories are registered to the new eye line and ear positions. Pose changes move just the eyewear, not the body. */
-.royes-visual [data-royes-glasses]{transform-box:view-box;transform:translateY(4.1%)}
-.royes-visual [data-royes-earrings]{transform-box:view-box;transform:translateY(2%)}
-.royes-visual[data-pose="6"] [data-royes-glasses]{transform:translate(-3.1%,4.1%)}
-.royes-visual[data-pose="7"] [data-royes-glasses]{transform:translate(3.1%,4.1%)}
-.royes-visual[data-pose="8"] [data-royes-glasses]{transform:translateY(1.6%)}
+.royes-visual-host>.royes-approved-portrait{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;object-position:bottom center;transform:none;animation:none;pointer-events:none}
