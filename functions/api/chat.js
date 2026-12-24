@@ -71,6 +71,7 @@ export async function onRequestPost({request,env,data}) {
     const member=!!session?.user_id;
     if(member&&session.owner_id)ownerId=session.owner_id;
     if(body.expectedWorkspace==="member"&&!member)return json({error:"Your member session could not be verified. Sign in again to reopen your saved conversation.",code:"MEMBER_SESSION_UNVERIFIED"},401);
+    if(!member&&/^(?:please\s+)?(?:remember|save|keep in mind|don\x27t forget|do not forget)(?:\s+that)?[,: ]+/i.test(message))return json({conversationId:String(body.conversationId||""),answer:"I can keep track of that while this chat is open, but guest conversations and memories are not saved. Sign in to DiamondChat to keep your conversations and memories.",createdAt:new Date().toISOString(),workspace:"guest"});
     let canPersist=member&&!!env.DB;
     const history=(Array.isArray(body.history)?body.history:[])
       .filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
