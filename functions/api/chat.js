@@ -159,7 +159,7 @@ export async function onRequestPost({request,env,data}) {
       });
       let sharedData={};
       try{sharedData=await shared.json();}catch{}
-      if(!shared.ok)return json({error:sharedData?.error||"The shared DIAMOND engine is temporarily unavailable."},shared.status);
+      if(!shared.ok)return json({error:sharedData?.error||"The shared DIAMOND engine is temporarily unavailable.",errorCode:sharedData?.errorCode||"MODEL_UNAVAILABLE",requestId:sharedData?.requestId||null},shared.status);
       answer=String(sharedData?.answer||"").trim();
     }
     if(!answer)return json({error:"The AI model returned an empty answer."},502);

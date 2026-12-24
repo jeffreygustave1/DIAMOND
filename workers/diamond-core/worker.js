@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.24.6";
+const ENGINE_VERSION = "2026.12.24.7";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -87,38 +87,96 @@ const VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 const clean = value => typeof value === "string" ? value.trim() : "";
 const imagePattern = /^data:image\/(?:jpeg|png|webp);base64,/i;
 
-function responseText(value) {
-  if (typeof value === "string") return clean(value);
-  if (Array.isArray(value)) {
-    return value.map(part => typeof part === "string" ? part : clean(part?.text)).filter(Boolean).join("\n").trim();
+// Extract only visible assistant content from supported provider response envelopes.
+// Never traverse reasoning_content, analysis, tool_calls, function arguments, or metadata.
+function responseText(value,depth=0) {
+  if(depth>7||value==null)return "";
+  if(typeof value==="string")return clean(value);
+  if(Array.isArray(value))return value.slice(0,32).map(part=>responseText(part,depth+1)).filter(Boolean).join("\n").trim();
+  if(typeof value!=="object")return "";
+  const type=typeof value.type==="string"?value.type.toLowerCase():"";
+  if(type&&!["text","output_text","message","assistant","chat.completion","chat.completion.chunk","response","response.output_text","refusal"].includes(type))return "";
+  if(value.role&&value.role!=="assistant")return "";
+  if(type==="message"||value.role==="assistant"||Object.hasOwn(value,"content"))return responseText(value.content,depth+1)||responseText(value.refusal,depth+1);
+  if(typeof value.value==="string"&&(!type||type==="text"||type==="output_text"))return clean(value.value);
+  if(Object.hasOwn(value,"text"))return responseText(value.text,depth+1);
+  if(type==="refusal")return responseText(value.refusal,depth+1);
+  return "";
+}
+function modelText(result,depth=0) {
+  if(depth>7||result==null)return "";
+  if(typeof result==="string"||Array.isArray(result))return responseText(result,depth+1);
+  if(typeof result!=="object"||result.error||result.success===false)return "";
+  if(result.type&&/reasoning|analysis|tool|function/i.test(result.type))return "";
+  for(const key of ["answer","caption","description","response","output_text","text"]){
+    const value=responseText(result[key],depth+1)||((key==="response"&&typeof result[key]==="object")?modelText(result[key],depth+1):"");
+    if(value)return value;
+  }
+  const choices=Array.isArray(result.choices)?result.choices.slice(0,5):[];
+  for(const choice of choices){
+    const value=responseText(choice?.message?.content,depth+1)||responseText(choice?.message?.refusal,depth+1)||responseText(choice?.text,depth+1)||responseText(choice?.delta?.content,depth+1);
+    if(value)return value;
+  }
+  const content=responseText(result.message?.content,depth+1)||responseText(result.content,depth+1);
+  if(content)return content;
+  for(const key of ["result","data","output"]){
+    const value=modelText(result[key],depth+1);if(value)return value;
   }
   return "";
 }
-
-function modelText(result) {
-  let current = result;
-  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
-    for (const key of ["answer", "caption", "description", "response", "output_text", "text"]) {
-      const value = responseText(current[key]);
-      if (value) return value;
-    }
-    const choiceText = responseText(current.choices?.[0]?.message?.content ?? current.choices?.[0]?.text);
-    if (choiceText) return choiceText;
-    current = current.result ?? current.data ?? current.output;
-  }
-  return responseText(result);
-}
-
 function sanitizeAnswer(value) {
   return clean(value)
     .replace(/<think(?:\s[^>]*)?>[\s\S]*?<\/think>/gi, "")
     .replace(/<analysis(?:\s[^>]*)?>[\s\S]*?<\/analysis>/gi, "")
-    .replace(/(?:^|\n)(?:analysis|reasoning|chain of thought)\s*:[\s\S]*?(?=\n[A-Z][A-Za-z ]{2,30}:|\n(?:[-*]|\d+[.)])|\n\n|$)/gi, "")
-    .replace(/^(?:analysis|reasoning|chain of thought)\s*:\s*/i, "")
-    .replace(/^\s*\n+/, "")
-    .trim();
+    .replace(/^[\s\S]*?<\/(?:think|analysis)>/i,"")
+    .replace(/<(?:think|analysis)(?:\s[^>]*)?>[\s\S]*$/i,"")
+    .replace(/(?:^|\n)(?:analysis|reasoning|chain of thought)\s*:[\s\S]*?(?=\n(?:final answer|answer|conclusion)\s*:|$)/gi,"")
+    .replace(/^(?:final answer|answer)\s*:\s*/i,"")
+    .replace(/^\s*\n+/,"").trim();
 }
-
+function providerError(error) {
+  const msg=String(error?.message||error||"").toLowerCase(),code=String(error?.code||error?.status||"");
+  if(code==="MODEL_TIMEOUT"||error?.name==="TimeoutError"||/time(?:d)?\s*out|deadline exceeded/.test(msg))return "MODEL_TIMEOUT";
+  if(code==="CLIENT_CANCELLED"||error?.name==="AbortError")return "CLIENT_CANCELLED";
+  if(/quota|daily limit|neurons|billing|usage limit|insufficient credits/.test(msg))return "MODEL_QUOTA";
+  if(code==="429"||/rate.?limit|too many requests/.test(msg))return "MODEL_RATE_LIMIT";
+  if(code==="MODEL_EMPTY")return "MODEL_EMPTY";
+  if(code==="MODEL_TOOL_ONLY")return "MODEL_TOOL_ONLY";
+  return "MODEL_UNAVAILABLE";
+}
+function taggedError(code){const error=new Error(code);error.code=code;return error;}
+function resultError(result){
+  if(result&&typeof result==="object"&&(result.error||result.success===false)){
+    const e=result.error||result.errors?.[0]||"Provider returned an error";
+    const error=new Error(typeof e==="string"?e:String(e.message||"Provider returned an error"));
+    error.code=e.code||result.status||result.code;return error;
+  }
+  return null;
+}
+function toolOnly(result,depth=0){
+  if(depth>5||!result||typeof result!=="object")return false;
+  if(result.tool_calls?.length||result.function_call||result.finish_reason==="tool_calls"||/^(?:tool_call|function_call)$/.test(String(result.type||"")))return true;
+  if(Array.isArray(result))return result.slice(0,20).some(x=>toolOnly(x,depth+1));
+  return ["result","data","output","choices","message"].some(key=>toolOnly(result[key],depth+1));
+}
+// Workers AI binding calls do not expose a portable abort guarantee. Bound waiting
+// time and stop dispatching further attempts after timeout/cancel to avoid concurrent paid work.
+export async function runModelWithDeadline(env,model,options,signal,ms){
+  if(signal?.aborted)throw taggedError("CLIENT_CANCELLED");
+  let timer,onAbort;
+  const deadline=new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(taggedError("MODEL_TIMEOUT")),ms);
+    if(signal){onAbort=()=>reject(taggedError("CLIENT_CANCELLED"));signal.addEventListener("abort",onAbort,{once:true});}
+  });
+  try{
+    const result=await Promise.race([Promise.resolve().then(()=>env.AI.run(model,options)),deadline]);
+    const failure=resultError(result);if(failure)throw failure;
+    const answer=sanitizeAnswer(modelText(result));
+    if(!answer)throw taggedError(toolOnly(result)?"MODEL_TOOL_ONLY":"MODEL_EMPTY");
+    return answer;
+  }finally{clearTimeout(timer);if(onAbort)signal.removeEventListener("abort",onAbort);}
+}
+function mayFallback(code){return ["MODEL_EMPTY","MODEL_TOOL_ONLY","MODEL_UNAVAILABLE"].includes(code);}
 function normalizeImages(body) {
   const images = Array.isArray(body?.images) ? body.images.slice() : [];
   const screenPermission = body?.screenShareActive === true || body?.screenshotAttached === true;
@@ -179,8 +237,8 @@ export default {
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers });
     const requestId = crypto.randomUUID();
     headers["X-Request-ID"] = requestId;
-    const unavailable = (message = "DIAMOND is temporarily unavailable. Please try again shortly.", status = 503) =>
-      Response.json({ error: message, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { status, headers });
+    const unavailable = (message = "DIAMOND is temporarily unavailable. Please try again shortly.", status = 503, errorCode = "MODEL_UNAVAILABLE") =>
+      Response.json({ error: message, errorCode, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { status, headers });
 
     const declaredLength = Number(request.headers.get("content-length") || 0);
     if (declaredLength > 20_000_000) return unavailable("Request is too large. Reduce the message or attached media.", 413);
@@ -298,12 +356,11 @@ export default {
           ...history,
           { role: "user", content: imageContent }
         ];
-        const vision = await env.AI.run(VISION_MODEL, {
+        answer = await runModelWithDeadline(env,VISION_MODEL, {
           messages: visionMessages,
           max_tokens: liveObservation ? 110 : liveChatView ? 420 : Math.min(modeSettings[mode].max_tokens, 900),
           temperature: modeSettings[mode].temperature
-        });
-        answer = sanitizeAnswer(modelText(vision));
+        }, request.signal, 14000);
       } else {
         const messages = [
           { role: "system", content: system },
@@ -311,28 +368,28 @@ export default {
           { role: "user", content: message }
         ];
         const options = { messages, max_tokens: modeSettings[mode].max_tokens, temperature: modeSettings[mode].temperature };
-        let result;
-        if (mode === "fast") {
-          try { result = await env.AI.run(FAST_TEXT_MODEL, options); }
-          catch { result = await env.AI.run(TEXT_MODEL, options); }
-        } else {
-          try { result = await env.AI.run(TEXT_MODEL, options); }
-          catch {
-            result = await env.AI.run(FAST_TEXT_MODEL, {
-              ...options,
-              max_tokens: Math.max(380, Math.min(options.max_tokens, 800)),
-              temperature: Math.min(options.temperature, 0.35)
-            });
-          }
+        const primary=mode==="fast"?FAST_TEXT_MODEL:TEXT_MODEL;
+        const secondary=mode==="fast"?TEXT_MODEL:FAST_TEXT_MODEL;
+        try{answer=await runModelWithDeadline(env,primary,options,request.signal,mode==="think"?17000:12000);}
+        catch(error){
+          const code=providerError(error);
+          if(!mayFallback(code)||request.signal?.aborted)throw error;
+          const retryOptions=mode==="fast"?options:{...options,max_tokens:Math.max(380,Math.min(options.max_tokens,800)),temperature:Math.min(options.temperature,0.35)};
+          answer=await runModelWithDeadline(env,secondary,retryOptions,request.signal,8000);
         }
-        answer = sanitizeAnswer(modelText(result));
       }
       return answer
         ? Response.json({ answer, mode, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { headers })
-        : unavailable("DIAMOND's response service returned no text.", 502);
+        : unavailable("The assistant could not produce a visible answer. Please retry or simplify the request.", 502, "MODEL_EMPTY");
     } catch (error) {
-      console.error("DIAMOND request failed", String(error?.message || error).slice(0, 300));
-      return unavailable("DIAMOND is temporarily unavailable. Please try again shortly.", 503);
+      const code=providerError(error);
+      console.error("DIAMOND model request failed",code,requestId);
+      if(code==="MODEL_TIMEOUT")return unavailable("DIAMOND took too long to respond. Please retry in a moment or ask a shorter question.",504,code);
+      if(code==="CLIENT_CANCELLED")return unavailable("The response request was cancelled.",499,code);
+      if(code==="MODEL_RATE_LIMIT")return unavailable("DIAMOND is receiving too many requests. Please wait a moment and retry.",429,code);
+      if(code==="MODEL_QUOTA")return unavailable("DIAMOND has reached its AI service usage limit. Please retry after the service limit resets.",429,code);
+      if(code==="MODEL_EMPTY"||code==="MODEL_TOOL_ONLY")return unavailable(images.length?"DIAMOND could not produce a visible answer for the supplied image. Please retry or attach a clearer image.":"DIAMOND could not produce a visible answer. Please retry or simplify the request. No external action was completed.",502,code);
+      return unavailable("DIAMOND could not reach its response service. Please retry shortly.",503,code);
     }
   }
 };
