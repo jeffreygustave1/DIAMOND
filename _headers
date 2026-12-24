@@ -10,3 +10,10 @@
 /diamond-watchdog.gif
   Cache-Control: no-cache, must-revalidate
   Access-Control-Allow-Origin: *
+
+/diamond-wake-listener.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+/
+  Cache-Control: no-cache, must-revalidate
+/index.html
+  Cache-Control: no-cache, must-revalidate
