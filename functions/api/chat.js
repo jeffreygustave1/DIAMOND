@@ -82,9 +82,11 @@ export async function onRequestPost({request,env,data}) {
         return json({error:failure.error,code:failure.code},failure.status);
       }
       if(assistant==="royes"&&!membership.royes)
-        return json({error:"ROYCE is not connected to the direct shared engine yet.",code:"royes_unavailable"},503);
+        return json({error:"The Premium assistant is not connected to the direct shared engine yet.",code:"royes_unavailable"},503);
     }
     if(!member&&/^(?:please\s+)?(?:remember|save|keep in mind|don\x27t forget|do not forget)(?:\s+that)?[,: ]+/i.test(message))return json({conversationId:String(body.conversationId||""),answer:"I can keep track of that while this chat is open, but guest conversations and memories are not saved. Sign in to DiamondChat to keep your conversations and memories.",createdAt:new Date().toISOString(),workspace:"guest"});
+    let avatarProfile=null,persona=defaultProfile;
+    if(assistant==="royes"){try{persona=await getProfile(env,session.user_id)}catch{return json({error:"Your Premium character profile is temporarily unavailable."},503)}}
     let canPersist=member&&!!env.DB;
     const history=(Array.isArray(body.history)?body.history:[])
       .filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
@@ -109,7 +111,7 @@ export async function onRequestPost({request,env,data}) {
 
         const id=String(body.conversationId||crypto.randomUUID()).slice(0,80);
         const now=new Date().toISOString();
-        await env.DB.prepare("INSERT OR IGNORE INTO conversations (id,title,owner_id,created_at,updated_at) VALUES (?,?,?,?,?)").bind(id,(assistant==="royes"?"ROYCE · ":"")+message.replace(/\s+/g," ").slice(0,72),ownerId,now,now).run();
+        await env.DB.prepare("INSERT OR IGNORE INTO conversations (id,title,owner_id,created_at,updated_at) VALUES (?,?,?,?,?)").bind(id,(assistant==="royes"?(persona.character==="royes"?"ROYES · ":"ROYCE · "):"")+message.replace(/\s+/g," ").slice(0,72),ownerId,now,now).run();
         const owns=await env.DB.prepare("SELECT id FROM conversations WHERE id=? AND owner_id=?").bind(id,ownerId).first();
         if(owns){
           await env.DB.prepare("UPDATE conversations SET updated_at=? WHERE id=? AND owner_id=?").bind(now,id,ownerId).run();
@@ -143,8 +145,7 @@ export async function onRequestPost({request,env,data}) {
 
     const githubRelevant=/\bgithub\b/i.test(message)||history.some(item=>/\bgithub\b/i.test(item.content));
     const githubStatus=await githubCapabilityStatus(env,member,session?.user_id,githubRelevant);
-    let avatarProfile=null,persona=defaultProfile;
-    if(assistant==="royes"){try{persona=await getProfile(env,session.user_id)}catch{return json({error:"Your Premium character profile is temporarily unavailable."},503)}}
+
     let answer=assistant!=="royes"&&!images.length&&!attachment&&!screenShareActive?githubCapabilityAnswer(message,githubStatus):"";
     if(assistant==="royes"&&!images.length&&!screenShareActive&&!attachment){
       const command=parseAvatarCommand(message);

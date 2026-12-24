@@ -124,7 +124,7 @@ window.DiamondRoyes=(()=>{
     try{
       const result=await api("/api/royes/profile",{action:"character",character});
       if(generation!==profileGeneration||!hasRoyes())return;
-      voiceStatus=result.voice||{};applyProfile(result.profile,true);status.textContent="Your selected character is saved.";
+      voiceStatus=result.voice||{};applyProfile(result.profile,true);callbacks.characterChanged?.(profile.character);status.textContent="Your selected character is saved.";
       await refreshProfile();
     }catch(error){if(generation===profileGeneration&&hasRoyes()){picker.value=profile.character;status.textContent=error.message}}
     finally{if(generation===profileGeneration&&hasRoyes())picker.disabled=false}
@@ -237,5 +237,5 @@ window.DiamondRoyes=(()=>{
     $("royesCall").disabled=!callReady();if($("royesTop"))$("royesTop").textContent=profile.assistantName;$("royesOpen")?.removeAttribute("aria-label");callStatus(message);
     if(savedSession)try{await fetch("/api/royes/call",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"close",sessionId:savedSession}),keepalive:true})}catch{}
   }
-  return {init,open,update,setActive,applyProfile,async runVirtualActivity(value){if(!hasRoyes()||activeAssistant!=="royes")return null;try{return await window.RoyesAvatarVisual?.command?.(value)||null;}catch{return {accepted:false,message:"The virtual 3D activity could not start."};}},getName(){return hasRoyes()?profile.assistantName:"ROYCE"},setThinking(value){DiamondRoyesAvatar.setThinking(value)},replyReady(){DiamondRoyesAvatar.setThinking(false);DiamondRoyesAvatar.react()}};
+  return {init,open,update,setActive,applyProfile,async runVirtualActivity(value){if(!hasRoyes()||activeAssistant!=="royes")return null;try{return await window.RoyesAvatarVisual?.command?.(value)||null;}catch{return {accepted:false,message:"The virtual 3D activity could not start."};}},getName(){return hasRoyes()?profile.assistantName:"ROYCE"},getCharacter(){return hasRoyes()?profile.character:"royce"},setThinking(value){DiamondRoyesAvatar.setThinking(value)},replyReady(){DiamondRoyesAvatar.setThinking(false);DiamondRoyesAvatar.react()}};
 })();
