@@ -3,7 +3,10 @@ import { getSessionOwner } from "./api/_auth.js";
 const ROUTES = new Map([
   ["/api/chat", { maxBytes: 20 * 1024 * 1024, label: "Chat" }],
   ["/api/research", { maxBytes: 16 * 1024, label: "Research" }],
-  ["/api/observe", { maxBytes: 8 * 1024 * 1024, label: "Screen observation" }]
+  ["/api/observe", { maxBytes: 8 * 1024 * 1024, label: "Screen observation" }],
+  ["/api/github/proposals", { maxBytes: 32 * 1024, label: "GitHub proposal" }],
+  ["/api/github/commit", { maxBytes: 4 * 1024, label: "GitHub commit" }],
+  ["/api/github/disconnect", { maxBytes: 4 * 1024, label: "GitHub disconnect" }]
 ]);
 
 function json(data, status, requestId) {
@@ -26,7 +29,7 @@ async function bodyWithinLimit(request, maxBytes) {
       if (done) return true;
       total += value.byteLength;
       if (total > maxBytes) {
-        await reader.cancel();
+        await Promise.allSettled([reader.cancel(), request.body.cancel()]);
         return false;
       }
     }

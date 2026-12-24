@@ -31,13 +31,17 @@ Configure these Cloudflare Pages environment variables and register the matching
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; callback `/api/auth/google`
 - Apple: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`; callback `/api/auth/apple`
 - Phone SMS: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`
+- GitHub coding: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_TOKEN_ENCRYPTION_KEY`; callback `/api/auth/github`
 
 DIAMOND ID and email/password remain available through the existing account endpoints.
+
+The GitHub coding panel drafts changes only for member-selected file paths in a selected repository and branch. Users review the full proposed content and explicitly approve before DIAMOND creates a commit. Commits use the connected account's GitHub permissions and never force-push. GitHub OAuth requires the `repo` and `read:user` scopes; access tokens are encrypted in D1 using a 32-byte key supplied as a Cloudflare secret. Generate that key outside the repository and never commit it.
 
 ## Limits / next work
 
 - Workers AI free allocation is 10,000 Neurons per account per day; requests can fail after the allowance is exhausted.
 - D1 account operations require available Cloudflare database capacity. Guest chat continues when D1 reads are exhausted; account creation, sign-in and saved memory need D1.
+- GitHub access is limited by the connected OAuth account, GitHub API/model quotas, and explicit per-commit confirmation; the service cannot provide unlimited access or bypass provider permissions.
 - The Library is a placeholder. PDF/image parsing and stronger per-user abuse controls remain future work.
 - The supplied Golden Diamond Chat Bubble artwork is integrated into the DIAMOND icon treatment.
 

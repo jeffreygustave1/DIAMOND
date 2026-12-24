@@ -110,6 +110,17 @@ test("chat endpoint passes bounded authenticated requests with no-store and requ
   assert.deepEqual(await response.json(), { ok: true });
 });
 
+test("GitHub proposal requests are bounded before model work", async () => {
+  let continued=false;
+  const response=await onRequest({
+    request:request("/api/github/proposals","x".repeat(32*1024+1)),
+    env:sessionEnv(),
+    next:async()=>{continued=true;return new Response("unexpected")}
+  });
+  assert.equal(response.status,413);
+  assert.equal(continued,false);
+});
+
 test("chat endpoint passes guest requests through when D1 quota is exhausted", async () => {
   const env = {
     DB: {
@@ -203,6 +214,24 @@ test("guest chat works without D1 storage", async () => {
   assert.equal(body.workspace,"guest");
 });
 
+test("chat explains permission-gated GitHub commits instead of refusing categorically", async () => {
+  let assistantRequest;
+  const env={
+    ASSISTANT:{fetch:async(_url,requestOptions)=>{
+      assistantRequest=JSON.parse(requestOptions.body);
+      return new Response(JSON.stringify({answer:"Open the GitHub coding panel to prepare a reviewed proposal."}),{headers:{"content-type":"application/json"}});
+    }}
+  };
+  const response=await chatRequest({
+    request:request("/api/chat",JSON.stringify({message:"Can you commit code to GitHub?",history:[]})),
+    env,
+    data:{ownerId:"guest:test"}
+  });
+  assert.equal(response.status,200);
+  assert.match(assistantRequest.systemContext,/do not categorically refuse/i);
+  assert.match(assistantRequest.systemContext,/explicitly approve the commit/i);
+});
+
 test("homepage exposes configured provider choices and persists response mode", async () => {
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
   assert.match(html,/googleSignIn/);
@@ -216,6 +245,10 @@ test("homepage exposes configured provider choices and persists response mode", 
   assert.match(html,/repeatedObservation/);
   assert.match(html,/hasMeaningfulFrameChange/);
   assert.match(html,/providerStatus/);
+  assert.match(html,/GitHub coding agent/);
+  assert.match(html,/review and approval/);
+  assert.match(html,/Approve and commit/);
+  assert.match(html,/githubProposalId/);
   const inlineScript=html.match(/<script>\s*([\s\S]*?)<\/script>/);
   assert.ok(inlineScript);
   assert.doesNotThrow(()=>new Function(inlineScript[1]));

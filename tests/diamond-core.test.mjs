@@ -358,6 +358,20 @@ test("keeps host-product context optional and subordinate to general-purpose ass
   assert.match(system, /TRUSTED PRODUCT INTEGRATION CONTEXT/);
 });
 
+test("explains GitHub commits as permission-gated actions instead of categorically refusing", async () => {
+  const ai = fakeAI();
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Can you commit code to GitHub?" })
+  }), { AI: ai.binding });
+  assert.equal(response.status, 200);
+  const system = ai.calls[0].options.messages[0].content;
+  assert.match(system, /Do not falsely claim that you are categorically unable to commit code/i);
+  assert.match(system, /explicitly approve a commit/);
+  assert.match(system, /Never claim .* a commit was created unless/i);
+});
+
 test("uses answer-quality instructions and rejects hidden reasoning markers", async () => {
   const ai = fakeAI();
   const response = await worker.fetch(new Request("https://core.test/ask", {

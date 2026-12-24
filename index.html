@@ -132,6 +132,7 @@ $("searchBtn").onclick=()=>{const q=prompt("Search conversation titles");if(q){c
 $("library").onclick=openLibrary;
 async function loadCloudHistory(){let cloudIds=new Set();try{const r=await fetch("/api/conversations");if(r.ok){const d=await r.json();for(const item of (d.conversations||[])){cloudIds.add(item.id);if(!chats.some(x=>x.id===item.id))chats.push({id:item.id,title:item.title,messages:[],localOnly:false})}for(const c of chats)c.localOnly=!cloudIds.has(c.id);save()}}catch{}if(chats.length)selectChat(chats[chats.length-1].id)}
 function renderAccount(){
+  ensureGithubAgentUI();
   $("accountOpen").textContent=authenticated?"◇  "+(accountDiamondId?"@"+accountDiamondId:accountEmail):"◇  Guest workspace";
   $("accountTitle").textContent=authenticated?(accountDiamondId?"Your DIAMOND ID":"Your DIAMOND account"):"Member account";
   $("accountMessage").textContent=accountNotice||(authenticated?(accountDiamondId?"You are signed in with your DIAMOND ID. Your DiamondChat workspace is linked to this identity.":"You are signed in. Your cloud conversations and Library belong to this account."):"Use your DIAMOND ID across the Diamond ecosystem, or create a local email account.");
@@ -140,6 +141,94 @@ function renderAccount(){
   $("accountLogin").hidden=authenticated;$("accountRegister").hidden=authenticated;$("accountLogout").hidden=!authenticated;
   $("diamondIdButton").hidden=authenticated&&!!accountDiamondId;
   $("profileEditor").hidden=!authenticated;
+  $("githubAgent").hidden=!authenticated;
+}
+function ensureGithubAgentUI(){
+  if($("githubAgent"))return;
+  $("profileEditor").insertAdjacentHTML("beforeend",'<section class="github-agent" id="githubAgent" hidden><h4>GitHub coding agent</h4><p id="githubStatus" role="status" aria-live="polite">Connect GitHub to draft and review code changes.</p><button id="githubConnect" type="button">Connect GitHub</button><div id="githubWorkspace" hidden><label>Repository<select id="githubRepo"><option value="">Choose a repository</option></select></label><label>Branch<select id="githubBranch"><option value="">Choose a branch</option></select></label><label>Change request<textarea id="githubGoal" rows="3" maxlength="2400" placeholder="Describe the code change you want"></textarea></label><label>Files to inspect/edit<textarea id="githubPaths" rows="3" placeholder="src/example.js&#10;README.md"></textarea></label><p class="github-agent-note">Only the paths you list are sent for review. DIAMOND drafts changes first; nothing is written to GitHub until you approve the preview. It does not run code or tests.</p><button id="githubDraft" type="button">Draft code changes</button><div id="githubPreview" hidden></div><button id="githubCommit" type="button" hidden>Approve and commit</button><button id="githubDisconnect" class="secondary" type="button">Disconnect GitHub</button></div></section>');
+  const style=document.createElement("style");
+  style.textContent=".github-agent{border-top:1px solid #51473d;margin-top:14px;padding-top:10px}.github-agent h4{margin:5px 0;color:#eadfce}.github-agent p{font-size:11px;color:#b7aa9b;line-height:1.5}.github-agent label{display:block;font-size:11px;color:#d0c5b8;margin:9px 0}.github-agent select,.github-agent textarea{box-sizing:border-box;width:100%;margin-top:4px;padding:7px;border:1px solid #51473d;border-radius:6px;background:#24211e;color:#eee5da;font:inherit}.github-agent textarea{resize:vertical}.github-agent button{margin:4px 4px 4px 0;border:1px solid #665744;border-radius:7px;background:#352f28;color:#f3eadd;padding:7px 9px;cursor:pointer}.github-agent button:disabled{opacity:.5;cursor:not-allowed}.github-agent-note{font-size:10px!important}.github-preview{max-height:260px;overflow:auto;margin:8px 0;padding:8px;border:1px solid #51473d;border-radius:6px;background:#211e1b}.github-preview h5{margin:8px 0 3px;color:#e8d2a7}.github-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.4 ui-monospace,monospace;color:#ddd;padding:6px;background:#181614;border-radius:4px}";
+  document.head.appendChild(style);
+}
+let githubProposalId="",githubRepositories=[];
+async function githubJson(url,options={}){
+  const response=await fetch(url,{...options,headers:{"content-type":"application/json",...(options.headers||{})}});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"GitHub request failed.");
+  return data;
+}
+async function refreshGithubStatus(){
+  try{
+    const status=await githubJson("/api/github/status");
+    $("githubConnect").disabled=!status.configured;
+    $("githubConnect").hidden=!!status.connected;
+    $("githubWorkspace").hidden=!status.connected;
+    if(!status.configured){$("githubStatus").textContent="GitHub connection needs OAuth credentials and a token-encryption key in Cloudflare settings.";return}
+    if(status.connected){
+      $("githubStatus").textContent="Connected as @"+status.login+". Choose a repository and files to draft a change.";
+      await loadGithubRepositories();
+    }else $("githubStatus").textContent="Connect GitHub to authorize repository access. Each commit still requires your review and approval.";
+  }catch(error){$("githubStatus").textContent=error.message||"GitHub connection status is unavailable."}
+}
+async function loadGithubRepositories(){
+  const select=$("githubRepo");
+  try{
+    const data=await githubJson("/api/github/repos");githubRepositories=data.repositories||[];
+    select.innerHTML='<option value="">Choose a repository</option>'+githubRepositories.filter(repo=>repo.push).map(repo=>'<option value="'+esc(repo.fullName)+'">'+esc(repo.fullName)+(repo.private?" · private":"")+'</option>').join("");
+    if(!githubRepositories.some(repo=>repo.fullName===select.value))select.value="";
+    if(select.value)await loadGithubBranches();
+  }catch(error){$("githubStatus").textContent=error.message||"GitHub repositories could not be loaded."}
+}
+async function loadGithubBranches(){
+  const repo=$("githubRepo").value,select=$("githubBranch");
+  $("githubPreview").hidden=true;$("githubCommit").hidden=true;githubProposalId="";
+  select.innerHTML='<option value="">Loading branches…</option>';
+  if(!repo){select.innerHTML='<option value="">Choose a branch</option>';return}
+  try{
+    const data=await githubJson("/api/github/branches?repo="+encodeURIComponent(repo));
+    select.innerHTML='<option value="">Choose a branch</option>'+(data.branches||[]).map(branch=>'<option value="'+esc(branch)+'">'+esc(branch)+'</option>').join("");
+    select.value=githubRepositories.find(item=>item.fullName===repo)?.defaultBranch||"";
+  }catch(error){select.innerHTML='<option value="">Branches unavailable</option>';$("githubStatus").textContent=error.message||"GitHub branches could not be loaded."}
+}
+function clearGithubProposal(){
+  githubProposalId="";$("githubPreview").hidden=true;$("githubCommit").hidden=true;$("githubCommit").disabled=false;
+}
+async function draftGithubChanges(){
+  const repo=$("githubRepo").value,branch=$("githubBranch").value,goal=$("githubGoal").value.trim();
+  const paths=$("githubPaths").value.split(/\r?\n/).map(path=>path.trim()).filter(Boolean);
+  if(!repo||!branch||!goal||!paths.length){$("githubStatus").textContent="Choose a repository and branch, describe the change, and list the files DIAMOND may inspect.";return}
+  $("githubDraft").disabled=true;$("githubStatus").textContent="Reading the selected files and preparing a reviewable proposal…";$("githubPreview").hidden=true;$("githubCommit").hidden=true;githubProposalId="";
+  try{
+    const proposal=await githubJson("/api/github/proposals",{method:"POST",body:JSON.stringify({repo,branch,goal,paths})});
+    githubProposalId=proposal.proposalId;
+    $("githubPreview").innerHTML='<p><strong>'+esc(proposal.summary)+'</strong><br>Target: '+esc(proposal.repo)+' · '+esc(proposal.branch)+'<br>Commit: '+esc(proposal.commitMessage)+'<br>Expires: '+esc(new Date(proposal.expiresAt).toLocaleTimeString())+'</p>'+proposal.files.map(file=>'<div><h5>'+esc(file.action.toUpperCase())+' · '+esc(file.path)+'</h5>'+(file.action==="delete"?"<p>This file will be deleted.</p>":(file.action==="update"?'<details><summary>Current version</summary><pre>'+esc(file.before)+'</pre></details>':'')+'<details><summary>Proposed version</summary><pre>'+esc(file.content)+'</pre></details>')).join("");
+    $("githubPreview").classList.add("github-preview");$("githubPreview").hidden=false;$("githubCommit").hidden=false;$("githubStatus").textContent="Review every proposed file above. DIAMOND has not changed GitHub.";
+  }catch(error){$("githubStatus").textContent=error.message||"A GitHub change proposal could not be prepared."}
+  finally{$("githubDraft").disabled=false}
+}
+async function commitGithubChanges(){
+  if(!githubProposalId)return;
+  const confirmed=confirm("Commit the reviewed changes to "+$("githubRepo").value+" on "+$("githubBranch").value+"? This writes to GitHub.");
+  if(!confirmed)return;
+  $("githubCommit").disabled=true;$("githubStatus").textContent="Creating the approved commit…";
+  try{
+    const result=await githubJson("/api/github/commit",{method:"POST",body:JSON.stringify({proposalId:githubProposalId})});
+    githubProposalId="";$("githubPreview").hidden=true;$("githubCommit").hidden=true;
+    const link=document.createElement("a");link.href=result.commitUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open commit "+result.commitSha.slice(0,7);
+    $("githubStatus").replaceChildren(document.createTextNode("Committed to "+result.repo+" ("+result.branch+"). "),link);
+  }catch(error){$("githubStatus").textContent=error.message||"GitHub could not create the commit."}
+  finally{$("githubCommit").disabled=false}
+}
+async function disconnectGithub(){
+  if(!confirm("Disconnect GitHub from DIAMOND? This also asks GitHub to revoke the connection."))return;
+  $("githubDisconnect").disabled=true;
+  try{
+    const result=await githubJson("/api/github/disconnect",{method:"POST",body:"{}"});
+    $("githubWorkspace").hidden=true;$("githubConnect").hidden=false;$("githubConnect").disabled=false;
+    $("githubStatus").textContent=result.revoked?"GitHub was disconnected and its authorization was revoked.":"Disconnected locally. Revoke DIAMOND's authorization in GitHub settings if it remains listed.";
+    await refreshAccount();
+  }catch(error){$("githubStatus").textContent=error.message||"GitHub could not be disconnected."}
+  finally{$("githubDisconnect").disabled=false}
 }
 async function refreshAccount(){
   const r=await fetch("/api/auth/me",{cache:"no-store"});const d=await r.json();
@@ -219,12 +308,27 @@ async function accountAction(action){
   }catch(e){accountNotice=e.message}
   finally{$("accountLogin").disabled=$("accountRegister").disabled=$("accountLogout").disabled=false;renderAccount();}
 }
-$("accountOpen").onclick=()=>{if($("accountPanel").hidden){$("panel").hidden=true;placePanel($("accountPanel"),$("accountOpen"));refreshProviderStatus()}else $("accountPanel").hidden=true;};
+function openGithubAgent(){
+  $("panel").hidden=true;$("accountPanel").hidden=false;placePanel($("accountPanel"),$("accountOpen"));
+  refreshProviderStatus();refreshGithubStatus();
+  requestAnimationFrame(()=>$("githubAgent").scrollIntoView({block:"nearest"}));
+}
+$("accountOpen").onclick=()=>{if($("accountPanel").hidden){$("panel").hidden=true;placePanel($("accountPanel"),$("accountOpen"));refreshProviderStatus();if(authenticated)refreshGithubStatus()}else $("accountPanel").hidden=true;};
 $("settings").onclick=()=>{if($("panel").hidden)placePanel($("panel"),$("settings"));else $("panel").hidden=true};
 $("topSettings").onclick=()=>{if($("panel").hidden)placePanel($("panel"),$("topSettings"));else $("panel").hidden=true};
+ensureGithubAgentUI();
 $("accountLogin").onclick=()=>accountAction("login");
 $("accountRegister").onclick=()=>accountAction("register");
 $("accountLogout").onclick=()=>accountAction("logout");
+$("githubConnect").onclick=()=>{if(confirm("Authorize DIAMOND to access your GitHub repositories? You will review and approve every commit before it is written."))location.assign("/api/auth/github")};
+$("githubRepo").onchange=loadGithubBranches;
+$("githubBranch").onchange=clearGithubProposal;
+$("githubGoal").oninput=clearGithubProposal;
+$("githubPaths").oninput=clearGithubProposal;
+$("githubDraft").onclick=draftGithubChanges;
+$("githubCommit").onclick=commitGithubChanges;
+$("githubDisconnect").onclick=disconnectGithub;
+$("plusPlugins").onclick=()=>{ $("plusMenu").hidden=true;openGithubAgent() };
 $("googleSignIn").onclick=()=>providerRedirect("google");
 $("appleSignIn").onclick=()=>providerRedirect("apple");
 $("phoneSignIn").onclick=()=>{$("phoneFlow").hidden=!$("phoneFlow").hidden};
