@@ -4,9 +4,9 @@ import { readFile } from "node:fs/promises";
 
 test("screen sharing requires an explicit user-activated getDisplayMedia call", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const menu = html.match(/<div class="send-menu" id="sendMenu" hidden>([\s\S]*?)<\/div>/);
+  const menu = html.slice(html.indexOf('id="sendMenu"'),html.indexOf('id="diamondVoiceStatus"'));
   assert.ok(menu);
-  assert.equal([...menu[1].matchAll(/<button\b/g)].length, 2);
+  assert.match(menu,/id="sendSelectedTab"/);assert.match(menu,/id="sendLiveScreen"/);assert.match(menu,/id="diamondStopScreen"/);
   assert.match(html, /id="plusScreen" aria-pressed="false"/);
   assert.match(html, /async function startScreenShare\(mode="selected"\)/);
   assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:\{ideal:8,max:12\},displaySurface:"browser"\},audio:false,preferCurrentTab:true,selfBrowserSurface:"include",surfaceSwitching:"exclude"\}\)/);
