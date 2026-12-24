@@ -5,7 +5,7 @@ import vm from "node:vm";
 const ui=await readFile(new URL("../royes.js",import.meta.url),"utf8");
 const floatCode=await readFile(new URL("../royes-float.js",import.meta.url),"utf8");
 function fixture(){
-  const ids=new Map(),inserts=[],window={},mounts={avatar:0,float:0,destroy:0},profile={hat:"none",glasses:"aviator",earrings:"stud",voicePreference:"default",assistantName:"ROYCE",pronouns:"he/him",overlayX:.92,overlayY:.82,overlayMinimized:false};
+  const ids=new Map(),inserts=[],window={},mounts={avatar:0,float:0,destroy:0},profile={character:"royce",hat:"none",glasses:"aviator",earrings:"stud",voicePreference:"default",assistantName:"ROYCE",pronouns:"he/him",overlayX:.92,overlayY:.82,overlayMinimized:false};
   class El{
     constructor(id){this._id=id;this.children=[];this.parentElement=null;this.hidden=true;this.dataset={};this.style={};this.value="";this.disabled=false;this.attributes={};if(id)ids.set(id,this)}
     set id(id){this._id=id;ids.set(id,this)}get id(){return this._id}
@@ -20,16 +20,16 @@ function fixture(){
   const body=new El("body"),nav=new El("nav");body.appendChild(nav);nav.appendChild(new El("library"));nav.appendChild(new El("watchdog"));body.appendChild(new El("topSettings"));
   const document={body,getElementById:id=>ids.get(id)||null,createElement:()=>new El(),querySelectorAll:()=>[],addEventListener(){},hidden:false};
   window.addEventListener=()=>{};window.RoyesFloat={mount(o){assert.equal(o.isEntitled(),true);mounts.float++;return {update(){},destroy(){mounts.destroy++}}}};
-  window.RoyesAvatarVisual={mount(){},render(){},destroy(){}};
+  window.RoyesAvatarVisual={mount(){},render(){},destroy(){},setCharacter(c){mounts.character=c}};
   const avatar={mount(){mounts.avatar++},addTarget(){},removeTarget(){},setAccessories(){},prepareAudio(){},endAudio(){},setThinking(){},react(){}};
-  const fetch=async path=>{if(path.startsWith("/api/royes/profile"))return Response.json({profile,voice:{}});if(path.startsWith("/api/royes/tasks"))return Response.json({tasks:[]});throw Error("Unexpected fetch")};
+  const fetch=async(path,init)=>{if(path.startsWith("/api/royes/profile")){if(init?.body){const body=JSON.parse(init.body);if(body.action==="character"){profile.character=body.character;profile.assistantName=body.character==="royes"?"ROYES":"ROYCE";profile.pronouns=body.character==="royes"?"she/her":"he/him"}}return Response.json({profile,voice:{}})}if(path.startsWith("/api/royes/tasks"))return Response.json({tasks:[]});throw Error("Unexpected fetch")};
   vm.runInNewContext(ui,{window,document,DiamondRoyesAvatar:avatar,fetch,Response,URL,navigator:{mediaDevices:{}},setTimeout,clearTimeout,confirm:()=>false});
   return {api:window.DiamondRoyes,ids,inserts,mounts,nav};
 }
 test("guest and unpaid member never mount ROYCE; only verified Premium mounts it above Watchdog, logout removes it",async()=>{
   const f=fixture();f.api.init({selectAssistant(){},openAccount(){},profileChanged(){}});
   assert.equal(f.ids.has("royesOpen"),false);assert.equal(f.ids.has("royesPanel"),false);assert.equal(f.mounts.avatar,0);assert.equal(f.mounts.float,0);
-  f.api.open();assert.equal(f.ids.get("diamondPremiumInfo").hidden,false);assert.doesNotMatch(f.inserts[0],/>ROYCE<|id="royesPanel"|id="royesAvatar"/i);
+  f.api.open();assert.equal(f.ids.get("diamondPremiumInfo").hidden,false);assert.doesNotMatch(f.inserts[0],/>ROYCE<|>ROYES<|id="royesCharacter"|id="royesPanel"|id="royesAvatar"/i);
   f.api.update({plan:"free",royes:false,modes:["auto"]},true);f.api.open();assert.equal(f.ids.has("royesOpen"),false);
   f.api.update({plan:"premium",royes:true,modes:["auto","think"],voice:false,codingWorker:false},true);
   assert.deepEqual(f.nav.children.map(x=>x.id),["library","royesOpen","watchdog"]);
@@ -52,4 +52,11 @@ test("floating UI uses real pointer capture, keyboard and delegated call control
  assert.match(floatCode,/setPointerCapture/);assert.match(floatCode,/pointermove/);assert.match(floatCode,/ArrowLeft/);
  assert.match(floatCode,/overlayX:fractions.x,overlayY:fractions.y/);assert.match(floatCode,/options.actions\[key\]/);
  assert.doesNotMatch(floatCode,/getUserMedia|speechSynthesis|setInterval.*speak/);
+});
+
+test("verified paid member can select either character; visual model receives only verified returned selection",async()=>{
+ const f=fixture();f.api.init({selectAssistant(){},openAccount(){},profileChanged(){}});f.api.update({plan:"premium",royes:true,modes:["auto"],voice:false,codingWorker:false},true);
+ await new Promise(r=>setTimeout(r,0));const select=f.ids.get("royesCharacter");assert.ok(select);select.value="royes";select.onchange();await new Promise(r=>setTimeout(r,10));assert.equal(f.api.getName(),"ROYES");assert.equal(f.mounts.character,"royes");assert.match(f.ids.get("royesIdentityLabel").textContent,/Pronounced Royes · she\/her/);
+ select.value="royce";select.onchange();await new Promise(r=>setTimeout(r,10));assert.equal(f.api.getName(),"ROYCE");assert.equal(f.mounts.character,"royce");assert.match(f.ids.get("royesIdentityLabel").textContent,/Pronounced Royce · he\/him/);
+ f.api.update({plan:"free",royes:false,modes:["auto"]},false);assert.equal(f.ids.has("royesCharacter"),false);
 });

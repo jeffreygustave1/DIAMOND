@@ -20,7 +20,7 @@ const JSON_HEADERS={"content-type":"application/json",origin:"https://diamondcha
 const req=(path,body,headers=JSON_HEADERS)=>new Request("https://diamondchat.test"+path,{method:"POST",headers,body:JSON.stringify(body)});
 const get=(path)=>new Request("https://diamondchat.test"+path,{headers:{cookie}});
 const requestWorker=headers=>new Request("https://diamondchat.test/api/royes/worker",{method:"POST",headers});
-const schema=await readFile(new URL("../migrations/001_premium_royes.sql",import.meta.url),"utf8");
+const schema=await readFile(new URL("../migrations/001_premium_royes.sql",import.meta.url),"utf8")+"\n"+await readFile(new URL("../migrations/002_premium_characters.sql",import.meta.url),"utf8");
 async function fixture({premium=false}={}){
   const sql=new DatabaseSync(":memory:");
   sql.exec(schema);
@@ -150,7 +150,7 @@ test("ROYCE appearance is scoped to the member and explicit allowlisted natural-
     const initial=await profileGet({request:get("/api/royes/profile"),env});const defaultIdentity=(await initial.json()).profile;assert.equal(defaultIdentity.hat,"none");assert.equal(defaultIdentity.assistantName,"ROYCE");assert.equal(defaultIdentity.pronouns,"he/him");
     const invalid=await profilePost({request:req("/api/royes/profile",{accessories:{hat:"<script>"}}),env});assert.equal(invalid.status,400);
     const r=await profilePost({request:req("/api/royes/profile",{userId:"other-user",action:"command",command:"ROYCE wear a cowboy hat"}),env});assert.equal(r.status,200);assert.equal((await r.json()).profile.hat,"cowboy");
-    assert.equal(sql.prepare("SELECT COUNT(*) AS count FROM royes_profiles WHERE user_id='other-user'").get().count,0);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS count FROM royes_character_profiles WHERE user_id='other-user'").get().count,0);
     const chatChange=await chat({request:req("/api/chat",{message:"ROYCE remove your glasses",assistant:"royes"}),env,data:{ownerId:"user1"}});
     assert.equal(chatChange.status,200);assert.equal((await chatChange.json()).avatarProfile.glasses,"none");
     const saved=await profileGet({request:get("/api/royes/profile"),env});assert.equal((await saved.json()).profile.glasses,"none");
@@ -164,5 +164,32 @@ test("ROYCE appearance is scoped to the member and explicit allowlisted natural-
     env.ROYES_REALTIME={fetch:async(_url,init)=>{const body=JSON.parse(init.body);if(body.action==="status")return Response.json({enrollmentAvailable:true,personalAvailable:false});enrolled=body;return Response.json({url:"https://enroll.example.test/session"})}};
     const unconsented=await profilePost({request:req("/api/royes/profile",{action:"enroll_voice"}),env});assert.equal(unconsented.status,400);assert.equal(enrolled,undefined);
     const consented=await profilePost({request:req("/api/royes/profile",{action:"enroll_voice",confirmConsent:true,userId:"attacker"}),env});assert.equal(consented.status,200);assert.equal(enrolled.memberId,"user1");assert.equal(enrolled.consentScope,"member-own-voice");
+  }finally{sql.close()}
+});
+
+test("both assistant characters are entitlement-gated and member-scoped, with separate profiles and verified persona",async()=>{
+  const {sql,env}=await fixture({premium:true});
+  const post=body=>profilePost({request:req("/api/royes/profile",body),env});
+  try{
+    const first=(await (await profileGet({request:get("/api/royes/profile"),env})).json()).profile;
+    assert.equal(first.character,"royce");assert.equal(first.assistantName,"ROYCE");assert.equal(first.pronouns,"he/him");
+    assert.equal((await post({action:"character",character:"other"})).status,400);
+    let male=(await (await post({action:"preferences",character:"royce",preferences:{assistantName:"My Royce",pronouns:"he/him"}})).json()).profile;
+    assert.equal(male.assistantName,"My Royce");
+    let female=(await (await post({action:"character",character:"royes",userId:"other-user"})).json()).profile;
+    assert.equal(female.character,"royes");assert.equal(female.assistantName,"ROYES");assert.equal(female.pronouns,"she/her");
+    assert.equal((await post({action:"preferences",character:"royce",preferences:{assistantName:"Stale"}})).status,409);
+    female=(await (await post({action:"preferences",character:"royes",preferences:{assistantName:"My Royes",pronouns:"they/them"}})).json()).profile;
+    assert.equal(female.assistantName,"My Royes");
+    const changed=(await (await post({action:"command",character:"royes",command:"ROYES wear a cowboy hat"})).json()).profile;assert.equal(changed.hat,"cowboy");
+    let trusted;env.ASSISTANT.fetch=async(_url,init)=>{trusted=JSON.parse(init.body).systemContext;return Response.json({answer:"Hello"})};
+    const reply=await chat({request:req("/api/chat",{message:"Hello",assistant:"royes",character:"royce"}),env,data:{ownerId:"user1"}});
+    assert.equal(reply.status,200);assert.equal((await reply.json()).assistantCharacter,"royes");assert.match(trusted,/ROYES \(pronounced Royes\), female by default/);
+    male=(await (await post({action:"character",character:"royce"})).json()).profile;
+    assert.equal(male.assistantName,"My Royce");assert.equal(male.hat,"none");assert.equal(male.pronouns,"he/him");
+    female=(await (await post({action:"character",character:"royes"})).json()).profile;assert.equal(female.hat,"cowboy");assert.equal(female.assistantName,"My Royes");
+    assert.equal(sql.prepare("SELECT COUNT(*) AS count FROM royes_character_selection WHERE user_id='other-user'").get().count,0);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS count FROM royes_character_profiles WHERE user_id='other-user'").get().count,0);
+    const unauth=await profilePost({request:req("/api/royes/profile",{action:"character",character:"royes"},{origin:"https://diamondchat.test","content-type":"application/json"}),env});assert.notEqual(unauth.status,200);
   }finally{sql.close()}
 });
