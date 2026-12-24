@@ -22,3 +22,14 @@ test("ordinary product composer uses product branding and only registered permis
  assert.equal(f.c.setMode("think"),"auto");
  const unsafe=fixture({variant:"host-actions",brandLogo:"javascript:alert(1)",actions:[{id:"emoji",label:"Emoji"}]});assert.equal(unsafe.c.refs.launcher.querySelector("img").src,"https://diamondchat.pages.dev/api/brand-logo");
 });
+
+test("AI composer opt-in host actions preserve AI controls and require real permission callback",()=>{
+ const ids=[],perms=new Set(["user-studio"]),f=fixture({allowModes:true,allowVoice:true,allowScreen:true,hostActions:[{id:"user-studio",label:"User Studio"},{id:"voice-studio",label:"Voice Studio"},{id:"try-singing",label:"Try Singing"},{id:"user-studio",label:"Duplicate"}],onAction:id=>ids.push(id),isActionAllowed:id=>perms.has(id)});
+ assert.ok(f.c.refs.mic);assert.ok(f.c.refs.modeMenu);assert.ok(f.c.refs.selected);assert.equal(f.c.refs.mic.disabled,true); // fixture intentionally has no voice service
+ assert.equal(f.c.mode,"auto");assert.equal(f.c.setMode("think"),"auto");
+ const buttons=f.c.refs.menu.children;assert.deepEqual(buttons.map(x=>x.dataset.diamondAction),["user-studio","voice-studio","try-singing"]);assert.equal(buttons[0].disabled,false);assert.equal(buttons[1].disabled,true);buttons[1].listeners.click({});assert.deepEqual(ids,[]);buttons[0].listeners.click({});assert.deepEqual(ids,["user-studio"]);
+ perms.delete("user-studio");perms.add("voice-studio");f.c.refreshActions();assert.equal(buttons[0].disabled,true);assert.equal(buttons[1].disabled,false);buttons[1].listeners.click({});assert.deepEqual(ids,["user-studio","voice-studio"]);
+ const none=fixture({allowModes:false,hostActions:[{id:"locked",label:"Locked"}],onAction:()=>{throw Error("must not execute")}});assert.equal(none.c.refs.menu.children[0].disabled,true);none.c.refs.menu.children[0].listeners.click({});
+ const ordinary=fixture({variant:"host-actions",actions:[{id:"emoji",label:"Emoji"}],hostActions:[{id:"try-singing",label:"Ignore"}],onAction:()=>{}});assert.deepEqual(ordinary.c.refs.menu.children.map(x=>x.dataset.diamondAction),["emoji"]);
+ const external=fixture({allowModes:false,allowVoice:false,allowScreen:false});assert.equal(external.c.refs.launcher.hidden,true);assert.equal(external.c.refs.menu.children.length,0);
+});

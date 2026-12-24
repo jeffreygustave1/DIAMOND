@@ -40,3 +40,17 @@ const controls=DiamondComposer.mount({
 });
 ```
 If this is a new composer and host does not have keyboard logic, omit keyboardSend:false and provide onSend and canSend. The component disables unavailable entries; call refreshActions() after permissions change. It never creates an emoji/sticker/GIF/gift service, invokes payment, sends a message, or grants entitlement on selection; the host callback opens its existing UI and enforces actual permissions server-side. Labels and descriptions are inserted as text, action identifiers are validated, and unapproved brand URLs fail safely to the canonical logo; use a genuine same-origin HTTPS GIF/brand endpoint or supported DIAMOND origin. Product art is contained in its own slot; Chat's optical crop does not apply. Do not mount this component on search bars, checkout fields, or unrelated form inputs. Only real message composers use this standard.
+
+   
+## Host-specific assistant tools (opt-in only)
+An assistant surface may add its already implemented, local features inside the same canonical Diamond menu, without duplicating a toolbar:
+```js
+const composer=DiamondComposer.mount({
+ container, draft, idPrefix:"loungeAi", onSend:sendExistingAssistant,
+ allowVoice:true, allowModes:false, allowScreen:false,
+ hostActions:[{id:"user-studio",label:"User Studio"},{id:"voice-studio",label:"Voice Studio"},{id:"ai-settings",label:"AI Settings"}],
+ isActionAllowed:id=>hostPermissionCheck(id)===true,
+ onAction:id=>openExistingHostOption(id)
+});
+```
+AI host actions require an explicit permission callback returning true and an actual handler, even if a label appears in the menu. Recheck eligibility at activation; disabled actions never call the host. Labels do not provision, perform purchases, or create audio/music services. Existing voice/shop/studio controls retain their own policy and user approvals. Unrelated DiamondChat/Site/Support consumers receive no extra host actions. Ordinary product `variant:"host-actions"` continues to use its independent `actions` array (not `hostActions`).

@@ -10,7 +10,7 @@ function approvedLogo(value){
  if(url.protocol==="https:"&&!url.username&&!url.password&&(url.origin===origin||known.includes(url.origin)))return url.href;
  }catch{}return logo;
 }
-function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,allowVoice=true,allowScreen=true,variant="assistant",brandLogo=logo,menuLabel="Open message options",actions=[]}={}){
+function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,allowVoice=true,allowScreen=true,variant="assistant",brandLogo=logo,menuLabel="Open message options",actions=[],hostActions=[]}={}){
  const custom=variant==="host-actions";if(custom)allowModes=allowVoice=allowScreen=false;
  if(instances.has(container))return instances.get(container);
  const id=name=>{const value=ids[name]||idPrefix+"-"+name;if(!/^[A-Za-z][A-Za-z0-9_-]{0,80}$/.test(value))throw Error("Invalid component ID");return value};
@@ -23,26 +23,27 @@ function render(container,{idPrefix="diamondComposer",ids={},allowModes=true,all
  const actionButtons=new Map();
  if(custom){container.dataset.diamondComposerVariant="host-actions";refs.launcher.classList.remove("send");refs.menu.classList.remove("send-menu");refs.launcher.removeAttribute("data-diamondchat-logo-slot");refs.launcher.removeAttribute("data-diamond-options");refs.launcher.setAttribute("data-diamond-product-logo-slot","");refs.launcher.setAttribute("aria-label",String(menuLabel||"Open message options").slice(0,80));refs.launcher.title=refs.launcher.getAttribute("aria-label");refs.menu.setAttribute("aria-label",refs.launcher.title);
  const image=refs.launcher.querySelector("img");image.removeAttribute("data-diamond-controls");image.src=approvedLogo(brandLogo);
- for(const action of (Array.isArray(actions)?actions:[]).slice(0,12)){
+ }
+ const registered=custom?actions:hostActions;
+ for(const action of (Array.isArray(registered)?registered:[]).slice(0,12)){
   if(!action||typeof action.id!=="string"||!/^[a-z][a-z0-9_-]{0,31}$/.test(action.id)||actionButtons.has(action.id)||typeof action.label!=="string"||!action.label.trim())continue;
   const button=container.ownerDocument.createElement("button");button.type="button";button.dataset.diamondAction=action.id;
   const title=container.ownerDocument.createElement("span");title.textContent=action.label.trim().slice(0,60);button.append(title);
   if(typeof action.description==="string"&&action.description.trim()){const detail=container.ownerDocument.createElement("small");detail.textContent=action.description.trim().slice(0,120);title.append(detail)}
   actionButtons.set(action.id,{button,disabled:action.disabled===true});refs.menu.append(button);
  }
- }
  if(!allowModes&&!allowVoice&&!allowScreen&&!actionButtons.size){refs.launcher.hidden=true;container.hidden=true}const record={refs,container,allowModes,allowVoice,allowScreen,custom,actionButtons};instances.set(container,record);return record;
 }
-function mount({container,draft,idPrefix,ids,allowModes=true,allowVoice=true,allowScreen=true,status,onStatus=()=>{},onSend=()=>{},onScreenShare=()=>{},onStopScreenShare=()=>{},onMode=()=>{},isMember=()=>false,canSend=()=>true,stopWake=()=>{},variant="assistant",brandLogo=logo,menuLabel,actions=[],onAction=()=>{},isActionAllowed=()=>true,keyboardSend=true}){
- const rec=render(container,{idPrefix,ids,allowModes,allowVoice,allowScreen,variant,brandLogo,menuLabel,actions}),refs=rec.refs;if(rec.controller)return rec.controller;
+function mount({container,draft,idPrefix,ids,allowModes=true,allowVoice=true,allowScreen=true,status,onStatus=()=>{},onSend=()=>{},onScreenShare=()=>{},onStopScreenShare=()=>{},onMode=()=>{},isMember=()=>false,canSend=()=>true,stopWake=()=>{},variant="assistant",brandLogo=logo,menuLabel,actions=[],hostActions=[],onAction,isActionAllowed,keyboardSend=true}){
+ const rec=render(container,{idPrefix,ids,allowModes,allowVoice,allowScreen,variant,brandLogo,menuLabel,actions,hostActions}),refs=rec.refs;if(rec.controller)return rec.controller;
  if(!status){status=container.ownerDocument.createElement("p");status.className="diamond-composer-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");container.after(status)}
  const note=text=>{status.textContent=text;onStatus(text)};
  let mode="auto",screen={active:false,live:false};const copy=Object.fromEntries(Object.entries(modes).map(([k,v])=>[k,[...v]]));const member=()=>isMember()===true;
  function closeMode(){if(refs.modeMenu){refs.modeMenu.hidden=true;refs.modeButton.setAttribute("aria-expanded","false")}}
  function close(restore=false){refs.menu.hidden=true;refs.launcher.setAttribute("aria-expanded","false");closeMode();if(restore)refs.launcher.focus()}
- function actionAllowed(id,item){try{return !item.disabled&&isActionAllowed(id)===true}catch{return false}}
+ function actionAllowed(id,item){try{return !item.disabled&&typeof onAction==="function"&&(typeof isActionAllowed==="function"?isActionAllowed(id)===true:rec.custom)}catch{return false}}
  function refreshActions(){for(const [id,item] of rec.actionButtons){item.button.disabled=!actionAllowed(id,item);item.button.setAttribute("aria-disabled",String(item.button.disabled))}}
- for(const [id,item] of rec.actionButtons)item.button.addEventListener("click",e=>{if(!actionAllowed(id,item))return;close(true);onAction(id,e)});
+ for(const [id,item] of rec.actionButtons)item.button.addEventListener("click",e=>{if(!actionAllowed(id,item))return;close(true);try{const result=onAction(id,e);if(result&&typeof result.then==="function")result.catch(error=>note(String(error?.message||"This option is unavailable.").slice(0,160)))}catch(error){note(String(error?.message||"This option is unavailable.").slice(0,160))}});
  function toggle(){refreshActions();if(!refs.menu.hidden){close(true);return}refs.menu.hidden=false;refs.launcher.setAttribute("aria-expanded","true");refs.menu.querySelector("button:not([disabled]):not([hidden])")?.focus()}
  refs.launcher.addEventListener("click",event=>{event.stopPropagation();toggle()});
  refs.menu.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true)}});
