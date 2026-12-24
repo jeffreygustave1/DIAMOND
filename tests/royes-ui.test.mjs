@@ -28,12 +28,12 @@ function fixture(){
 }
 test("guest and unpaid member never mount ROYCE; only verified Premium mounts it above Watchdog, logout removes it",async()=>{
   const f=fixture();f.api.init({selectAssistant(){},openAccount(){},profileChanged(){}});
-  assert.equal(f.ids.has("royesOpen"),false);assert.equal(f.ids.has("royesPanel"),false);assert.equal(f.mounts.avatar,0);assert.equal(f.mounts.float,0);
+  assert.equal(f.ids.has("royesOpen"),false);assert.equal(f.ids.has("royesPanel"),false);assert.equal(f.mounts.avatar,0);assert.equal(f.mounts.float,0);assert.equal(f.api.hasVerifiedPremiumWakeAccess(),false);
   f.api.open();assert.equal(f.ids.get("diamondPremiumInfo").hidden,false);assert.doesNotMatch(f.inserts[0],/>ROYCE<|>ROYES<|id="royesCharacter"|id="royesPanel"|id="royesAvatar"/i);
-  f.api.update({plan:"free",royes:false,modes:["auto"]},true);f.api.open();assert.equal(f.ids.has("royesOpen"),false);
+  f.api.update({plan:"free",royes:false,modes:["auto"]},true);f.api.open();assert.equal(f.ids.has("royesOpen"),false);assert.equal(f.api.hasVerifiedPremiumWakeAccess(),false);
   f.api.update({plan:"premium",royes:true,modes:["auto","think"],voice:false,codingWorker:false},true);
-  assert.deepEqual(f.nav.children.map(x=>x.id),["library","royesOpen","watchdog"]);
-  assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),[]);assert.equal(f.api.getName(),"ROYCE");assert.equal(f.mounts.avatar,1);assert.equal(f.mounts.float,1);
+  assert.equal(f.api.hasVerifiedPremiumWakeAccess(),true);assert.deepEqual(f.nav.children.map(x=>x.id),["library","royesOpen","watchdog"]);
+  assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),["ROYCE","ROYES"]);assert.equal(f.api.getName(),"ROYCE");assert.equal(f.mounts.avatar,1);assert.equal(f.mounts.float,1);
   f.api.open();assert.equal(f.ids.get("royesPanel").hidden,false);assert.match(f.inserts.at(-1),/https:\/\/diamondcloud\.pages\.dev\/diamond\.gif/);
   f.ids.get("royesClose").onclick();assert.equal(f.ids.get("royesPanel").hidden,true);
   f.api.update({plan:"free",royes:false,modes:["auto"]},false);
@@ -54,9 +54,9 @@ test("floating UI uses real pointer capture, keyboard and delegated call control
  assert.doesNotMatch(floatCode,/getUserMedia|speechSynthesis|setInterval.*speak/);
 });
 
-test("verified paid member can select either character; visual model receives only verified returned selection",async()=>{
+test("verified paid member can select either character; wake choice remains independent of visual profile",async()=>{
  const f=fixture();f.api.init({selectAssistant(){},openAccount(){},profileChanged(){}});f.api.update({plan:"premium",royes:true,modes:["auto"],voice:false,codingWorker:false},true);
- await new Promise(r=>setTimeout(r,0));assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),["ROYCE"]);const select=f.ids.get("royesCharacter");assert.ok(select);select.value="royes";select.onchange();await new Promise(r=>setTimeout(r,10));assert.equal(f.api.getName(),"ROYES");assert.equal(f.mounts.character,"royes");assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),["ROYES"]);assert.equal(f.api.getVerifiedPremiumWakeProfile().pronunciation,"Royes");assert.match(f.ids.get("royesIdentityLabel").textContent,/Pronounced Royes · she\/her/);
- select.value="royce";select.onchange();await new Promise(r=>setTimeout(r,10));assert.equal(f.api.getName(),"ROYCE");assert.equal(f.mounts.character,"royce");assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),["ROYCE"]);assert.equal(f.api.getVerifiedPremiumWakeProfile().pronunciation,"Royce");assert.match(f.ids.get("royesIdentityLabel").textContent,/Pronounced Royce · he\/him/);
- f.api.update({plan:"free",royes:false,modes:["auto"]},false);assert.equal(f.ids.has("royesCharacter"),false);assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),[]);
+ await new Promise(r=>setTimeout(r,0));assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),["ROYCE","ROYES"]);const select=f.ids.get("royesCharacter");assert.ok(select);select.value="royes";select.onchange();await new Promise(r=>setTimeout(r,10));assert.equal(f.api.getName(),"ROYES");assert.equal(f.mounts.character,"royes");assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),["ROYCE","ROYES"]);assert.equal(f.api.getVerifiedPremiumWakeProfile().pronunciation,"Royes");assert.match(f.ids.get("royesIdentityLabel").textContent,/Pronounced Royes · she\/her/);
+ select.value="royce";select.onchange();await new Promise(r=>setTimeout(r,10));assert.equal(f.api.getName(),"ROYCE");assert.equal(f.mounts.character,"royce");assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),["ROYCE","ROYES"]);assert.equal(f.api.getVerifiedPremiumWakeProfile().pronunciation,"Royce");assert.match(f.ids.get("royesIdentityLabel").textContent,/Pronounced Royce · he\/him/);
+ f.api.update({plan:"free",royes:false,modes:["auto"]},false);assert.equal(f.ids.has("royesCharacter"),false);assert.equal(f.api.hasVerifiedPremiumWakeAccess(),false);assert.deepEqual(Array.from(f.api.getVerifiedPremiumWakeNames()),[]);
 });
