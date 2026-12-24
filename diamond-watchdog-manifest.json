@@ -1,0 +1,19 @@
+{
+  "name": "Diamond Watchdog",
+  "owner": "DiamondChat",
+  "version": "2026.12.24.1",
+  "script": "https://diamondchat.pages.dev/diamond-watchdog.js",
+  "logo": "https://diamondchat.pages.dev/diamond-watchdog.gif",
+  "installation": "Opt-in client widget; host must supply its own authenticated member state.",
+  "capabilities": [
+    "local-session-error-types",
+    "same-origin-request-outcomes",
+    "manual-current-origin-root-check",
+    "copy-redacted-report",
+    "download-redacted-report",
+    "explicit-review-in-diamondchat"
+  ],
+  "backgroundMonitoring": false,
+  "serverProxy": false,
+  "telemetryUpload": false
+}

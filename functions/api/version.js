@@ -14,6 +14,7 @@ export async function onRequestGet({ env }) {
     sharedAssistant: "diamondsite-assistant",
     logo: "https://diamondchat.pages.dev/api/brand-logo",
     sharedControls: CONTROL_ASSET,
+    watchdog: "https://diamondchat.pages.dev/diamond-watchdog-manifest.json",
     compatibility: 1,
     modes: health.modes || [],
     modePolicy: health.modePolicy || null
