@@ -341,6 +341,55 @@ test("keeps host-product context optional and subordinate to general-purpose ass
   assert.match(system, /TRUSTED PRODUCT INTEGRATION CONTEXT/);
 });
 
+test("uses answer-quality instructions and rejects hidden reasoning markers", async () => {
+  const ai = fakeAI();
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Build me a clear project plan", mode: "intelligent" })
+  }), { AI: ai.binding });
+  assert.equal(response.status, 200);
+  const system = ai.calls[0].options.messages[0].content;
+  assert.match(system, /ANSWER QUALITY/);
+  assert.match(system, /ask at most one targeted clarifying question/i);
+  assert.match(system, /CONTEXT AND MEMORY/);
+  assert.match(system, /NEVER EXPOSE PRIVATE REASONING/);
+});
+
+test("falls back to the fast text model when the primary text model fails", async () => {
+  const calls = [];
+  const binding = {
+    async run(model, options) {
+      calls.push({ model, options });
+      if (model === "@cf/zai-org/glm-4.7-flash") throw new Error("primary unavailable");
+      return { answer: "A useful fallback answer." };
+    }
+  };
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Summarize a project launch", mode: "intelligent" })
+  }), { AI: binding });
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].model, "@cf/zai-org/glm-4.7-flash");
+  assert.equal(calls[1].model, "@cf/ibm-granite/granite-4.0-h-micro");
+  const data = await response.json();
+  assert.equal(data.answer, "A useful fallback answer.");
+});
+
+test("removes hidden reasoning markers from user-facing answers", async () => {
+  const response = await worker.fetch(new Request("https://core.test/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Explain a simple idea" })
+  }), { AI: { async run() { return { answer: "<think>Private steps</think>\n\nThe useful answer." }; } } });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.answer, "The useful answer.");
+  assert.doesNotMatch(data.answer, /Private steps|<think>/);
+});
+
 
 test("returns a correlation ID for successful requests", async () => {
   const response = await worker.fetch(new Request("https://core.test/ask", {
