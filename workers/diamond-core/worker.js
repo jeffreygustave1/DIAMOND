@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.24.8";
+const ENGINE_VERSION = "2026.12.24.9";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -177,6 +177,15 @@ export async function runModelWithDeadline(env,model,options,signal,ms){
   }finally{clearTimeout(timer);if(onAbort)signal.removeEventListener("abort",onAbort);}
 }
 function mayFallback(code){return ["MODEL_EMPTY","MODEL_TOOL_ONLY","MODEL_UNAVAILABLE"].includes(code);}
+// Auto adapts only for an entire greeting or short social signal, never
+// a greeting prefix attached to a substantive request, nor an affirmative approval.
+export function lightSocialTurn(message){
+  if(typeof message!=="string")return false;
+  const value=message.trim();
+  if(!value||value.length>48)return false;
+  if(/^(?:hi|hu|hello|hey|hiya|howdy|good morning|good afternoon|good evening|good night|thanks|thank you|thank you so much|cheers|lol|haha|hehe|nice)[.!?]*$/i.test(value))return true;
+  return /[\p{Extended_Pictographic}]/u.test(value)&&/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\uFE0E\u200D\s]+$/u.test(value);
+}
 function normalizeImages(body) {
   const images = Array.isArray(body?.images) ? body.images.slice() : [];
   const screenPermission = body?.screenShareActive === true || body?.screenshotAttached === true;
@@ -372,13 +381,15 @@ export default {
           { role: "user", content: message }
         ];
         const options = { messages, max_tokens: modeSettings[mode].max_tokens, temperature: modeSettings[mode].temperature };
-        const primary=mode==="fast"?FAST_TEXT_MODEL:TEXT_MODEL;
-        const secondary=mode==="fast"?TEXT_MODEL:FAST_TEXT_MODEL;
-        try{answer=await runModelWithDeadline(env,primary,options,request.signal,mode==="think"?17000:12000);}
+        const adaptiveSocial=mode==="auto"&&!screenPermission&&lightSocialTurn(message);
+        const primary=mode==="fast"||adaptiveSocial?FAST_TEXT_MODEL:TEXT_MODEL;
+        const secondary=mode==="fast"||adaptiveSocial?TEXT_MODEL:FAST_TEXT_MODEL;
+        const primaryOptions=adaptiveSocial?{...options,max_tokens:160,temperature:0.45}:options;
+        try{answer=await runModelWithDeadline(env,primary,primaryOptions,request.signal,adaptiveSocial?6500:mode==="think"?17000:12000);}
         catch(error){
           const code=providerError(error);
           if(!mayFallback(code)||request.signal?.aborted)throw error;
-          const retryOptions=mode==="fast"?options:{...options,max_tokens:Math.max(380,Math.min(options.max_tokens,800)),temperature:Math.min(options.temperature,0.35)};
+          const retryOptions=adaptiveSocial?{...options,max_tokens:380,temperature:0.35}:mode==="fast"?options:{...options,max_tokens:Math.max(380,Math.min(options.max_tokens,800)),temperature:Math.min(options.temperature,0.35)};
           answer=await runModelWithDeadline(env,secondary,retryOptions,request.signal,8000);
         }
       }
