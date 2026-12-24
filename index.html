@@ -273,7 +273,7 @@ async function disconnectGithub(){
   finally{$("githubDisconnect").disabled=false}
 }
 async function refreshAccount(){
-  watchdogMemberVerified=false;window.diamondWakeWorkspace?.sync();window.diamondWatchdogWorkspace?.syncEligibility();
+  watchdogMemberVerified=false;window.diamondWakeWorkspace?.sync();window.diamondWatchdogWorkspace?.syncEligibility();window.diamondSupportWorkspace?.sync();
   let d;try{const r=await fetch("/api/auth/me",{cache:"no-store"});d=await r.json();watchdogMemberVerified=r.ok&&d?.authenticated===true}catch(error){applyChatIdentity(false,"");accountEmail="";accountDiamondId="";refreshModeAccess();renderAccount();throw error}
   applyChatIdentity(watchdogMemberVerified,d.diamondId||d.email||"");accountEmail=authenticated?(d.email||""):"";accountDiamondId=authenticated?(d.diamondId||""):"";refreshModeAccess();renderAccount();
   if(authenticated&&Array.isArray(d.linkedAccounts)){

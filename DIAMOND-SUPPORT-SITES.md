@@ -5,3 +5,5 @@ Default public mode requires no account. Optional host-member mode verifies shor
 All tenants load the same stable DiamondChat-hosted script (no-store), display Diamond with canonical animated logo, and invoke the same direct core binding. Protocol v1 manifest provides compatibility audit; future changes preserve protocol or explicitly bump version. Rollback means revert centrally, no per-site copied scripts.
 
 Placement is stored in the site registration and updates without changing the canonical script. Corners use safe-area insets. Inline footer uses an explicit safe element ID or bottom-right fallback. Custom/profile opener uses a data-diamond-support-open button or DiamondSupport.open(); no arbitrary selectors or code execution.
+
+Public embeds expose only the site-specific Diamond support chat, optional owner-selected sign-in requirements and explicit human escalation. No personal workspace, mode picker, Premium or ROYES UI. Owner onboarding remains separate.
