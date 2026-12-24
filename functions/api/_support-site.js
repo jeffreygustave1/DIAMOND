@@ -14,6 +14,7 @@ export function publicOrigin(value){
  return u.origin;}catch{return null}
 }
 const clean=(value,n)=>typeof value==="string"?value.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,n):"";
+export function placementConfig(value){const placement=["top-left","top-right","bottom-left","bottom-right","inline-footer","owner-opener"].includes(value?.placement)?value.placement:"bottom-right";const mountId=placement==="inline-footer"&&/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value?.mountId||"")?value.mountId:"";return {placement:placement==="inline-footer"&&!mountId?"bottom-right":placement,mountId};}
 export function config(value){
  const origin=publicOrigin(value?.origin),name=clean(value?.name,70),theme=["dark","light"].includes(value?.theme)?value.theme:"dark";
  if(!origin||!name||!Array.isArray(value?.faq)||value.faq.length<1||value.faq.length>10)return null;
@@ -22,7 +23,7 @@ export function config(value){
  const access=value.access==="host-member"?"host-member":"public";
  let publicKey=null;if(access==="host-member"){try{const key=typeof value.publicKey==="string"?JSON.parse(value.publicKey):value.publicKey;if(key?.kty!=="EC"||key.crv!=="P-256"||!/^[-_a-zA-Z0-9]{43}$/.test(key.x)||!/^[-_a-zA-Z0-9]{43}$/.test(key.y)||key.d)return null;publicKey=JSON.stringify({kty:"EC",crv:"P-256",x:key.x,y:key.y})}catch{return null}}
  let escalation="";if(value.escalation){try{const u=new URL(value.escalation);if(u.origin!==origin||u.username||u.password||u.hash||u.search||u.href.length>300)return null;escalation=u.href}catch{return null}}
- return {origin,name,theme,faq,access,publicKey,escalation};
+ return {origin,name,theme,faq,access,publicKey,escalation,...placementConfig(value)};
 }
 export async function readBody(request,max=12000){
  const size=Number(request.headers.get("content-length")||0);if(size>max)throw Error("Request too large");

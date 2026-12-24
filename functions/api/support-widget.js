@@ -4,12 +4,12 @@ export async function onRequest({request,env}){
  const url=new URL(request.url),id=url.searchParams.get("site"),origin=request.headers.get("Origin");
  if(!siteId(id)||!origin||publicOrigin(origin)!==origin)return json({error:"Origin not authorized."},403);
  try{
- const site=await env.DB.prepare("SELECT id,origin,name,theme,faq,access,public_key,escalation FROM support_sites WHERE id=? AND verified=1 AND enabled=1").bind(id).first();
+ const site=await env.DB.prepare("SELECT id,origin,name,theme,faq,access,public_key,escalation,placement,mount_id FROM support_sites WHERE id=? AND verified=1 AND enabled=1").bind(id).first();
  if(!site||site.origin!==origin)return json({error:"Origin not authorized."},403);
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST","Access-Control-Allow-Headers":"content-type","Access-Control-Max-Age":"300","Vary":"Origin"}});
  if(request.method!=="POST")return json({error:"POST required."},405,origin);
  const body=await readBody(request,2500);
- if(body.action==="config")return json({name:site.name,theme:site.theme,access:site.access,escalation:site.escalation||""},200,origin);
+ if(body.action==="config")return json({name:site.name,theme:site.theme,access:site.access,escalation:site.escalation||"",placement:site.placement||"bottom-right",mountId:site.mount_id||""},200,origin);
  if(body.action!=="ask"||typeof body.question!=="string"||!body.question.trim()||body.question.length>500)return json({error:"Invalid question."},400,origin);
  if(!await allowVisitor(site,body.assertion))return json({error:"Sign in to this website before using support."},401,origin);
  if(typeof env.ASSISTANT?.fetch!=="function")return json({error:"Canonical DiamondChat service unavailable."},503,origin);
