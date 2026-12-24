@@ -139,3 +139,9 @@ test("site owner fixed display is scoped to the registered launcher and visitors
  assert.equal(c.displayMode,"icon");assert.equal(f.nodes.get("[data-display-controls]").hidden,true);assert.equal(c.setDisplayMode("inline"),false);assert.equal(f.writes,0);assert.equal(f.reads,0);
  const g=mockWorkspace(),stack=globalThis.DiamondWatchdog.mount({host:g.host,launchButton:g.launch,isMember:()=>true,defaultDisplayMode:"stacked"});assert.equal(stack.displayMode,"stacked");assert.equal(g.launch.classList.contains("dw-stacked"),true);
 });
+
+test("owner preview uses actual canonical animated art and all variants without mounting diagnostics",()=>{
+ const f=mockWorkspace(),preview=f.make(),image=f.make(),badge=f.make();preview.ownerDocument=f.host.document;preview.querySelector=q=>q==="img"?image:badge;
+ const original=f.host.fetch;
+ for(const mode of ["icon","inline","stacked"]){assert.equal(globalThis.DiamondWatchdog.renderPreview(preview,mode),true);assert.equal(preview.dataset.dwDisplay,mode);assert.equal(preview.disabled,true);assert.match(image.src,/diamond-watchdog\.gif$/);assert.equal(preview.dataset.diamondWatchdogMounted,undefined);assert.equal(f.host.fetch,original)}
+});

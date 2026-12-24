@@ -172,6 +172,9 @@
     doc.head.appendChild(style);
   }
 
+  function applyDisplayClass(button,display){button.classList.toggle("dw-compact",display==="icon");button.classList.toggle("dw-inline",display==="inline");button.classList.toggle("dw-stacked",display==="stacked");button.dataset.dwDisplay=display}
+  function renderArtwork(button,display){button.classList.add("diamond-watchdog-launch");button.innerHTML='<span class="diamond-watchdog-gem" aria-hidden="true"><img alt=""></span><span class="dw-wordmark" aria-hidden="true"><span>DIAMOND</span> <span>WATCHDOG</span></span><span class="dw-badge" aria-hidden="true"></span>';button.querySelector("img").src=logoUrl;applyDisplayClass(button,display)}
+  function renderPreview(button,mode){if(!button||button.dataset.diamondWatchdogMounted)return false;installStyle(button.ownerDocument);renderArtwork(button,displayValue(mode));button.disabled=true;button.type="button";button.setAttribute("aria-label","Watchdog appearance preview");return true}
   function mount(options = {}) {
     const host = options.host || window, doc = host.document, launcher = options.launchButton;
     if (!launcher || !doc || launcher.dataset.diamondWatchdogMounted) return null;
@@ -194,7 +197,7 @@
       const member = eligible();syncDisplay(member);
       const report = member ? collector.snapshot() : null;
       for(const item of launchers){
-        item.button.classList.toggle("dw-compact",display==="icon");item.button.classList.toggle("dw-inline",display==="inline");item.button.classList.toggle("dw-stacked",display==="stacked");item.button.dataset.dwDisplay=display;
+        applyDisplayClass(item.button,display);
         if(item.hideWhenUnavailable){
           item.button.hidden=!member;item.button.disabled=!member;
           if(member)item.button.removeAttribute("aria-hidden");else item.button.setAttribute("aria-hidden","true");
@@ -230,8 +233,7 @@
       button.dataset.diamondWatchdogMounted="true";
       button.classList.add("diamond-watchdog-launch");
       button.type="button";button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-label","Diamond Watchdog");button.title="Diamond Watchdog";
-      button.innerHTML='<span class="diamond-watchdog-gem" aria-hidden="true"><img alt=""></span><span class="dw-wordmark" aria-hidden="true"><span>DIAMOND</span> <span>WATCHDOG</span></span><span class="dw-badge" aria-hidden="true"></span>';
-      button.querySelector("img").src=logoUrl;
+      renderArtwork(button,display);
       const item={button,beforeOpen,restoreFocus,hideWhenUnavailable:hideWhenUnavailable===true};launchers.push(item);
       button.addEventListener("click",()=>openFrom(item));render();return true;
     }
@@ -279,5 +281,5 @@
     return Object.freeze({ open, close, addLauncher, get displayMode(){return display}, setDisplayMode:setDisplay, syncEligibility: () => { collector.syncEligibility(); render(); }, stop: collector.stop, version: VERSION });
   }
 
-  globalThis.DiamondWatchdog = Object.freeze({ version: VERSION, createCollector, mount });
+  globalThis.DiamondWatchdog = Object.freeze({ version: VERSION, createCollector, mount, renderPreview });
 })();
