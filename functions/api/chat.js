@@ -1,4 +1,5 @@
 import {getSessionOwner} from "./_auth.js";
+import {askSharedAssistant} from "../_shared-assistant.js";
 export async function onRequestPost({ request, env, data }) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
   const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers });
@@ -55,24 +56,17 @@ export async function onRequestPost({ request, env, data }) {
     }
     if (screenImage && !images.includes(screenImage)) totalImageChars += screenImage.length;
     if (totalImageChars > 14000000) return json({ error:"The selected media is too large. Please choose fewer or smaller images." },413);
-    if (!env.ASSISTANT || typeof env.ASSISTANT.fetch !== "function") {
-      return json({ error:"The shared DIAMOND engine is not connected to this environment." },503);
-    }
     let answer = "";
-    const shared = await env.ASSISTANT.fetch("https://diamond-core-internal/ask", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        message: message + (attachment ? "\n\nUser-provided attachment text:\n" + attachment : ""),
-        mode: ["auto","fast","think","intelligent","creative","precise"].includes(responseMode) ? responseMode : "auto",
-        history,
-        memory: (memoryRows.results || []).map(x => String(x.content).slice(0, 500)),
-        images,
-        screenshotAttached: images.length > 0,
-        screenShareActive,
-        screenImage,
-        screenContext: screenShareActive && typeof body.screenContext === "string" ? body.screenContext.slice(0,1800) : ""
-      })
+    const shared = await askSharedAssistant(env, {
+      message: message + (attachment ? "\n\nUser-provided attachment text:\n" + attachment : ""),
+      mode: ["auto","fast","think","intelligent","creative","precise"].includes(responseMode) ? responseMode : "auto",
+      history,
+      memory: (memoryRows.results || []).map(x => String(x.content).slice(0, 500)),
+      images,
+      screenshotAttached: images.length > 0,
+      screenShareActive,
+      screenImage,
+      screenContext: screenShareActive && typeof body.screenContext === "string" ? body.screenContext.slice(0,1800) : ""
     });
     let sharedData = {};
     try { sharedData = await shared.json(); } catch {}

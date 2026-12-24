@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "check": "node --check workers/diamond-core/worker.js && node --check workers/diamond-core/deploy.mjs && node --check diamond-ai-controls.js && node --check functions/_middleware.js && node --check functions/api/chat.js && node --check functions/api/observe.js && node --check functions/api/research.js && node --check functions/api/session.js",
+    "check": "node --check workers/diamond-core/worker.js && node --check workers/diamond-core/deploy.mjs && node --check diamond-ai-controls.js && node --check functions/_shared-assistant.js && node --check functions/_middleware.js && node --check functions/api/chat.js && node --check functions/api/observe.js && node --check functions/api/research.js && node --check functions/api/session.js",
     "test": "node --test tests/*.test.mjs"
   },
   "type": "module"

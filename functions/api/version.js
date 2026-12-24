@@ -1,16 +1,9 @@
-const RELEASE = "2026.12.24.1";
+import {getSharedAssistantVersion} from "../_shared-assistant.js";
+
+const RELEASE = "2026.12.24.2";
 
 export async function onRequestGet({ env }) {
-  let engineVersion = "unavailable";
-  try {
-    if (env?.ASSISTANT?.fetch) {
-      const health = await env.ASSISTANT.fetch("https://diamond-core-internal/health");
-      if (health.ok) {
-        const data = await health.json();
-        if (typeof data?.version === "string") engineVersion = data.version;
-      }
-    }
-  } catch {}
+  const engineVersion = await getSharedAssistantVersion(env);
 
   return Response.json({
     product: "DiamondChat",

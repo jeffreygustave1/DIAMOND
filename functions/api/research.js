@@ -1,3 +1,5 @@
+import {askSharedAssistant} from "../_shared-assistant.js";
+
 function clean(value) {
   return String(value || "")
     .replace(/<[^>]*>/g, " ")
@@ -208,10 +210,6 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json();
     const query = String(body.query || "").trim();
     if (!query || query.length > 300) return json({ error: "Enter a search topic under 300 characters." }, 400);
-    if (!env.ASSISTANT || typeof env.ASSISTANT.fetch !== "function") {
-      return json({ error: "The shared DIAMOND engine is not connected to this environment." }, 503);
-    }
-
     const freshnessIntent = /\b(latest|recent|today|yesterday|this week|this month|current|newest|breaking|202[5-9]|2030)\b/i.test(query);
     const searchQueries = [...new Set([
       query,
@@ -289,11 +287,7 @@ export async function onRequestPost({ request, env }) {
       evidence
     ].join("\n\n");
 
-    const shared = await env.ASSISTANT.fetch("https://diamond-core-internal/ask", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message: prompt, mode: "intelligent" })
-    });
+    const shared = await askSharedAssistant(env, { message: prompt, mode: "intelligent" });
     let data = {};
     try { data = await shared.json(); } catch {}
     if (!shared.ok) return json({ error: data?.error || "The shared DIAMOND engine is temporarily unavailable." }, shared.status);

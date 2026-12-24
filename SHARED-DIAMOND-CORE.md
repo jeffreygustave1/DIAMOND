@@ -18,6 +18,8 @@ Product-specific interfaces, accounts, memory stores, search indexes, browser to
 
 The common composer GIF, screen-sharing menu labels, and control styling are served from `diamond-ai-controls.js` on DiamondChat Pages. DiamondChat and DiamondSite import this same no-store asset, so shared composer/control changes are made once and picked up by both sites. Host-specific page layouts and backend actions remain local and must be integrated once; do not fork the shared visual control component.
 
+DiamondChat Pages call the shared Worker through its `ASSISTANT` service binding when present. If that Pages environment lacks the binding, its server-side adapter routes through DiamondSite's existing `/api/assistant` integration; browser clients still never call the Worker directly. This fallback preserves one model/reasoning implementation and forwards DiamondChat's saved memories.
+
 ## Automatic latest-version rollout
 
 Cloudflare Workers Builds is connected to this GitHub repository and watches `main`: 
