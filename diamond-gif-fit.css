@@ -134,3 +134,20 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
    never apply these rules to third-party pages or change overflow behavior. */
 html,body,* { scrollbar-width:none; }
 html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:none; width:0; height:0; }
+
+/* Shared DIAMOND glass typography. This is a light-catching edge and a
+   shallow shadow behind the existing ink, never a transparent glyph fill.
+   Foreground colors, font sizing, contrast and app-specific themes stay
+   under each product's control. Future products inherit on import. */
+:root{
+  --diamond-glass-text-highlight:color-mix(in srgb,currentColor 20%,transparent);
+  --diamond-glass-text-depth:rgb(0 0 0 / 18%);
+  --diamond-glass-text-shadow:0 -.35px 0 var(--diamond-glass-text-highlight),0 .9px 1.2px var(--diamond-glass-text-depth);
+}
+:where(html[data-theme="light"],html[data-theme="white"],html[data-theme="day"],html[data-color-theme="light"]){--diamond-glass-text-depth:rgb(0 0 0 / 12%)}
+:where(body){text-shadow:var(--diamond-glass-text-shadow)}
+/* Exclude editable surfaces, placeholder text, logos and standalone icons.
+   SVG/IMG colors and transparent GIFs are never restyled. */
+:where(input,textarea,select,option,[contenteditable="true"],[role="textbox"],[aria-hidden="true"],svg,img,canvas,.avatar,.icon,.glyph,.gem,.app-logo,.brand-gem-clip,.lux-crystal,.mark,.diamond-image-full){text-shadow:none}
+:where(input,textarea)::placeholder{text-shadow:none}
+@media (forced-colors:active){:where(body){text-shadow:none}}
