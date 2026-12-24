@@ -11,5 +11,10 @@ export async function onRequestGet({request,env}){
     if(session)return json({ok:true,workspace:"guest",authenticated:false});
     const created=await createGuestSession(env);
     return json({ok:true,workspace:"guest",authenticated:false,notice:"This is a guest workspace. Clearing browser cookies will end access to it."},200,{"set-cookie":sessionCookie(created.token)});
-  }catch{return json({error:"A private workspace session could not be created."},500)}
+  }catch(error){
+    if(/D1_ERROR|row read limit|free tier daily/i.test(String(error?.message||error))){
+      return json({error:"DIAMOND's Cloudflare workspace database has reached its daily limit. Try again after the quota resets or ask the workspace owner to upgrade the database plan."},503);
+    }
+    return json({error:"A private workspace session could not be created."},500);
+  }
 }

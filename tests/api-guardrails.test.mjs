@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequest } from "../functions/_middleware.js";
+import { onRequestGet as sessionRequest } from "../functions/api/session.js";
 
 function sessionEnv(ownerId = "guest-owner") {
   return {
@@ -122,6 +123,26 @@ test("chat endpoint explains the Cloudflare daily database read limit", async ()
   assert.equal(response.status, 503);
   const body = await response.json();
   assert.match(body.error, /daily read limit/);
+  assert.doesNotMatch(body.error, /D1_ERROR/);
+});
+
+test("workspace startup explains the Cloudflare daily database read limit", async () => {
+  const response = await sessionRequest({
+    request: new Request("https://diamondchat.test/api/session"),
+    env: {
+      DB: {
+        prepare() {
+          return {
+            bind() { return this; },
+            async run() { throw new Error("D1_ERROR: exceeded free tier daily row read limit"); }
+          };
+        }
+      }
+    }
+  });
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.match(body.error, /daily limit/);
   assert.doesNotMatch(body.error, /D1_ERROR/);
 });
 
