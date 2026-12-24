@@ -44,3 +44,18 @@
 /diamond-message-renderer.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Access-Control-Allow-Origin: *
+
+/diamond-support-widget.js
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+/diamond-support-owner.js
+  Cache-Control: no-store
+/diamond-support-manifest.json
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+/diamond-assistant-widget.js
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+/diamond-watchdog-widget.js
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *
