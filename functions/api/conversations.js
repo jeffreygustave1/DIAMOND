@@ -1,11 +1,12 @@
-import {getSessionOwner} from "./_auth.js";
+import {getSession} from "./_auth.js";
 export async function onRequestGet({ request, env }) {
   const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
   if(!env.DB) return json({conversations:[],conversation:null,messages:[]});
   const params=new URL(request.url).searchParams;
   const id=params.get("id");
-  const ownerId=await getSessionOwner(request,env);
-  if(!ownerId) return json({error:"Your guest session expired. Refresh the page to start a new workspace."},401);
+  const session=await getSession(request,env);
+  if(!session?.user_id || !session.owner_id) return json({error:"Saved conversations are available only to signed-in members."},401);
+  const ownerId=session.owner_id;
   if(id){
     const conversation=await env.DB.prepare("SELECT id,title,created_at,updated_at FROM conversations WHERE id=? AND owner_id=?").bind(id,ownerId).first();
     if(!conversation) return json({error:"Conversation not found."},404);

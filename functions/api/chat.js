@@ -69,6 +69,8 @@ export async function onRequestPost({request,env,data}) {
     if(!ownerId)return json({error:"Refresh the page to start a guest workspace."},401);
 
     const member=!!session?.user_id;
+    if(member&&session.owner_id)ownerId=session.owner_id;
+    if(body.expectedWorkspace==="member"&&!member)return json({error:"Your member session could not be verified. Sign in again to reopen your saved conversation.",code:"MEMBER_SESSION_UNVERIFIED"},401);
     let canPersist=member&&!!env.DB;
     const history=(Array.isArray(body.history)?body.history:[])
       .filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
