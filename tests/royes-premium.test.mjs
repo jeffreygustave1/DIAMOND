@@ -1,0 +1,101 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {DatabaseSync} from "node:sqlite";
+import {readPremiumMembership} from "../functions/api/_premium.js";
+import {hashSecret} from "../functions/api/_auth.js";
+import {onRequestPost as chat} from "../functions/api/chat.js";
+import {onRequestPost as tasks,onRequestGet as taskGet} from "../functions/api/royes/tasks.js";
+import {onRequestPost as worker} from "../functions/api/royes/worker.js";
+import {onRequestPost as call} from "../functions/api/royes/call.js";
+import {onRequestPost as commit} from "../functions/api/github/commit.js";
+import {encryptGithubToken} from "../functions/api/github/_shared.js";
+
+const key="a".repeat(64),secret="s".repeat(48),token="g".repeat(43),cookie="diamond_guest="+token;
+const JSON_HEADERS={"content-type":"application/json",origin:"https://diamondchat.test",cookie};
+const req=(path,body,headers=JSON_HEADERS)=>new Request("https://diamondchat.test"+path,{method:"POST",headers,body:JSON.stringify(body)});
+const get=(path)=>new Request("https://diamondchat.test"+path,{headers:{cookie}});
+const requestWorker=headers=>new Request("https://diamondchat.test/api/royes/worker",{method:"POST",headers});
+const schema=await readFile(new URL("../migrations/001_premium_royes.sql",import.meta.url),"utf8");
+async function fixture({premium=false}={}){
+  const sql=new DatabaseSync(":memory:");
+  sql.exec(schema);
+  sql.exec("CREATE TABLE guest_sessions (token_hash TEXT PRIMARY KEY,owner_id TEXT,user_id TEXT,expires_at TEXT); CREATE TABLE github_connections (user_id TEXT PRIMARY KEY,github_id TEXT,login TEXT,encrypted_token TEXT,connected_at TEXT); CREATE TABLE github_commit_proposals (id TEXT PRIMARY KEY,user_id TEXT,repo TEXT,branch TEXT,base_sha TEXT,base_tree_sha TEXT,summary TEXT,commit_message TEXT,files_json TEXT,expires_at TEXT,created_at TEXT); CREATE TABLE conversations (id TEXT PRIMARY KEY,title TEXT,owner_id TEXT,created_at TEXT,updated_at TEXT); CREATE TABLE messages (id TEXT PRIMARY KEY,conversation_id TEXT,role TEXT,content TEXT,created_at TEXT)");
+  sql.prepare("INSERT INTO guest_sessions VALUES (?,?,?,?)").run(await hashSecret(token),"user1","user1","2999-01-01T00:00:00.000Z");
+  sql.prepare("INSERT INTO github_connections VALUES (?,?,?,?,?)").run("user1","42","owner",await encryptGithubToken("gho-test",key),"2026-01-01");
+  if(premium)sql.prepare("INSERT INTO premium_entitlements(user_id,status,valid_until,provider,updated_at) VALUES (?,?,?,?,?)").run("user1","active","2999-01-01T00:00:00.000Z","test","2026-01-01");
+  const DB={prepare(query){const statement=sql.prepare(query);let values=[];return {bind(...args){values=args;return this},async first(){return statement.get(...values)||null},async all(){return {results:statement.all(...values)}},async run(){return statement.run(...values)}}}};
+  return {sql,env:{DB,GITHUB_CLIENT_ID:"client",GITHUB_CLIENT_SECRET:"secret",GITHUB_TOKEN_ENCRYPTION_KEY:key,ROYES_WORKER_SECRET:secret,ASSISTANT:{fetch:async()=>Response.json({answer:"Hello from the shared engine"})}}};
+}
+test("free Auto does not read an entitlement, and forged client premium flags do not enable modes",async()=>{
+  let calls=0;
+  const env={ASSISTANT:{fetch:async()=>{calls++;return Response.json({answer:"Auto works"})}}};
+  const free=await chat({request:req("/api/chat",{message:"Hello",responseMode:"auto"}),env,data:{ownerId:"guest:test"}});
+  assert.equal(free.status,200);assert.equal((await free.json()).mode,"auto");
+  for(const mode of ["think","intelligent","fast","creative","precise"]){
+    const response=await chat({request:req("/api/chat",{message:"Hello",responseMode:mode,premium:true,ownerId:"user1"}),env,data:{ownerId:"guest:test"}});
+    assert.equal(response.status,403);assert.equal((await response.json()).code,"premium_required");
+  }
+  const royes=await chat({request:req("/api/chat",{message:"Hello",assistant:"royes"}),env,data:{ownerId:"guest:test"}});
+  assert.equal(royes.status,403);assert.equal(calls,1);
+});
+test("premium lookup is fail-closed and rejects expired or inactive grants",async()=>{
+  const {sql,env}=await fixture({premium:true});
+  try{
+    const active=await readPremiumMembership(env,{user_id:"user1"});assert.equal(active.plan,"premium");assert.equal(active.checkoutAvailable,false);assert.equal(active.voice,false);
+    sql.exec("UPDATE premium_entitlements SET valid_until='2000-01-01'");
+    assert.equal((await readPremiumMembership(env,{user_id:"user1"})).plan,"free");
+    sql.exec("UPDATE premium_entitlements SET valid_until='2999-01-01',status='revoked'");
+    assert.equal((await readPremiumMembership(env,{user_id:"user1"})).plan,"free");
+    sql.exec("DROP TABLE premium_entitlements");
+    assert.equal((await readPremiumMembership(env,{user_id:"user1"})).status,"unavailable");
+  }finally{sql.close()}
+});
+test("active members can use premium mode and ROYES through the direct shared engine",async()=>{
+  const {sql,env}=await fixture({premium:true});let payload;
+  try{
+    env.ASSISTANT.fetch=async(_url,init)=>{payload=JSON.parse(init.body);return Response.json({answer:"ROYES response"})};
+    const result=await chat({request:req("/api/chat",{message:"Help me plan my week",responseMode:"precise",assistant:"royes"}),env,data:{ownerId:"user1"}});
+    assert.equal(result.status,200);assert.equal((await result.json()).assistant,"royes");assert.equal(payload.mode,"precise");assert.match(payload.systemContext,/PUBLIC ASSISTANT NAME: You are ROYES/);
+  }finally{sql.close()}
+});
+test("voice is disabled without the private provider and never accepts an unauthenticated offer",async()=>{
+  const {sql,env}=await fixture({premium:true});
+  try{
+    const noProvider=await call({request:req("/api/royes/call",{action:"start",offer:{type:"offer",sdp:"fake"}}),env});
+    assert.equal(noProvider.status,503);
+    let forwarded;
+    env.ROYES_REALTIME={fetch:async(url,init)=>{forwarded={url,body:JSON.parse(init.body)};return Response.json({sessionId:"testsession123456",answer:{type:"answer",sdp:"test-answer"}})}};
+    const invalidOrigin=await call({request:req("/api/royes/call",{action:"start"},{...JSON_HEADERS,origin:"https://evil.test"}),env});assert.equal(invalidOrigin.status,403);assert.equal(forwarded,undefined);
+    const good=await call({request:req("/api/royes/call",{action:"start",offer:{type:"offer",sdp:"test-offer"},memberId:"forged-user"}),env});
+    assert.equal(good.status,200);assert.equal(forwarded.body.memberId,"user1");assert.equal(forwarded.url,"https://royes-realtime-internal/v1/session");
+  }finally{sql.close()}
+});
+test("durable worker stores a scoped task, generates a reviewable proposal, and commits only after explicit approval",async()=>{
+  const {sql,env}=await fixture({premium:true});const prior=globalThis.fetch;let writes=0;
+  env.ASSISTANT.fetch=async()=>Response.json({answer:JSON.stringify({summary:"Greeting update",commitMessage:"Update greeting",files:[{path:"src/app.js",action:"update",content:"export const greeting='Hello';"}]})});
+  globalThis.fetch=async(input,options={})=>{
+    const url=new URL(input),method=options.method||"GET";if(url.hostname!=="api.github.com")throw Error("Unexpected host");
+    if(method==="POST"||method==="PATCH")writes++;
+    const responses={"/repos/owner/repo":{permissions:{push:true}},"/repos/owner/repo/git/ref/heads/main":{object:{sha:"base"}},"/repos/owner/repo/git/commits/base":{tree:{sha:"tree"}},"/repos/owner/repo/contents/src/app.js":{type:"file",encoding:"base64",size:25,sha:"blob",content:Buffer.from("export const greeting='Hi';").toString("base64")},"/repos/owner/repo/git/blobs":{sha:"newblob"},"/repos/owner/repo/git/trees":{sha:"newtree"},"/repos/owner/repo/git/commits":{sha:"newcommit",html_url:"https://github.com/owner/repo/commit/newcommit"},"/repos/owner/repo/git/refs/heads/main":{ref:"refs/heads/main"}};
+    if(!responses[url.pathname])throw Error("Unexpected path "+url.pathname);
+    return Response.json(responses[url.pathname]);
+  };
+  try{
+    const bad=await tasks({request:req("/api/royes/tasks",{repo:"owner/repo",branch:"main",goal:"Unsafe task request",paths:["../private"]}),env});assert.equal(bad.status,400);
+    const queued=await tasks({request:req("/api/royes/tasks",{repo:"owner/repo",branch:"main",goal:"Update the greeting to Hello",paths:["src/app.js"]}),env});assert.equal(queued.status,201);
+    const {id}=await queued.json();assert.equal(writes,0);
+    assert.equal((await worker({request:requestWorker({authorization:"Bearer "+"x".repeat(48)}),env})).status,401);
+    const result=await worker({request:requestWorker({authorization:"Bearer "+secret}),env});assert.equal(result.status,200);assert.equal((await result.json()).status,"review");assert.equal(writes,0);
+    const review=await taskGet({request:get("/api/royes/tasks?id="+id),env});const {proposal,task}=await review.json();assert.equal(task.status,"review");assert.equal(proposal.files[0].path,"src/app.js");
+    const bypass=await commit({request:req("/api/github/commit",{proposalId:proposal.proposalId}),env});assert.equal(bypass.status,409);assert.equal(writes,0);
+    const missingConsent=await tasks({request:req("/api/royes/tasks",{action:"approve",id,proposalId:proposal.proposalId}),env});assert.equal(missingConsent.status,409);assert.equal(writes,0);
+    const approved=await tasks({request:req("/api/royes/tasks",{action:"approve",id,proposalId:proposal.proposalId,approved:true}),env});assert.equal(approved.status,200);assert.equal((await approved.json()).status,"committed");assert.equal(writes,4);
+    const final=await taskGet({request:get("/api/royes/tasks?id="+id),env});assert.equal((await final.json()).task.status,"committed");
+  }finally{globalThis.fetch=prior;sql.close()}
+});
+test("homepage includes plan controls and explicit no-provider messaging",async()=>{
+  const html=await readFile(new URL("../index.html",import.meta.url),"utf8"),ui=await readFile(new URL("../royes.js",import.meta.url),"utf8");
+  assert.match(html,/id="royesOpen"/);assert.match(html,/let selectedResponseMode="auto"/);assert.equal([...html.matchAll(/data-mode="[^"]+" data-premium/g)].length,5);
+  assert.match(ui,/Premium subscriptions are not open for purchase yet/);assert.match(ui,/Review every selected change/);assert.match(ui,/navigator.mediaDevices.getUserMedia/);
+});

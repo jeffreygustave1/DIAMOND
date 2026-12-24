@@ -231,7 +231,7 @@ test("guest chat works without D1 storage", async () => {
     ASSISTANT:{fetch:async()=>{assistantCalls++;return new Response(JSON.stringify({answer:"Guest answer"}),{status:200,headers:{"content-type":"application/json"}})}}
   };
   const response=await chatRequest({
-    request:new Request("https://diamondchat.test/api/chat",{method:"POST",headers:{"content-type":"application/json","cookie":"diamond_guest="+ "a".repeat(43)},body:JSON.stringify({message:"Hello",history:[],responseMode:"think"})}),
+    request:new Request("https://diamondchat.test/api/chat",{method:"POST",headers:{"content-type":"application/json","cookie":"diamond_guest="+ "a".repeat(43)},body:JSON.stringify({message:"Hello",history:[],responseMode:"auto"})}),
     env,
     data:{ownerId:"guest:test"}
   });
@@ -315,13 +315,14 @@ test("Pages capability answers preserve member message persistence", async () =>
   assert.equal(assistantCalls,0);
 });
 
-test("homepage exposes configured provider choices and persists response mode", async () => {
+test("homepage exposes configured provider choices and starts with free Auto", async () => {
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
   assert.match(html,/googleSignIn/);
   assert.match(html,/appleSignIn/);
   assert.match(html,/phoneSignIn/);
-  assert.match(html,/dc-response-mode/);
-  assert.match(html,/responseMode:selectedResponseMode/);
+  assert.match(html,/let selectedResponseMode="auto"/);
+  assert.doesNotMatch(html,/localStorage\.getItem\("dc-response-mode"\)/);
+  assert.match(html,/responseMode:requestedMode/);
   assert.match(html,/pointerdown/);
   assert.match(html,/placePanel/);
   assert.match(html,/liveScreenMode:!!screenImage&&liveScreenMode/);

@@ -1,6 +1,6 @@
 import {askSharedAssistant} from "../../_shared-assistant.js";
 import {sameOrigin} from "../auth/_shared.js";
-import {branchApiPath,currentMember,githubErrorResponse,githubFetch,getGithubConnection,validBranch,validFilePath,validRepository} from "./_shared.js";
+import {branchApiPath,currentMember,githubErrorResponse,githubFetch,getGithubConnectionForUser,validBranch,validFilePath,validRepository} from "./_shared.js";
 
 const MAX_FILES=8;
 const MAX_SOURCE_FILE_CHARS=8000;
@@ -42,13 +42,21 @@ export async function onRequestPost({request,env}){
   try{
     const {userId}=await currentMember(request,env);
     const body=await request.json();
+    return await prepareGithubProposal(env,userId,body);
+  }catch(error){return githubErrorResponse(error)}
+}
+
+// The same restrictive proposal pipeline serves reviewed interactive and leased ROYES tasks.
+// This only reads selected files and stores a draft. It never writes to GitHub.
+export async function prepareGithubProposal(env,userId,body,{task=false}={}){
+  try{
     const repo=String(body.repo||"").trim(),branch=String(body.branch||"").trim(),goal=String(body.goal||"").trim();
     const paths=[...new Set((Array.isArray(body.paths)?body.paths:[]).map(path=>String(path).trim()).filter(Boolean))];
     if(!validRepository(repo))return json({error:"Choose a valid GitHub repository."},400);
     if(!validBranch(branch))return json({error:"Choose a valid target branch."},400);
     if(goal.length<8||goal.length>2400)return json({error:"Describe the requested change in 8 to 2,400 characters."},400);
     if(!paths.length||paths.length>MAX_FILES||paths.some(path=>!validFilePath(path)))return json({error:"List 1–8 safe repository file paths to inspect and edit."},400);
-    const {token}=await getGithubConnection(request,env);
+    const {token}=await getGithubConnectionForUser(env,userId);
     const repository=await githubFetch(token,"/repos/"+repo);
     if(!repository.permissions?.push)return json({error:"The connected GitHub account does not have write permission for this repository."},403);
     const ref=await githubFetch(token,"/repos/"+repo+"/git/ref/heads/"+branchApiPath(branch));
@@ -101,8 +109,7 @@ export async function onRequestPost({request,env}){
       changedFiles.push({path,action,before:source.content,content});
     }
     if(!changedFiles.length)throw new Error("The AI found no file changes to propose.");
-    const id=crypto.randomUUID(),createdAt=new Date(),expiresAt=new Date(createdAt.getTime()+15*60*1000).toISOString();
-    await env.DB.prepare("DELETE FROM github_commit_proposals WHERE expires_at<=?").bind(createdAt.toISOString()).run();
+    const id=crypto.randomUUID(),createdAt=new Date(),expiresAt=new Date(createdAt.getTime()+(task?24*60:15)*60*1000).toISOString();
     await env.DB.prepare("INSERT INTO github_commit_proposals (id,user_id,repo,branch,base_sha,base_tree_sha,summary,commit_message,files_json,expires_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .bind(id,userId,repo,branch,baseSha,String(baseCommit.tree?.sha||""),summary,commitMessage,JSON.stringify(changedFiles),expiresAt,createdAt.toISOString()).run();
     return json({proposalId:id,repo,branch,baseSha,summary,commitMessage,expiresAt,files:changedFiles});

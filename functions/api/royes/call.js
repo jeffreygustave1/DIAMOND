@@ -1,0 +1,34 @@
+import {getSession} from "../_auth.js";
+import {readPremiumMembership,premiumAccessError} from "../_premium.js";
+import {sameOrigin} from "../auth/_shared.js";
+
+const json=(body,status=200)=>Response.json(body,{status,headers:{"cache-control":"no-store"}});
+export async function onRequestPost({request,env}){
+  if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
+  const session=await getSession(request,env);
+  const membership=await readPremiumMembership(env,session);
+  if(membership.plan!=="premium"){
+    const failure=premiumAccessError(membership);return json({error:failure.error,code:failure.code},failure.status);
+  }
+  if(!membership.voice)return json({error:"ROYES voice is not configured in this deployment."},503);
+  try{
+    const body=await request.json();
+    const close=body.action==="close";
+    if(close&&!/^[A-Za-z0-9_-]{16,128}$/.test(String(body.sessionId||"")))return json({error:"Invalid call session."},400);
+    if(!close&&(body.action!=="start"||body.offer?.type!=="offer"||typeof body.offer.sdp!=="string"||body.offer.sdp.length>24000))
+      return json({error:"A supported WebRTC offer is required."},400);
+    // The service binding is private; provider credentials and user identity are never supplied by the browser.
+    // The provider must enforce account ownership, entitlement expiry, consent, connection limits and call duration.
+    const upstream=await env.ROYES_REALTIME.fetch("https://royes-realtime-internal/v1/session",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({action:close?"close":"start",memberId:session.user_id,entitlementExpiresAt:membership.validUntil,
+        ...(close?{sessionId:String(body.sessionId)}:{offer:{type:"offer",sdp:body.offer.sdp},assistant:"royes"})})
+    });
+    if(!upstream.ok)return json({error:"ROYES voice could not establish the requested session."},503);
+    const result=await upstream.json();
+    if(close)return json({closed:result.closed===true});
+    if(!/^[A-Za-z0-9_-]{16,128}$/.test(String(result.sessionId||""))||result.answer?.type!=="answer"||typeof result.answer.sdp!=="string"||result.answer.sdp.length>24000)
+      return json({error:"The voice provider returned an invalid session."},502);
+    return json({sessionId:result.sessionId,answer:{type:"answer",sdp:result.answer.sdp}});
+  }catch{return json({error:"ROYES voice session could not be established."},503)}
+}

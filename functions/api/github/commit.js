@@ -5,12 +5,18 @@ function json(data,status=200){
   return Response.json(data,{status,headers:{"cache-control":"no-store"}});
 }
 
-export async function onRequestPost({request,env}){
+export async function onRequestPost({request,env,data}){
   if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
   try{
     const {userId}=await currentMember(request,env);
     const body=await request.json(),proposalId=String(body.proposalId||"");
     if(!/^[0-9a-f-]{36}$/i.test(proposalId))return json({error:"Review a valid GitHub proposal before committing."},400);
+    // A ROYES draft can be committed only through its specific durable task approval.
+    // Missing new table is allowed for legacy non-ROYES workspaces before migration.
+    let royesTask=null;
+    try{royesTask=await env.DB.prepare("SELECT id,status FROM royes_tasks WHERE proposal_id=? AND user_id=?").bind(proposalId,userId).first()}
+    catch(error){if(!/no such table.*royes_tasks/i.test(String(error?.message||error)))throw error;}
+    if(royesTask&&(royesTask.status!=="committing"||data?.royesTaskId!==royesTask.id))return json({error:"Approve this proposal from its ROYES task after reviewing the full changes."},409);
     const {token}=await getGithubConnection(request,env);
     const proposal=await env.DB.prepare("SELECT repo,branch,base_sha,base_tree_sha,commit_message,files_json,expires_at FROM github_commit_proposals WHERE id=? AND user_id=?").bind(proposalId,userId).first();
     if(!proposal)return json({error:"This change proposal was not found. Draft it again."},404);

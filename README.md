@@ -48,3 +48,7 @@ The GitHub coding panel drafts changes only for member-selected file paths in a 
 ## Deployment
 
 Cloudflare Pages project: `diamondchat`, connected to GitHub repository `jeffreygustave1/DIAMOND` on branch `main`. Wrangler configuration is in `wrangler.toml`.
+
+## Staged DIAMOND Premium and ROYES
+
+See [ROYES Premium staged release and activation checklist](ROYES-PREMIUM.md). No billing, voice provider, or worker host is activated by the staged code.
