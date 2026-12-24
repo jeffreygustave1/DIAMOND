@@ -48,3 +48,7 @@
 /diamond-favicon.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Access-Control-Allow-Origin: *
+
+/diamond-appearance.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Access-Control-Allow-Origin: *
