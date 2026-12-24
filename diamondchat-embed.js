@@ -31,18 +31,62 @@
     // UI gating is advisory only. The authenticated host server MUST reject unauthorized premium requests.
     return mode && (mode.access === "free" || capabilities.includes(mode.id)) ? mode.id : "auto";
   }
+  // Only frames/attachments explicitly provided by the host after its own
+  // user-initiated chooser are forwarded. The component never starts capture.
+  function normalizeMedia(context = {}) {
+    context = context && typeof context === "object" ? context : {};
+    const validImage = value => typeof value === "string" && /^data:image\/(?:jpeg|png|webp);base64,/i.test(value);
+    const images = context.attachmentsConfirmed === true && Array.isArray(context.images) ? context.images.slice() : [];
+    const attachmentText = context.attachmentsConfirmed === true ? bounded(context.attachmentText, 12000) : "";
+    const screenShareActive = context.screenShareActive === true;
+    const screenshotAttached = context.screenshotAttached === true;
+    const screenImage = (screenShareActive || screenshotAttached) && typeof context.screenImage === "string" ? context.screenImage : "";
+    if (images.length > 4 || images.some(image => !validImage(image))) throw new Error("Choose up to four supported JPEG, PNG or WebP images.");
+    if ((screenShareActive || screenshotAttached) && !screenImage && images.length === 0) throw new Error("No shared screen image is available. Restart the browser sharing control.");
+    if (screenImage && !validImage(screenImage)) throw new Error("Unsupported screen capture format.");
+    const all = screenImage && !images.includes(screenImage) ? [screenImage,...images] : images;
+    if (all.length > 4 || all.reduce((size,image)=>size+image.length,0)>14000000) throw new Error("The attached media is too large.");
+    return {images, attachmentText, screenImage, screenShareActive, screenshotAttached,
+      liveScreenMode: screenShareActive && context.liveScreenMode===true,
+      screenContext: screenShareActive || screenshotAttached ? bounded(context.screenContext,1800) : "" };
+  }
+  function createChatWorkspaceAdapter({ origin = location.origin, fetcher = globalThis.fetch.bind(globalThis) } = {}) {
+    const request = async (path, init = {}) => {
+      const response=await fetcher(sameOriginEndpoint(path,origin),{...init,credentials:"same-origin",cache:"no-store"});
+      let data={};try{data=await response.json();}catch{}
+      if(!response.ok)throw new Error(bounded(data.error,400)||"The host workspace is unavailable.");
+      return data;
+    };
+    return Object.freeze({
+      // Call session() only when opening the established workspace. No automatic session creation.
+      session: async () => {const data=await request("/api/session");return {workspace:data.workspace==="member"?"member":"guest",authenticated:data.authenticated===true};},
+      listConversations: async () => {const data=await request("/api/conversations");return Array.isArray(data.conversations)?data.conversations:[];},
+      conversation: async id => {const key=bounded(id,80);if(!key)throw new Error("Choose a conversation.");const data=await request("/api/conversations?id="+encodeURIComponent(key));return {id:data.conversation?.id||key,messages:Array.isArray(data.messages)?data.messages:[]};},
+      listMemories: async () => {const data=await request("/api/memories");return Array.isArray(data.memories)?data.memories:[];},
+      listLibrary: async () => {const data=await request("/api/library");return Array.isArray(data.items)?data.items:[];},
+      observe: async ({image, sharingActive, previousObservation="", signal}) => {
+        if(sharingActive!==true||typeof image!=="string"||!/^data:image\/jpeg;base64,/i.test(image)||image.length>8000000)throw new Error("An explicitly shared live JPEG frame is required.");
+        return request("/api/observe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image,previousObservation:bounded(previousObservation,1200)}),signal});
+      }
+    });
+  }
   function newConversationId() { return globalThis.crypto?.randomUUID?.() || ("local-" + Date.now().toString(36)); }
   function createSameOriginTransport({ kind, endpoint, origin = location.origin, fetcher = globalThis.fetch.bind(globalThis) } = {}) {
     if (!["diamondchat", "diamondsite"].includes(kind)) throw new Error("Select a supported assistant adapter.");
     const url = sameOriginEndpoint(endpoint || (kind === "diamondchat" ? "/api/chat" : "/api/assistant"), origin);
-    return async ({ message, mode, history, conversationId, signal }) => {
-      const text = bounded(message, kind === "diamondchat" ? 16000 : 20000);
+    return async ({ message, mode, history, conversationId, signal, context }) => {
+      const media=normalizeMedia(context);
+      if(media.attachmentText && kind==="diamondsite")throw new Error("Document text attachments are not available in this host.");
+      const text = bounded(message, kind === "diamondchat" ? 16000 : 20000) || (media.images.length ? "Please analyze the attached media." : media.screenImage ? "Please review the shared screen frame." : media.attachmentText ? "Please review the attached document." : "");
       if (!text) throw new Error("Write a message first.");
       const requested = typeof mode === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(mode) ? mode : "auto";
       // Deliberate allow-list: no client-supplied identity, access flags, trusted system context or tokens.
       const body = kind === "diamondchat"
         ? { message: text, responseMode: requested, history: cleanHistory(history), conversationId: bounded(conversationId, 80) }
         : { message: text, mode: requested, history: cleanHistory(history) };
+      if(media.images.length)body.images=media.images;
+      if(media.attachmentText&&kind==="diamondchat")body.attachmentText=media.attachmentText;
+      if(media.screenImage||media.screenShareActive||media.screenshotAttached){body.screenImage=media.screenImage;body.screenShareActive=media.screenShareActive;body.screenshotAttached=media.screenshotAttached;body.screenContext=media.screenContext;if(kind==="diamondchat")body.liveScreenMode=media.liveScreenMode;}
       const response = await fetcher(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
       let data = {};
       try { data = await response.json(); } catch {}
@@ -77,7 +121,7 @@
           <header><span class="logo"><img alt="" src="${LOGO}"></span><div><div class="name">DIAMOND</div><div class="meta" data-meta>Shared assistant</div></div><span class="spacer"></span>
           <div class="top"><select class="mode" data-mode aria-label="Response mode"></select><button type="button" data-reset aria-label="New chat">New</button></div></header>
           <div class="messages" role="log" aria-live="polite" data-log></div>
-          <footer><slot name="tools"></slot><form data-form><textarea data-prompt aria-label="Message DIAMOND" placeholder="Message DIAMOND…" maxlength="16000" rows="1" required></textarea><button class="send" type="submit" data-send disabled>Send</button></form>
+          <footer><slot name="tools"></slot><form data-form><textarea data-prompt aria-label="Message DIAMOND" placeholder="Message DIAMOND…" maxlength="16000" rows="1"></textarea><button class="send" type="submit" data-send disabled>Send</button></form>
           <div class="status" role="status" aria-live="polite" data-status></div><div class="hint" data-hint></div><a href="https://diamondchat.pages.dev/" target="_blank" rel="noopener noreferrer">Open full DiamondChat ↗</a></footer>
         </section>`;
       this.nodes = {};
@@ -91,10 +135,13 @@
     }
     connectedCallback() { this.refreshRelease(); }
     disconnectedCallback() { this.cancel(); }
-    configure({ transport, getCapabilities, workspaceLabel = "Host workspace", releaseFetcher } = {}) {
+    configure({ transport, getCapabilities, getMessageContext, onSettled, onReset, workspaceLabel = "Host workspace", releaseFetcher } = {}) {
       if (typeof transport !== "function") throw new Error("A host transport is required.");
       this.cancel(); this.transport=transport; this.getCapabilities=typeof getCapabilities==="function"?getCapabilities:null;
       this.releaseFetcher=typeof releaseFetcher==="function"?releaseFetcher:null;
+      this.getMessageContext=typeof getMessageContext==="function"?getMessageContext:null;
+      this.onSettled=typeof onSettled==="function"?onSettled:null;
+      this.onReset=typeof onReset==="function"?onReset:null;
       this.workspaceLabel=bounded(workspaceLabel,80)||"Host workspace";
       this.nodes.send.disabled=false;
       this.reset();
@@ -141,31 +188,48 @@
     reset(){
       this.cancel();this.history=[];this.conversationId=newConversationId();this.nodes.log.replaceChildren();
       this.nodes.prompt.value="";this.nodes.status.textContent=this.transport?"":"Host assistant is not connected.";
+      try{this.onReset?.();}catch{}
       this.append("assistant","How can I help you today?");
     }
+    loadConversation({id,messages}={}) {
+      this.cancel();this.conversationId=bounded(id,80)||newConversationId();this.history=cleanHistory(messages);
+      this.nodes.log.replaceChildren();this.nodes.prompt.value="";this.nodes.status.textContent="";
+      const visible=(Array.isArray(messages)?messages:[]).filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string").slice(-500);
+      for(const item of visible)this.append(item.role,bounded(item.content,32000));
+      if(!visible.length)this.append("assistant","How can I help you today?");
+    }
+    appendObservation(value){const text=bounded(value,500);if(text&&text!=="[NO_UPDATE]")this.append("assistant",text);}
     async submit(){
       if(this.pending||typeof this.transport!=="function") return;
-      const message=bounded(this.nodes.prompt.value,16000);if(!message)return;
+      let message=bounded(this.nodes.prompt.value,16000), appended=false;
       const history=cleanHistory(this.history),mode=selectMode(this.nodes.mode.value,this.catalog,this.capabilities);
       const controller=new AbortController();this.pending=controller;const epoch=this.epoch;
-      this.nodes.prompt.value="";this.nodes.send.disabled=true;this.nodes.status.textContent="DIAMOND is thinking…";
-      this.append("user",message);this.history.push({role:"user",content:message});
+      this.nodes.send.disabled=true;this.nodes.status.textContent="Preparing message…";
       try {
-        const response=await this.transport({message,mode,history,conversationId:this.conversationId,signal:controller.signal});
+        const context=this.getMessageContext?await this.getMessageContext({signal:controller.signal}):{};
+        if(epoch!==this.epoch)return;
+        const media=normalizeMedia(context);
+        if(!message)message=media.images.length?"Please analyze the attached media.":media.screenImage?"Please review the shared screen frame.":media.attachmentText?"Please review the attached document.":"";
+        if(!message){this.nodes.status.textContent="Write a message first.";return;}
+        this.nodes.prompt.value="";this.nodes.status.textContent="DIAMOND is thinking…";
+        this.append("user",message);this.history.push({role:"user",content:message});appended=true;
+        const response=await this.transport({message,mode,history,conversationId:this.conversationId,signal:controller.signal,context});
         if(epoch!==this.epoch)return;
         const answer=bounded(response?.answer,32000);if(!answer)throw new Error("The assistant returned no answer.");
         this.append("assistant",answer); this.history=cleanHistory(this.history.concat({role:"assistant",content:answer}));
         this.nodes.status.textContent="";
+        try{this.onSettled?.({ok:true,conversationId:this.conversationId});}catch{}
       } catch(error) {
         if(epoch!==this.epoch)return;
         this.nodes.status.textContent=bounded(error?.message,400)||"The assistant could not connect.";
         // Keep the user's text available for retry without sending it twice as history.
-        this.history.pop();this.nodes.prompt.value=message;
+        if(appended)this.history.pop();this.nodes.prompt.value=message;
+        try{this.onSettled?.({ok:false,conversationId:this.conversationId});}catch{}
       } finally {
         if(epoch===this.epoch){this.pending=null;this.nodes.send.disabled=!this.transport;}
       }
     }
   }
   if (!customElements.get("diamond-chat-panel")) customElements.define("diamond-chat-panel",DiamondChatPanel);
-  globalThis.DiamondChatEmbed=Object.freeze({createSameOriginTransport,normalizeCatalog,selectMode,cleanHistory});
+  globalThis.DiamondChatEmbed=Object.freeze({createSameOriginTransport,createChatWorkspaceAdapter,normalizeMedia,normalizeCatalog,selectMode,cleanHistory});
 })();

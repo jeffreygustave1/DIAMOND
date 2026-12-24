@@ -42,3 +42,29 @@ test("reset invalidates pending responses and no secret values in transport",()=
  assert.match(source,/this\.epoch\+\+;this\.pending\?\.abort\(\)/);
  assert.match(source,/if\(epoch!==this\.epoch\)return/);
 });
+
+test("selected attachment and explicitly shared frame pass only allow-listed media fields",async()=>{
+ let payload;
+ const transport=api.createSameOriginTransport({kind:"diamondchat",origin:"https://diamondchat.pages.dev",fetcher:async(url,opts)=>{payload=JSON.parse(opts.body);return Response.json({answer:"ok"})}});
+ const image="data:image/jpeg;base64,abc";
+ await transport({message:"Please inspect the selected screen",mode:"auto",history:[],conversationId:"test",context:{attachmentsConfirmed:true,attachmentText:"selected document",images:[image],screenShareActive:true,screenImage:image,liveScreenMode:true,screenContext:"current visible frame",ownerId:"untrusted",premium:true}});
+ assert.equal(payload.attachmentText,"selected document");assert.deepEqual(payload.images,[image]);assert.equal(payload.screenShareActive,true);assert.equal(payload.liveScreenMode,true);assert.equal(payload.screenImage,image);assert.equal(payload.screenContext,"current visible frame");assert.ok(!("ownerId" in payload)&&!("premium" in payload));
+ await transport({message:"normal chat",mode:"auto",context:{screenImage:image,images:[image],attachmentText:"not selected",screenContext:"not shared"}});
+ assert.ok(!("images" in payload)&&!("screenImage" in payload)&&!("attachmentText" in payload)&&!("screenContext" in payload));
+});
+test("missing shared frame, excess media, and unapproved document are rejected or omitted",()=>{
+ assert.throws(()=>api.normalizeMedia({screenShareActive:true}),/No shared screen image/);
+ assert.throws(()=>api.normalizeMedia({attachmentsConfirmed:true,images:Array(5).fill("data:image/jpeg;base64,a")}),/four/);
+ assert.equal(api.normalizeMedia({attachmentText:"secret"}).attachmentText,"");
+});
+test("workspace adapter preserves same-origin session and private conversation boundaries",async()=>{
+ const calls=[];const workspace=api.createChatWorkspaceAdapter({origin:"https://diamondchat.pages.dev",fetcher:async (url,opts)=>{calls.push({url,opts});return Response.json(url==="/api/session"?{workspace:"member",authenticated:true,email:"private@example.com"}:url.startsWith("/api/conversations?id=")?{conversation:{id:"test"},messages:[{role:"assistant",content:"previous"}]}:url==="/api/conversations"?{conversations:[{id:"test"}]}:{answer:"new visible observation"});}});
+ assert.deepEqual(JSON.parse(JSON.stringify(await workspace.session())),{workspace:"member",authenticated:true});
+ assert.equal((await workspace.listConversations())[0].id,"test");
+ assert.equal((await workspace.conversation("test")).messages[0].content,"previous");
+ await assert.rejects(workspace.observe({image:"data:image/jpeg;base64,abc",sharingActive:false}),/explicitly shared/);
+ await workspace.observe({image:"data:image/jpeg;base64,abc",sharingActive:true,previousObservation:"previous"});
+ assert.ok(calls.every(call=>call.opts.credentials==="same-origin"));
+ assert.equal(calls[calls.length-1].url,"/api/observe");
+ assert.deepEqual(JSON.parse(calls[calls.length-1].opts.body),{image:"data:image/jpeg;base64,abc",previousObservation:"previous"});
+});
