@@ -9,7 +9,7 @@ test("screen sharing requires an explicit user-activated getDisplayMedia call", 
   assert.equal([...menu[1].matchAll(/<button\b/g)].length, 2);
   assert.match(html, /id="plusScreen" aria-pressed="false"/);
   assert.match(html, /async function startScreenShare\(mode="selected"\)/);
-  assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:\{ideal:8,max:12\},displaySurface:"browser"\},audio:false,preferCurrentTab:true,selfBrowserSurface:"include",surfaceSwitching:"include"\}\)/);
+  assert.match(html, /navigator\.mediaDevices\.getDisplayMedia\(\{video:\{frameRate:\{ideal:8,max:12\},displaySurface:"browser"\},audio:false,preferCurrentTab:true,selfBrowserSurface:"include",surfaceSwitching:"exclude"\}\)/);
   assert.match(html, /id="sendLiveScreen"/);
   assert.match(html, /preferCurrentTab:true,selfBrowserSurface:"include"/);
   assert.match(html, /surface!=="browser"/);

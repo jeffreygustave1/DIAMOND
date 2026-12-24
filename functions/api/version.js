@@ -1,4 +1,4 @@
-const RELEASE = "2026.12.23.4";
+const RELEASE = "2026.12.24.1";
 
 export async function onRequestGet({ env }) {
   let engineVersion = RELEASE;

@@ -14,6 +14,10 @@ This repository is the single source of truth for DIAMOND's shared intelligence.
 
 Product-specific interfaces, accounts, memory stores, search indexes, browser tools, and specialist context may remain separate. Shared reasoning, response modes, vision handling, safety rules, and model selection belong here and should be changed only in this core. DIAMOND is a general-purpose assistant: being embedded in a website does not restrict its subject matter. Host-product context is optional and subordinate to the member's actual request. It should assist across general knowledge, education, writing, coding, mathematics, planning, analysis, creativity, and everyday questions, subject to the tools and evidence actually available.
 
+## Shared browser controls
+
+The common composer GIF, screen-sharing menu labels, and control styling are served from `diamond-ai-controls.js` on DiamondChat Pages. DiamondChat and DiamondSite import this same no-store asset, so shared composer/control changes are made once and picked up by both sites. Host-specific page layouts and backend actions remain local and must be integrated once; do not fork the shared visual control component.
+
 ## Automatic latest-version rollout
 
 Cloudflare Workers Builds is connected to this GitHub repository and watches `main`: 
