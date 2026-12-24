@@ -128,3 +128,9 @@ img:is([src="/api/brand-logo"],[src^="/api/brand-logo?"],[src="https://diamondch
 :is([data-diamond-wordmark],.header-brand > .brand-wordmark,.brand-lockup:has(> .brand-gem-image) > span,.brand:has(> img.gem) > span,.ai-brand:has(> .ai-spark) > span,.brand:has(> .brand-gem-clip) > span:last-child,.brand:has(> .mark > .official-diamond) > div:last-child,.dl-ai-assistant-header:has(> .dl-ai-assistant-gem-close) > div:last-child){
   translate:0 var(--diamond-wordmark-offset);
 }
+
+/* DIAMOND product baseline: keep all scrolling functional while hiding the
+   scrollbar chrome. Future DIAMOND apps should import this shared stylesheet;
+   never apply these rules to third-party pages or change overflow behavior. */
+html,body,* { scrollbar-width:none; }
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar { display:none; width:0; height:0; }
