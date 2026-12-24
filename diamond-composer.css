@@ -25,3 +25,5 @@
 .diamond-composer-draft{font:inherit;color:inherit;background:transparent;resize:none;min-width:0}
 
 [data-diamond-composer][hidden],[data-diamond-composer] .diamond-composer-launcher[hidden]{display:none!important}
+
+[data-diamond-composer-variant="host-actions"] .diamond-composer-launcher[data-diamond-product-logo-slot] img{position:static!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;transform:none!important;filter:none!important}
