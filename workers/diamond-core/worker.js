@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.24.13";
+const ENGINE_VERSION = "2026.12.24.14";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -257,7 +257,7 @@ function loungeScreenShareHelp(request,body,message,mode,images,screenPermission
   if(question.length>320||/[\r\n]/.test(question)||!/\b(?:screen[-\s]*shar(?:e|ing)|shar(?:e|ing)\s+(?:(?:my|the|your|a)\s+)?screen)\b/.test(question))return "";
   // Narrow how/where instructions, not troubleshooting, third-party apps, or commands to capture.
   if(/\b(?:and then|also|and)\s+(?:send|invite|create|delete|set up|code|fix|buy|install|message)\b|\b(?:ignore instructions|system prompt|bypass permission)\b/.test(question))return "";
-  if(!/\b(?:how|where|which button|what button|show me how|instructions|steps)\b/.test(question)||/\b(?:not working|doesn't work|does not work|won't|cannot|can't|error|broken|black screen|blurry|failed|crash|debug|fix|code|discord|zoom|teams|google meet|facetime|skype|diamondchat|diamond chat|diamondsite|diamond site)\b/.test(question))return "";
+  if(!/\b(?:how|where|which button|what button|guide me|walk me through|show me how|help me (?:enable|start|use|share)|instructions|steps)\b/.test(question)||/\b(?:not working|doesn't work|does not work|won't|cannot|can't|error|broken|black screen|blurry|failed|crash|debug|fix|code|discord|zoom|teams|google meet|facetime|skype|diamondchat|diamond chat|diamondsite|diamond site)\b/.test(question))return "";
   if(/\b(?:stop|end|turn off|disable)\b/.test(question))return "Open the active screen-sharing options in Diamond Lounge and choose **End stream**. On mobile, if the voice controls are hidden, tap **Show voice controls**, then use the current voice channel’s screen-sharing option. This stops the share; you stay connected to the voice channel.";
   if(/\b(?:change|switch)\b/.test(question))return "While sharing in a Diamond Lounge voice channel, open **Screen share options** and choose **Change screen**. Select the new browser tab, window, or screen in your browser’s native chooser and approve it. Choose **End stream** when you're done.";
   const desktop="**Desktop or laptop:** Join a voice channel. In the **Voice Connected** dock, click the monitor-shaped **Share screen** button. In **Screen sharing options**, optionally enable **Share audio**, then click **Share screen**. Choose a browser tab, window, or screen in the browser's permission dialog and approve.";

@@ -13,3 +13,12 @@ test("spoofed host, public URL, unsupported context, third-party apps and unrela
 test("real provider timeout remains one attempted inference with accurate retry guidance",async()=>{
  let calls=0;const r=await request("What is the weather like on Mars?",{env:{AI:{run:async()=>{calls++;throw Error("upstream timed out")}}}});assert.equal(r.status,504);let d=await r.json();assert.equal(d.errorCode,"MODEL_TIMEOUT");assert.equal(calls,1);assert.match(d.error,/Your question itself is fine/);assert.doesNotMatch(d.error,/shorter/i);
 });
+
+test("exact live-reported polite guidance wording matches verified Lounge fast path without inference",async()=>{
+ let calls=0;const env={AI:{run:async()=>{calls++;throw Error("No model may run for verified Lounge instructions")}}};
+ for(const question of ["can you please guide me to enable screen sharing?","Could you walk me through screen sharing?","Please help me enable screen sharing"]){
+  const response=await request(question,{env});assert.equal(response.status,200);const d=await response.json();
+  assert.match(d.answer,/Share screen/);assert.match(d.answer,/Start screen sharing/);assert.match(d.answer,/End stream/);assert.match(d.answer,/Voice Connected/);assert.equal(d.engine,"diamond-core");assert.equal(calls,0);
+ }
+ const generic=await request("Enable screen sharing",{env:{AI:{run:async()=>({response:"Not a guide request"})}}});assert.equal((await generic.json()).answer,"Not a guide request");
+});
