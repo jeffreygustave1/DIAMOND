@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 await import("../diamond-wake-listener.js");
-const {mount,parseWake}=globalThis.DiamondWakeListener;
-function fixture({supported=true,consent=true,installed=true}={}){
- let member=false,click,visibility,signins=0,installs=0,flashes=0,clears=0,created=0,recorder,aborted=0,drafts=[],scheduled,attrs={};const status={textContent:""};
- const button={addEventListener(_event,fn){click=fn},setAttribute(k,v){attrs[k]=v},classList:{add(){},remove(){}}};
+const {mount,parseWake,allowedName}=globalThis.DiamondWakeListener;
+function fixture({supported=true,consent=true,installed=true,premium=[]}={}){
+ let member=false,picker=null,visibility,signins=0,installs=0,flashes=0,clears=0,created=0,recorder,aborted=0,drafts=[],scheduled,attrs={},listeners={};const status={textContent:""};
+ const button={addEventListener(event,fn){listeners[event]=fn},setAttribute(k,v){attrs[k]=v},classList:{add(){},remove(){}}};
  const doc={hidden:false,addEventListener(_event,fn){visibility=fn}};
  class Recognition{constructor(){created++;recorder=this}start(){this.onstart()}abort(){aborted++}}
- const w=mount({button,status,isMember:()=>member,isInstalled:()=>installed,install:note=>{installs++;note("Add DIAMOND as an app")},onFlash:()=>flashes++,clearFlash:()=>clears++,onSignIn:()=>signins++,onDraft:x=>drafts.push(x),doc,Recognition:supported?Recognition:null,confirm:()=>consent,schedule:fn=>{scheduled=fn;return 1},cancel:()=>{scheduled=null}});
- return {w,attrs,status,drafts,click:()=>click(),get installs(){return installs},get flashes(){return flashes},get clears(){return clears},get signins(){return signins},get created(){return created},get aborted(){return aborted},get recorder(){return recorder},member(value){member=value;w.sync()},hidden(){doc.hidden=true;visibility()},expire(){scheduled?.()},result(text){recorder.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})}};
+ const w=mount({button,status,isMember:()=>member,getMemberKey:()=>member?"test-member":"",getVerifiedPremiumWakeNames:()=>premium,onPicker:item=>picker=item,onClosePicker:()=>{picker=null},readPreference:async()=>({value:"",save(){}}),isInstalled:()=>installed,install:note=>{installs++;note("Add DIAMOND as an app")},onFlash:()=>flashes++,clearFlash:()=>clears++,onSignIn:()=>signins++,onDraft:x=>drafts.push(x),doc,Recognition:supported?Recognition:null,confirm:()=>consent,schedule:fn=>{scheduled=fn;return 1},cancel:()=>{scheduled=null}});
+ return {w,attrs,status,drafts,click:()=>listeners.click(),pointer:(kind,event={})=>listeners[kind]?.({button:0,clientX:0,clientY:0,preventDefault(){},...event}),get picker(){return picker},setPremium(value){premium=value;w.sync()},get installs(){return installs},get flashes(){return flashes},get clears(){return clears},get signins(){return signins},get created(){return created},get aborted(){return aborted},get recorder(){return recorder},member(value){member=value;w.sync()},hidden(){doc.hidden=true;visibility()},expire(){scheduled?.()},result(text){recorder.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})}};
 }
 test("guest never constructs speech recognizer; consent refusal and unsupported browser do not start",()=>{
  const a=fixture();a.click();assert.equal(a.signins,1);assert.equal(a.created,0);
@@ -55,4 +55,23 @@ test("viewport feedback is a one-second pointer-transparent white edge trace, re
  assert.match(html,/#diamondWakeTrace rect\{fill:none;stroke:white/);
  assert.match(html,/diamondWakeEdge 1s linear both/);assert.match(html,/prefers-reduced-motion:reduce/);
  assert.match(html,/wakeTraceTimer=setTimeout\(clearWakeTrace,1000\)/);
+});
+test("long press opens a picker without microphone; suppressed touch click, normal next tap",()=>{
+ const a=fixture();a.member(true);a.pointer("pointerdown");a.expire();assert.deepEqual(a.picker.premium,[]);assert.equal(a.picker.current,"Diamond");a.pointer("pointerup");a.click();assert.equal(a.created,0);
+ a.pointer("pointerdown");a.pointer("pointerup");a.click();assert.equal(a.created,1);
+});
+test("picker allows only Diamond or exactly one selected verified Premium character",()=>{
+ assert.equal(allowedName("Custom",[]),"");assert.equal(allowedName("ROYES",[]),"");assert.equal(allowedName("ROYCE",["ROYES"]),"");assert.equal(allowedName("ROYES",["ROYES","ROYCE"]),"");
+ const a=fixture({premium:["ROYES"]});a.member(true);a.w.openPicker();assert.deepEqual(a.picker.premium,["ROYES"]);assert.equal(a.picker.save("ROYCE"),"Choose an available wake name.");assert.equal(a.picker.save("ROYES"),"");
+ a.click();a.result("Hey Royce, wrong");assert.equal(a.drafts.length,0);a.result("Hey Royes, hello");assert.deepEqual(a.drafts,["hello"]);
+ a.setPremium(["ROYCE"]);a.w.openPicker();assert.equal(a.picker.current,"Diamond");assert.deepEqual(a.picker.premium,["ROYCE"]);
+ a.member(false);assert.equal(a.picker,null);a.w.openPicker();assert.equal(a.signins,1);
+});
+test("ordinary browser long press shows install instructions without menu or recognition",()=>{
+ const a=fixture({installed:false,premium:["ROYES"]});a.member(true);a.pointer("pointerdown");a.expire();assert.equal(a.picker,null);assert.equal(a.created,0);assert.match(a.status.textContent,/Add DIAMOND as an app/);
+});
+test("production has only empty Premium entitlement adapter and keyboard accessible picker",async()=>{
+ const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
+ assert.match(html,/getVerifiedPremiumWakeNames:\(\)=>\[\]/);assert.match(html,/id="diamondWakeNameButton"[^>]*hidden/);
+ assert.match(html,/\["Diamond",\.\.\.premium\]/);
 });
