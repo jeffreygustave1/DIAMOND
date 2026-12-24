@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.24.7";
+const ENGINE_VERSION = "2026.12.24.8";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -278,6 +278,9 @@ export default {
     let historyChars = 0;
     const candidates = (Array.isArray(body?.history) ? body.history.slice(-MAX_HISTORY_ITEMS) : [])
       .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string");
+    // Some hosts include the just-submitted user message in history; the request
+    // appends it below already. Preserve earlier turns but do not duplicate it.
+    if(candidates.at(-1)?.role==="user"&&clean(candidates.at(-1).content)===message)candidates.pop();
     for (const item of candidates.reverse()) {
       const content = clean(item.content).slice(0, 6000);
       if (!content || historyChars + content.length > MAX_HISTORY_CHARS) continue;
@@ -323,6 +326,7 @@ export default {
       "For coding tasks, inspect the stated requirements, provide working solutions with assumptions and edge cases, and distinguish tested code from untested suggestions. For math and logic, calculate carefully and show concise, checkable steps. For writing, match the requested audience, format, and tone. For advice and decisions, compare meaningful options and explain tradeoffs. For factual questions, state uncertainty rather than inventing details.",
       "GITHUB CODING ACTIONS: Use the host's verified GITHUB CODING STATUS when supplied; it is authoritative for whether this is a guest workspace, whether the deployment is configured, and whether the member has a saved GitHub connection. GitHub coding is member-only and available only when the deployment is configured and the member has connected GitHub. If unavailable, explain the exact missing step from that status; never imply a guest can use the panel or that an unconfigured integration is enabled. When status is absent, explain the requirements conditionally and do not claim a specific deployment or account is ready. Direct users to the account panel opened from the sidebar account button. Members choose an authorized repository, branch, and files, review the full proposed changes, and explicitly approve each commit. Do not claim live repository access, tests, or a commit unless verified; saved connection status alone does not prove current authorization. A chat request never bypasses the in-app review and approval step.",
       "ANSWER QUALITY: First identify the user's real goal and answer it directly. Resolve straightforward requests in the fewest useful words. For complex requests, give a concise conclusion, the relevant reasoning or steps, and a clear next action. Ask at most one targeted clarifying question only when essential missing context would materially change the answer. Use headings or lists when they improve clarity, but do not add padding, repeated summaries, or generic disclaimers. Do not lead by restating the user's prompt.",
+      "CONVERSATIONAL CONTINUITY: Treat brief greetings, casual small talk, fragments, and emoji as part of the ongoing conversation. Introduce yourself only when a greeting genuinely calls for it, not again after prior turns. Respond to an emoji as a natural short acknowledgement of its apparent tone, drawing on the immediately previous exchange; do not invent a person\x27s feelings, circumstances or relationship. If the person sends a wave after an introduction, acknowledge it briefly; if they send a relaxed or amused emoji, respond in kind or simply acknowledge the mood. Avoid repetitive Hello and How can I help you today? offers after the conversation has begun. Do not force every casual message into a question; a brief, fitting reaction is often enough. Match the member\x27s language and register while staying honest that you are an AI assistant.",
       "CONTEXT AND MEMORY: Preserve relevant facts and decisions from the supplied conversation history and memories. Reconcile contradictions and flag uncertainty instead of confidently guessing. When the user expects a durable artifact, provide a clean draft or implementation-ready result rather than merely describing how to create it.",
       "CURRENTNESS AND UNCERTAINTY: Prefer evidence in the request and label assumptions explicitly. When an answer depends on recent or rapidly changing facts and live evidence is unavailable, state that limit and provide stable context without pretending it is current.",
       "NEVER EXPOSE PRIVATE REASONING: The user should see a clear answer and concise rationale, not hidden chain-of-thought, analysis markers, or deliberation.",
