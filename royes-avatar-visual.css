@@ -1,0 +1,28 @@
+/* A responsive, original 3D-look ROYES avatar. All face frames share a grid. */
+.royes-visual-host{position:relative}
+.royes-visual-host>.royes-visual{display:block;position:relative;width:100%;height:100%;max-width:180px;aspect-ratio:1/1;margin:auto;perspective:520px;isolation:isolate}
+.royes-visual .royes-visual-head{display:block;position:absolute;inset:0;transform-origin:50% 78%;animation:royes-visual-idle 6.7s ease-in-out infinite;will-change:transform}
+.royes-visual .royes-visual-face{display:block;position:absolute;inset:0;background-image:url("./assets/royes/face-expressions.png");background-repeat:no-repeat;background-size:300% 300%;background-position:0 0}
+.royes-visual .royes-visual-face[data-frame="1"]{background-position:50% 0}
+.royes-visual .royes-visual-face[data-frame="2"]{background-position:100% 0}
+.royes-visual .royes-visual-face[data-frame="3"]{background-position:0 50%}
+.royes-visual .royes-visual-face[data-frame="4"]{background-position:50% 50%}
+.royes-visual .royes-visual-face[data-frame="5"]{background-position:100% 50%}
+.royes-visual .royes-visual-face[data-frame="6"]{background-position:0 100%}
+.royes-visual .royes-visual-face[data-frame="7"]{background-position:50% 100%}
+.royes-visual .royes-visual-face[data-frame="8"]{background-position:100% 100%}
+.royes-visual .royes-visual-layer{display:block;position:absolute;inset:0;pointer-events:none}
+.royes-visual .royes-visual-layer>svg.royes-visual-accessories{display:block;width:100%;height:100%;position:absolute;inset:0;overflow:visible;pointer-events:none}
+.royes-visual [data-royes-hat],.royes-visual [data-royes-glasses],.royes-visual [data-royes-earrings]{display:none}
+.royes-visual[data-hat="cowboy"] [data-royes-hat="cowboy"],.royes-visual[data-hat="fedora"] [data-royes-hat="fedora"],.royes-visual[data-hat="cap"] [data-royes-hat="cap"],.royes-visual[data-glasses="aviator"] [data-royes-glasses="aviator"],.royes-visual[data-glasses="round"] [data-royes-glasses="round"],.royes-visual[data-glasses="square"] [data-royes-glasses="square"],.royes-visual[data-earrings="stud"] [data-royes-earrings="stud"],.royes-visual[data-earrings="gold"] [data-royes-earrings="gold"],.royes-visual[data-earrings="hoop"] [data-royes-earrings="hoop"]{display:inline}
+.royes-visual[data-state="listening"] .royes-visual-head{animation-name:royes-visual-listen;animation-duration:4.1s}
+.royes-visual[data-state="thinking"] .royes-visual-head{animation-name:royes-visual-think;animation-duration:5.2s}
+.royes-visual[data-state="speaking"] .royes-visual-head{animation-name:royes-visual-speak;animation-duration:3.8s}
+.royes-visual[data-state="happy"] .royes-visual-head{animation-name:royes-visual-happy;animation-duration:3.1s}
+.royes-visual[data-state="muted"] .royes-visual-head{animation-duration:9s}
+@keyframes royes-visual-idle{0%,100%{transform:translateY(0) rotateZ(0) rotateY(0)}25%{transform:translateY(-1.5%) rotateZ(1.6deg) rotateY(5deg)}66%{transform:translateY(.6%) rotateZ(-1.4deg) rotateY(-4deg)}}
+@keyframes royes-visual-listen{0%,100%{transform:rotateZ(-2deg) rotateY(2deg)}27%{transform:translateY(1.2%) rotateX(4deg) rotateZ(-.4deg)}56%{transform:translateY(-.9%) rotateZ(2.5deg) rotateY(-3deg)}}
+@keyframes royes-visual-think{0%,100%{transform:translateY(0) rotateZ(-3deg) rotateY(-5deg)}50%{transform:translateY(-1.6%) rotateZ(3deg) rotateY(5deg)}}
+@keyframes royes-visual-speak{0%,100%{transform:rotateZ(0) rotateY(0)}36%{transform:translateY(-.8%) rotateZ(1.5deg) rotateY(4deg)}72%{transform:rotateZ(-1.2deg) rotateY(-3deg)}}
+@keyframes royes-visual-happy{0%,100%{transform:translateY(0) rotateZ(0)}35%{transform:translateY(-2%) rotateZ(3deg)}68%{transform:translateY(-.4%) rotateZ(-2deg)}}
+@media (prefers-reduced-motion:reduce){.royes-visual .royes-visual-head{animation:none!important;transform:none!important;will-change:auto}}

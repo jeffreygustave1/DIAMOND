@@ -315,12 +315,15 @@ test("Pages capability answers preserve member message persistence", async () =>
   assert.equal(assistantCalls,0);
 });
 
-test("homepage exposes configured provider choices and persists response mode", async () => {
+test("homepage exposes provider choices, defaults to Auto and locks guest modes", async () => {
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
   assert.match(html,/googleSignIn/);
   assert.match(html,/appleSignIn/);
   assert.match(html,/phoneSignIn/);
   assert.match(html,/dc-response-mode/);
+  assert.match(html,/let selectedResponseMode="auto"/);
+  assert.match(html,/data-member-mode type="button" disabled aria-disabled="true"/);
+  assert.match(html,/refreshModeAccess\(\)/);
   assert.match(html,/responseMode:selectedResponseMode/);
   assert.match(html,/pointerdown/);
   assert.match(html,/placePanel/);
@@ -370,4 +373,20 @@ test("configured Google and Apple sign-in start with provider redirects and prot
   assert.equal(apple.status,302);
   assert.match(apple.headers.get("location"),/^https:\/\/appleid\.apple\.com\//);
   assert.match(apple.headers.get("set-cookie"),/HttpOnly; Secure; SameSite=None/);
+});
+
+test("guest advanced mode requests normalize to Auto before shared inference, including forged membership fields",async()=>{
+  const calls=[];
+  const env={ASSISTANT:{fetch:async(_url,options)=>{calls.push(JSON.parse(options.body).mode);return Response.json({answer:"Free Auto answer"})}}};
+  for(const mode of ["think","intelligent","fast","creative","precise"]){
+    const response=await chatRequest({request:request("/api/chat",JSON.stringify({message:"hello",responseMode:mode,member:true,premium:true,ownerId:"forged-user"})),env,data:{ownerId:"guest:test"}});
+    assert.equal(response.status,200);const body=await response.json();assert.equal(body.workspace,"guest");assert.equal(body.mode,"auto");assert.equal(body.modeRestricted,true);
+  }
+  assert.deepEqual(calls,Array(5).fill("auto"));
+});
+test("existing verified members retain advanced modes until paid-tier launch",async()=>{
+  const database=memberDatabase();let forwarded;
+  const env={...database,ASSISTANT:{fetch:async(_url,options)=>{forwarded=JSON.parse(options.body).mode;return Response.json({answer:"Member answer"})}}};
+  const result=await chatRequest({request:request("/api/chat",JSON.stringify({message:"hello",responseMode:"precise"})),env,data:{ownerId:"member-1"}});
+  assert.equal(result.status,200);const body=await result.json();assert.equal(body.workspace,"member");assert.equal(body.mode,"precise");assert.equal(body.modeRestricted,false);assert.equal(forwarded,"precise");
 });

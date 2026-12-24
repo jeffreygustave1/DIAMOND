@@ -107,7 +107,12 @@ export async function onRequestPost({request,env,data}) {
       }
     }
 
-    const responseMode=String(body.responseMode||"auto").toLowerCase();
+    const requestedMode=String(body.responseMode||"auto").toLowerCase();
+    const supportedMode=["auto","fast","think","intelligent","creative","precise"].includes(requestedMode)?requestedMode:"auto";
+    // Guest workspace cookies and request fields are not an authenticated member identity.
+    // Until the separate paid-tier launch, signed-in members retain their existing modes.
+    const responseMode=member?supportedMode:"auto";
+    const modeRestricted=!member&&supportedMode!=="auto";
     const attachment=String(body.attachmentText||"").slice(0,12000);
     const rawImages=Array.isArray(body.images)?body.images:[];
     if(rawImages.length>4)return json({error:"Choose up to four images per message."},413);
@@ -132,7 +137,7 @@ export async function onRequestPost({request,env,data}) {
     if(!answer){
       const shared=await askSharedAssistant(env,{
         message:message+(attachment?"\n\nUser-provided attachment text:\n"+attachment:""),
-        mode:["auto","fast","think","intelligent","creative","precise"].includes(responseMode)?responseMode:"auto",
+        mode:responseMode,
         history,
         memory,
         images,
@@ -166,7 +171,7 @@ export async function onRequestPost({request,env,data}) {
         }else throw error;
       }
     }
-    return json({conversationId:String(body.conversationId||""),answer,createdAt:new Date().toISOString(),workspace:member?"member":"guest"});
+    return json({conversationId:String(body.conversationId||""),answer,mode:responseMode,modeRestricted,createdAt:new Date().toISOString(),workspace:member?"member":"guest"});
   }catch(error){
     const message=String(error?.message||"");
     if(/D1_ERROR|row read limit|free tier daily/i.test(message)){
