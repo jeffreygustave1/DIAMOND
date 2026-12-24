@@ -73,9 +73,8 @@ test('workspace integration immediately follows library and shares canonical ver
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/<button id="library">[^<]+<\/button><button id="watchdog"/);
   assert.match(html,/window\.DiamondWatchdog\.mount\(/);
-  assert.match(html,/src="\/royes-entry\.js\?v=1" defer/);
-  const entry=await readFile(new URL("../royes-entry.js",import.meta.url),"utf8");
-  assert.match(entry,/insertBefore\(entry,library\.nextSibling\)/);
+  // A public or free workspace must not load or render ROYES before Premium activation.
+  assert.doesNotMatch(html,/royes-entry|royes-avatar|id="royesOpen"/i);
   assert.match(html,/isMember:\(\)=>authenticated/);
   assert.match(html,/window\.diamondWatchdogWorkspace\?\.syncEligibility\(\)/);
   const manifest=JSON.parse(await readFile(new URL('../diamond-watchdog-manifest.json',import.meta.url),'utf8'));
