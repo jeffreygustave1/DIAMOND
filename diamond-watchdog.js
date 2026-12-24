@@ -138,7 +138,7 @@
       button.diamond-watchdog-launch{display:flex;align-items:center;gap:7px;min-height:44px;width:100%;line-height:1.15;padding:4px 10px!important;text-align:left;cursor:pointer}
       button.diamond-watchdog-launch[hidden]{display:none!important}
       .diamond-watchdog-gem{position:relative;display:block;width:32px;height:32px;flex:0 0 32px;overflow:hidden}
-      .diamond-watchdog-gem img{position:absolute;left:50%;top:50%;margin-left:-32px;margin-top:-32px;width:64px;height:64px;max-width:none!important;max-height:none!important;object-fit:contain;transform:none!important;filter:none!important}
+      .diamond-watchdog-gem img{position:absolute;left:50%;top:50%;margin-left:-70px;margin-top:-44.24px;width:140px;height:88.48px;max-width:none!important;max-height:none!important;object-fit:contain;transform:none!important;filter:none!important}
       .diamond-watchdog-launch .dw-wordmark{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.4px}
       .diamond-watchdog-launch .dw-badge{margin-left:auto;white-space:nowrap;font:10px system-ui;color:var(--muted,#a59c91)}
       .diamond-watchdog-dialog{box-sizing:border-box;width:min(570px,calc(100% - 28px));max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;border:1px solid rgba(216,183,126,.34);border-radius:20px;padding:22px;color:var(--text,#f2efeb);background:var(--panel,#191715);font:14px/1.55 system-ui,sans-serif;box-shadow:0 25px 96px #0009}

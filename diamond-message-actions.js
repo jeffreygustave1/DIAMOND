@@ -2,8 +2,8 @@
 (()=>{
  "use strict";
  const mounted=new WeakSet();
- function style(doc){
-  if(doc.getElementById("diamond-message-actions-style"))return;
+ function style(doc,scope=doc){
+  if(scope.getElementById?.("diamond-message-actions-style")||scope.querySelector?.("#diamond-message-actions-style"))return;
   const s=doc.createElement("style");s.id="diamond-message-actions-style";s.textContent=`
   .diamond-user-message-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:7px 0 2px;opacity:1;visibility:visible}
   .diamond-user-message-actions button{display:inline-flex;align-items:center;gap:4px;min-height:32px;border:1px solid transparent;border-radius:8px;padding:5px 8px;background:transparent;color:inherit;opacity:.85;font:11px system-ui,sans-serif;cursor:pointer}
@@ -21,7 +21,7 @@
   .diamond-user-edit-dialog button[type=submit]{background:#d8b77e;color:#21190e}
   @media(pointer:coarse){.diamond-user-message-actions button{min-height:40px;padding:7px 9px}}
   `;
-  doc.head.appendChild(s);
+  (scope===doc?doc.head:scope).appendChild(s);
  }
  async function copyText(text,doc,host){
   try{await doc.defaultView.navigator.clipboard.writeText(text);return true}catch{}
@@ -39,7 +39,7 @@
  }
  function attach(container,{text,onEdit,onStatus,dialogHost=container,editMode="branch"}={}){
   if(!container||mounted.has(container)||typeof text!=="string")return null;
-  mounted.add(container);const doc=container.ownerDocument;style(doc);const nav=doc.createElement("div");nav.className="diamond-user-message-actions";nav.setAttribute("role","group");nav.setAttribute("aria-label","Your message actions");
+  mounted.add(container);const doc=container.ownerDocument;style(doc,container.getRootNode?.()||doc);const nav=doc.createElement("div");nav.className="diamond-user-message-actions";nav.setAttribute("role","group");nav.setAttribute("aria-label","Your message actions");
   const status=value=>{try{onStatus?.(value)}catch{};announcer.textContent=value};
   const announcer=doc.createElement("span");announcer.setAttribute("role","status");announcer.setAttribute("aria-live","polite");announcer.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)";
   function action(label,icon,fn){const b=doc.createElement("button");b.type="button";b.setAttribute("aria-label",label+" your message");b.title=label+" your message";const i=doc.createElement("span");i.textContent=icon;i.setAttribute("aria-hidden","true");b.append(i,doc.createTextNode(label));b.onclick=fn;nav.appendChild(b);return b}
@@ -48,6 +48,6 @@
   action("Share","↗",async()=>{const navigator=doc.defaultView.navigator;if(typeof navigator.share==="function"){try{await navigator.share({text});status("Share completed.");return}catch(e){if(e?.name==="AbortError")return}}status(await copyText(text,doc,dialogHost)?"Message copied. Paste it where you want to share.":"Sharing unavailable; select the message to copy.")});
   nav.appendChild(announcer);container.appendChild(nav);return nav;
  }
- function hideScrollbars(element){if(!element)return;style(element.ownerDocument);element.classList.add("diamond-conversation-scroll");}
+ function hideScrollbars(element){if(!element)return;style(element.ownerDocument,element.getRootNode?.()||element.ownerDocument);element.classList.add("diamond-conversation-scroll");}
  globalThis.DiamondMessageActions=Object.freeze({version:1,attach,hideScrollbars,copyText});
 })();
