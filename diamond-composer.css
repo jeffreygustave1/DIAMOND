@@ -23,3 +23,5 @@
 @media(max-width:720px){[data-diamond-composer] .diamond-composer-launcher{width:42px;height:42px}}
 
 .diamond-composer-draft{font:inherit;color:inherit;background:transparent;resize:none;min-width:0}
+
+[data-diamond-composer][hidden],[data-diamond-composer] .diamond-composer-launcher[hidden]{display:none!important}
