@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {parseVirtualActivity,phaseOf,clamp,ease} from './actions.mjs';
-let modelBuffer;
-export function clearModelCache(){modelBuffer=null;}
-async function loadPrivateModel(url){if(!modelBuffer){modelBuffer=fetch(url,{credentials:"same-origin",cache:"no-store"}).then(async response=>{if(!response.ok)throw Error("Premium 3D model unavailable");const data=await response.arrayBuffer();if(data.byteLength<12||new DataView(data).getUint32(0,true)!==0x46546c67)throw Error("Invalid 3D model");return data;}).catch(error=>{modelBuffer=null;throw error;});}return modelBuffer;}
+const modelBuffers=new Map();
+export function clearModelCache(){modelBuffers.clear();}
+async function loadPrivateModel(url){if(!modelBuffers.has(url)){let pending=fetch(url,{credentials:"same-origin",cache:"no-store"}).then(async response=>{if(!response.ok)throw Error("Premium 3D model unavailable");const data=await response.arrayBuffer();if(data.byteLength<12||new DataView(data).getUint32(0,true)!==0x46546c67)throw Error("Invalid 3D model");return data;}).catch(error=>{if(modelBuffers.get(url)===pending)modelBuffers.delete(url);throw error;});modelBuffers.set(url,pending);}return modelBuffers.get(url);}
 export async function mountRoyceScene(target,{mini=false,modelURL="/api/royes/model"}={}){
  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.setClearColor(0,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.domElement.style.cssText='display:block;width:100%;height:100%';renderer.domElement.setAttribute('aria-label','ROYCE real articulated 3D prototype');
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.025,20);
