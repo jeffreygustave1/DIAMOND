@@ -12,7 +12,7 @@ const recognize=text=>actions.has(String(text??"").toLowerCase().trim().replace(
 function mode(target){if(target.id==="royesChatBackdrop")return "full";if(target.closest?.(".royes-floating"))return "mini";return "still";}
 function permitted(){return entitled&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches&&!window.navigator?.connection?.saveData;}
 function visible(target){return !!target.getClientRects?.().length&&!document.hidden;}
-async function startRig(handle){
+function startRig(handle){
  if(handle.disposed||handle.rig||handle.loading||handle.failed||handle.mode==="still"||!permitted()||!visible(handle.target))return handle.loading;
  handle.loading=(async()=>{
   try{
