@@ -1,7 +1,7 @@
 {
   "name": "Diamond Watchdog",
   "owner": "DiamondChat",
-  "version": "2026.12.24.3",
+  "version": "2026.12.24.4",
   "script": "https://diamondchat.pages.dev/diamond-watchdog.js",
   "logo": "https://diamondchat.pages.dev/diamond-watchdog.gif",
   "installation": "Opt-in client widget; DiamondChat hides entry until authenticated membership is verified. External hosts supply their own authenticated member state.",

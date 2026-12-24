@@ -1,0 +1,21 @@
+name: Watchdog display layout checks
+on:
+  push:
+    branches: [main]
+    paths: ['diamond-watchdog.js','diamond-watchdog-manifest.json','scripts/test-watchdog-layout.mjs','.github/workflows/watchdog-display-layout.yml']
+  pull_request:
+    paths: ['diamond-watchdog.js','scripts/test-watchdog-layout.mjs','.github/workflows/watchdog-display-layout.yml']
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-watchdog-layout.mjs
