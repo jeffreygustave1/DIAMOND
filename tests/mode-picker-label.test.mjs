@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+test("mode label directly opens accessible picker without chevron",()=>{assert.match(html,/<button class="mode-button" id="modeButton" type="button" aria-expanded="false">Auto<\/button>/);assert.match(html,/\$\("modeButton"\)\.textContent=modeLabels\[selectedResponseMode\]/);assert.match(html,/\$\("modeButton"\)\.onclick=/);assert.match(html,/\$\("modeButton"\)\.setAttribute\("aria-expanded",String\(/);assert.doesNotMatch(html,/modeLabels\[selectedResponseMode\]\+" <span>/);assert.match(html,/authenticated\|\|mode==="auto"/)});
