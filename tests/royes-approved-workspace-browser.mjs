@@ -32,12 +32,14 @@ try{for(const [width,reduced] of [[390,false],[1366,false],[390,true]]){
  const regularFrames=await styles();
  db.prepare('INSERT INTO diamond_owner_premium_grants VALUES(?,?)').run('subject',new Date().toISOString());
  await p.evaluate(()=>diamondPremiumWorkspace.verify());await p.waitForFunction(()=>diamondPremiumWorkspace.active);await p.waitForFunction(()=>document.querySelector('.royes-approved-background canvas'),{},{timeout:40000});
- if(width===1366&&!reduced){
+ if(!reduced){
   await p.waitForFunction(()=>diamondRoyceWorkspace.snapshot()?.frames>=3);
-  const regions=[[350,100,220,220],[403,480,205,150],[267,600,90,110],[513,714,164,95],[510,925,122,110],[590,1080,92,130],[280,1330,82,112],[663,1280,89,110],[155,1000,35,260]];
+  const regions=[[350,100,220,220],[403,480,205,150],[267,600,90,110],[513,714,164,95],[510,925,122,110],[590,1080,92,130],[363,1150,81,100],[663,1280,89,110],[155,1000,35,260],[230,1450,90,60]];
   const capture=()=>p.evaluate(regions=>{const canvas=document.querySelector('canvas.royes-exact-puppet'),gl=canvas.getContext('webgl');return regions.map(([x,y,w,h])=>{const sx=Math.floor(x*canvas.width/1024),sy=Math.floor((1536-y-h)*canvas.height/1536),sw=Math.floor(w*canvas.width/1024),sh=Math.floor(h*canvas.height/1536),b=new Uint8Array(sw*sh*4);gl.readPixels(sx,sy,sw,sh,gl.RGBA,gl.UNSIGNED_BYTE,b);return [...b]})},regions);
-  const a=await capture();await p.waitForTimeout(3000);const b=await capture();const changes=b.map((v,i)=>Math.round(v.reduce((n,x,j)=>n+(Math.abs(x-a[i][j])>2),0)/v.length*10000)/100);
-  assert.ok(changes.slice(0,8).every(x=>x>0),JSON.stringify(changes));assert.equal(changes[8],0);console.log('Natural head, torso, elbow, hands, upper leg, shin, ankles, anchored chair pixel changes',changes);
+  const a=await capture(),changes=new Array(regions.length).fill(0),poses=[];
+  for(let frame=0;frame<6;frame++){await p.waitForTimeout(650);const b=await capture();for(let i=0;i<b.length;i++){const v=b[i];changes[i]=Math.max(changes[i],Math.round(v.reduce((n,x,j)=>n+(Math.abs(x-a[i][j])>2),0)/v.length*10000)/100)}poses.push(await p.evaluate(()=>diamondRoyceWorkspace.snapshot()));}
+  assert.ok(poses.at(-1).frames>poses[0].frames);assert.ok(poses.every(v=>Math.abs(v.head)<=.04&&Math.abs(v.ankle)<=1.2&&v.mouth===0));
+  assert.ok(changes.slice(0,8).every(x=>x>0),JSON.stringify(changes));assert.equal(changes[8],0);assert.equal(changes[9],0);console.log('Natural head, torso, elbow, hands, upper leg, shin, calf, free ankle, anchored chair and planted shoe pixel changes',changes);
  }
  const actualAsset=await modelGet({request:new Request(assetURL,{headers:{cookie:'diamond_guest='+token}}),env:{DB,ROYES_MODEL_KV:storage}});assert.equal(actualAsset.status,200);assert.match(actualAsset.headers.get('Cache-Control'),/no-store/);assert.deepEqual(Buffer.from(await actualAsset.arrayBuffer()),seated);
  assert.equal(await card.isVisible(),false);assert.equal(await call.isVisible(),false);assert.equal(await p.locator('#prompt').getAttribute('placeholder'),'Ask ROYES');
@@ -69,10 +71,10 @@ try{for(const [width,reduced] of [[390,false],[1366,false],[390,true]]){
  const clockStarted=performance.now();await p.evaluate(()=>recognitions.at(-1).finish('What time is it?'));await p.waitForFunction(()=>utterances.length===1);const clockMs=Math.round(performance.now()-clockStarted);
  assert.equal(await p.evaluate(()=>diamondRoyceWorkspace.snapshot().mouth),0);
  await p.evaluate(()=>utterances[0].onstart());
- if(!reduced)await p.waitForFunction(()=>diamondRoyceWorkspace.snapshot().mouth>0);
+ if(!reduced){await p.waitForFunction(()=>diamondRoyceWorkspace.snapshot().mouth>0);await p.waitForFunction(()=>diamondRoyceWorkspace.snapshot().react>.02);}
  else assert.equal(await p.evaluate(()=>diamondRoyceWorkspace.snapshot().mouth),0);
  assert.match(await p.evaluate(()=>utterances[0].text),/^It’s \d/);assert.equal(requests[1].message,'What time is it?');assert.ok(requests[1].deviceTimeZone);assert.equal(inference.length,1);assert.equal(await p.locator('.main>.status').isVisible(),false);assert.doesNotMatch(await card.locator('.diamond-royce-call-status').innerText(),/thinking/i);
- await p.evaluate(()=>utterances[0].onend());await p.waitForFunction(()=>diamondRoyceWorkspace.snapshot().mouth===0);await p.evaluate(()=>recognitions.at(-1).finish('A voice follow-up'));await p.waitForFunction(()=>utterances.length===2);assert.equal(await p.evaluate(()=>utterances[1].voice?.name),'Microsoft Zira - English (United States)');
+ await p.evaluate(()=>utterances[0].onend());await p.waitForFunction(()=>diamondRoyceWorkspace.snapshot().mouth===0&&diamondRoyceWorkspace.snapshot().react===0);await p.evaluate(()=>recognitions.at(-1).finish('A voice follow-up'));await p.waitForFunction(()=>utterances.length===2);assert.equal(await p.evaluate(()=>utterances[1].voice?.name),'Microsoft Zira - English (United States)');
  assert.equal(requests[2].expectedCharacter,'royes');assert.equal(requests[2].conversationId,requests[0].conversationId);assert.equal(requests[2].history[0].content,'Typed main message');assert.ok(requests[2].history.some(m=>/^It’s \d/.test(m.content)));assert.match(inference[0].systemContext,/ROYES.*she\/her/);assert.match(inference[1].systemContext,/Foreground voice conversation/);
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM messages WHERE conversation_id=?').get(requests[0].conversationId).n,6);
  await p.getByRole('button',{name:'Hang up'}).click();await card.waitFor({state:'hidden'});assert.equal(await composer.isVisible(),true);assert.equal(await p.locator('#prompt').isDisabled(),false);assert.equal(await p.locator('#center').isVisible(),true);

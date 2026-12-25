@@ -36,6 +36,7 @@ export function mountApprovedWorkspace({legacy,mainHost,previewHost,center,isPre
    const expected=next;
    placeBackground();
    puppet=mountRoyePuppet(stage,{profileHost:profile,assetPath:"/api/royes/model?character=royes&format=seated",
+    getMotionState:()=>mainHost.dataset.callActive==="true"?mainHost.querySelector(".diamond-royce-call")?.dataset.phase||"idle":"idle",
     verifyPremium:async()=>member()===expected&&await verifyPremium(expected)&&member()===expected,
     onReady:url=>{if(member()!==expected)return;old?.destroy();old=null;ready=true;section.hidden=mainHost.hidden;
       const img=doc.createElement("img");img.src=url;img.alt="";previewHost.replaceChildren(img);onPortrait(url);place()},
