@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {onRequestPost,isLocalClockQuestion,localClockReply} from '../functions/api/chat.js';
+import {hashSecret} from '../functions/api/_auth.js';
+import {rateLimit} from '../functions/api/auth/_shared.js';
+test('exact local clock recognition and IANA timezone formatting handle DST without GPS or inference',()=>{
+ for(const q of ["What time is it?","What’s the current time?","Tell me what time it is.","Could you tell me the time right now?"])assert.ok(isLocalClockQuestion(q));
+ for(const q of ["What time is it in Paris?", "What is the best time for a meeting?", "What's the weather?", "What time is it and send a message?"])assert.equal(isLocalClockQuestion(q),false);
+ assert.equal(localClockReply('America/Chicago',new Date('2026-07-01T12:00:00Z')),'It’s 7:00 AM CDT.');
+ assert.equal(localClockReply('America/Chicago',new Date('2026-01-01T12:00:00Z')),'It’s 6:00 AM CST.');
+ assert.equal(localClockReply('UTC',new Date('2026-07-01T00:00:00Z')),'It’s 12:00 AM UTC.');
+ for(const invalid of ['','fake/zone','America/Chicago<script>',123])assert.equal(localClockReply(invalid),'');
+});
+test('verified voice clock persists both turns without inference, preserves context, and shares the same account cap',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT);CREATE TABLE auth_attempts(attempt_key TEXT PRIMARY KEY,count INTEGER,window_started_at TEXT);CREATE TABLE guest_sessions(token_hash TEXT PRIMARY KEY,owner_id TEXT,user_id TEXT,expires_at TEXT);CREATE TABLE diamond_identity_links(sub TEXT PRIMARY KEY,user_id TEXT,diamond_id TEXT);CREATE TABLE conversations(id TEXT PRIMARY KEY,title TEXT,owner_id TEXT,created_at TEXT,updated_at TEXT);CREATE TABLE messages(id TEXT PRIMARY KEY,conversation_id TEXT,role TEXT,content TEXT,created_at TEXT);INSERT INTO users VALUES ('member','fixture@identity.invalid');INSERT INTO diamond_identity_links VALUES ('subject','member','fixture-id');");
+ db.exec(readFileSync(new URL('../migrations/owner-premium.sql',import.meta.url),'utf8'));
+ db.prepare('INSERT INTO diamond_owner_premium_grants VALUES(?,?)').run('subject',new Date().toISOString());
+ const token='v'.repeat(43),guest='g'.repeat(43);
+ for(const [tok,owner,user] of [[token,'member','member'],[guest,'guest',null]])db.prepare('INSERT INTO guest_sessions VALUES(?,?,?,?)').run(await hashSecret(tok),owner,user,'2099-01-01T00:00:00Z');
+ const DB={prepare(sql){return{args:[],bind(...args){this.args=args;return this},async first(){return db.prepare(sql).get(...this.args)||null},async all(){return{results:db.prepare(sql).all(...this.args)}},async run(){return{meta:{changes:Number(db.prepare(sql).run(...this.args).changes)}}}}}};
+ const inference=[];const env={DB,ASSISTANT:{fetch:async(url,init)=>{inference.push(JSON.parse(init.body));return Response.json({answer:'Let’s continue.'})}}};
+ const send=(body,tok=token,ip='192.0.2.1')=>onRequestPost({request:new Request('https://diamondchat.pages.dev/api/chat',{method:'POST',headers:{cookie:'diamond_guest='+tok,'content-type':'application/json','CF-Connecting-IP':ip},body:JSON.stringify({conversationId:'clock-fixture',expectedWorkspace:'member',expectedCharacter:'royes',...body})}),env});
+ assert.equal((await send({message:"What time is it?",delivery:'voice',deviceTimeZone:'UTC'},guest)).status,401);
+ const before=performance.now(),clock=await send({message:"What time is it?",delivery:'voice',deviceTimeZone:'America/Chicago',responseMode:'think'}),elapsed=performance.now()-before;assert.equal(clock.status,200);
+ const result=await clock.json();assert.equal(result.mode,'fast');assert.equal(result.character,'royes');assert.match(result.answer,/^It’s \d{1,2}:\d{2} [AP]M [CD]ST\.$/);assert.equal(inference.length,0);
+ t.diagnostic('Synthetic signed route clock response: '+elapsed.toFixed(1)+' ms, no model inference');
+ const messages=()=>db.prepare('SELECT role,content FROM messages WHERE conversation_id=? ORDER BY rowid').all('clock-fixture').map(({role,content})=>({role,content}));
+ assert.deepEqual(messages(),[{role:'user',content:'What time is it?'},{role:'assistant',content:result.answer}]);
+ assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name='user_memories'").get().n,0);
+ const invalid=await send({message:'Tell me the time.',delivery:'voice',deviceTimeZone:'Unknown/Zone'});assert.match((await invalid.json()).answer,/can’t verify/);assert.equal(inference.length,0);
+ const history=messages(),next=await send({message:'And what should I do next?',delivery:'voice',responseMode:'think',history});assert.equal(next.status,200);
+ assert.equal(inference[0].mode,'fast');assert.deepEqual(inference[0].history,history);assert.match(inference[0].systemContext,/one or two short sentences/);assert.doesNotMatch(JSON.stringify(inference[0]),/deviceTimeZone/);
+ assert.equal((await send({message:'What time is it?',responseMode:'think',deviceTimeZone:'UTC'})).status,200);assert.equal(inference[1].mode,'think');
+ const count=messages().length;assert.equal((await send({message:'Spoof voice attachment',delivery:'voice',attachmentText:'text'})).status,400);assert.equal(messages().length,count);assert.equal(inference.length,2);
+ // Four accepted voice/typed turns used the same budget, including zero-cost clock responses.
+ for(let i=0;i<16;i++)assert.equal(await rateLimit(new Request('https://diamondchat.pages.dev/api/assistant-persona'),env,'subject','diamond-royce-combined',20,true),true);
+ const capped=await send({message:'What time is it?',delivery:'voice',deviceTimeZone:'UTC'},token,'192.0.2.2');assert.equal(capped.status,429);assert.equal(messages().length,count);assert.equal(inference.length,2);
+ db.exec('DELETE FROM diamond_owner_premium_grants');assert.equal((await send({message:'What time is it?',delivery:'voice',deviceTimeZone:'UTC'})).status,403);
+});

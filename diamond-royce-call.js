@@ -77,7 +77,7 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
  async function submit(text){
   if(!ensure()||muted||request||speech)return;
   const current=session,controller=new AbortController();request=controller;
-  update("thinking","ROYES is thinking…");
+  update("thinking","Connected · preparing spoken reply");
   replyTimer=schedule(()=>{if(request===controller&&current===session){end("ROYES did not reply in time. Reopen the conversation to check for a saved response.")}},MAX_REPLY_MS);
   try{
    const answer=await sendTurn(text,{signal:controller.signal});
