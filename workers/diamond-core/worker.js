@@ -1,4 +1,4 @@
-const ENGINE_VERSION = "2026.12.24.22";
+const ENGINE_VERSION = "2026.12.25.1";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -460,6 +460,31 @@ function loungeScreenShareHelp(request,body,message,mode,images,screenPermission
   return intro+desktop+"\n\n"+mobile+"\n\n"+end;
 }
 
+// A single internal support persona for DiamondChat and the signed-out
+// Lounge help surface. Only service-bound trusted host adapters invoke it.
+const SUPPORT_CONTEXT="You are Diamond, the AI help assistant presented by Diamond Support for DIAMOND products. Help with sign-in, account settings, verification, interface navigation and troubleshooting. Sign in with an existing DIAMOND ID through DIAMONDCLOUD (https://diamondcloud.pages.dev/); never ask for passwords, verification codes, recovery codes or session tokens. You have no support ticket system, account mutation, mail access, live diagnostics or human support handoff: never claim to have filed a ticket, reset a password, granted access or contacted a human. Clearly distinguish general guidance from verified facts. If a specific account problem needs a human operator, say so without inventing a contact. This ephemeral support conversation has no private workspace, memory, premium features, tools, files or screen access.";
+const SUPPORT_SURFACES=Object.freeze({diamondchat:"DiamondChat workspace: the bottom-left account button opens account/profile settings.","diamond-lounge-public":"Diamond Lounge signed-out homepage: help the visitor use the visible sign-in, create account, password recovery or guest access options. Never claim to know their account or change it."});
+const SUPPORT_ROLE="diamond-support";
+function trustedSupportSurface(url,header){return url.hostname==="diamond-core-internal"&&url.pathname==="/support"&&!url.search&&Object.hasOwn(SUPPORT_SURFACES,header)}
+function supportRoleHealth(){
+  // Pure, non-model self-check of the same internal route guard and the same
+  // server-owned normalizer used by POST /support. No session or external IO.
+  const valid=["diamondchat","diamond-lounge-public"].every(surface=>trustedSupportSurface(new URL("https://diamond-core-internal/support"),surface)&&normalizeSupportBody({message:"role probe",history:[]},surface)?.mode==="precise");
+  const rejected=!trustedSupportSurface(new URL("https://public.example.com/support"),"diamondchat")&&!trustedSupportSurface(new URL("https://diamond-core-internal/support"),"unknown");
+  return valid&&rejected?{role:SUPPORT_ROLE,route:"/support",mode:"precise",internalOnly:true,modelCalls:false,roleHeader:SUPPORT_ROLE}:null;
+}
+async function readSupportBody(request){
+ const max=64000;if(Number(request.headers.get("content-length")||0)>max||!request.body)throw Error("Invalid support request size");
+ const reader=request.body.getReader(),decoder=new TextDecoder();let size=0,text="";
+ try{while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>max)throw Error("Invalid support request size");text+=decoder.decode(part.value,{stream:true})}text+=decoder.decode();return JSON.parse(text)}finally{await reader.cancel().catch(()=>{})}
+}
+function normalizeSupportBody(body,surface){
+ const message=typeof body?.message==="string"?body.message.trim():"";
+ if(!message||message.length>4000||!Object.hasOwn(SUPPORT_SURFACES,surface))return null;
+ const history=(Array.isArray(body.history)?body.history:[]).filter(x=>x&&["user","assistant"].includes(x.role)&&typeof x.content==="string").slice(-6).map(x=>({role:x.role,content:x.content.slice(0,x.role==="user"?4000:8000)}));
+ return {message,history,mode:"precise",systemContext:SUPPORT_CONTEXT+" "+SUPPORT_SURFACES[surface]};
+}
+
 export default {
   async fetch(request, env, ctx) {
     if(new URL(request.url).pathname==="/creator-discovery")return discoverCreatorUploads(request,ctx);
@@ -470,7 +495,7 @@ export default {
         ok: true,
         engine: "diamond-core",
         version: ENGINE_VERSION,
-        capabilities: { text: true, unicodeEmoji: true, vision: true, multipleImages: true, sharedMemory: true, imageGeneration:false,imageEditing:false,backgroundRemoval:false,gifCreation:false,videoGeneration:false, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true}, mediaAssignment:{scope:MEDIA_ASSIGNMENT_SCOPE,readOnly:true,localApprovedCatalogOnly:true,modelCalls:false,inlineExternalMedia:false,cacheSeconds:900} },
+        capabilities: { supportPersona:supportRoleHealth(),text: true, unicodeEmoji: true, vision: true, multipleImages: true, sharedMemory: true, imageGeneration:false,imageEditing:false,backgroundRemoval:false,gifCreation:false,videoGeneration:false, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true}, mediaAssignment:{scope:MEDIA_ASSIGNMENT_SCOPE,readOnly:true,localApprovedCatalogOnly:true,modelCalls:false,inlineExternalMedia:false,cacheSeconds:900} },
         modes: MODE_CATALOG,
         modePolicy: MODE_POLICY,
         limits: { messageCharacters: MAX_MESSAGE, historyItems: MAX_HISTORY_ITEMS, images: MAX_IMAGES, totalImageCharacters: MAX_IMAGE_CHARS }
@@ -482,10 +507,17 @@ export default {
     const unavailable = (message = "DIAMOND is temporarily unavailable. Please try again shortly.", status = 503, errorCode = "MODEL_UNAVAILABLE") =>
       Response.json({ error: message, errorCode, engine: "diamond-core", version: ENGINE_VERSION, requestId }, { status, headers });
 
+    const url=new URL(request.url),isSupport=url.pathname==="/support";
     const declaredLength = Number(request.headers.get("content-length") || 0);
     if (declaredLength > 20_000_000) return unavailable("Request is too large. Reduce the message or attached media.", 413);
     let body;
-    try {
+    if(isSupport){
+      const surface=request.headers.get("x-diamond-support-surface")||"";
+      if(!trustedSupportSurface(url,surface))return unavailable("Trusted support adapter required.",403,"SUPPORT_HOST_REQUIRED");
+      try{body=normalizeSupportBody(await readSupportBody(request),surface)}catch{return unavailable("Invalid Diamond Support request.",400)}
+      if(!body)return unavailable("Enter a valid support message.",400);
+      headers["X-Diamond-Support-Role"]=SUPPORT_ROLE;
+    }else try {
       const rawBody = await request.text();
       if (new TextEncoder().encode(rawBody).byteLength > 20_000_000) {
         return unavailable("Request is too large. Reduce the message or attached media.", 413);
