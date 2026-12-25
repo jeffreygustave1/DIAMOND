@@ -2,7 +2,7 @@
 (function(root){
 "use strict";
 const MAX_CALL_MS=5*60*60*1000, VERIFY_INTERVAL_MS=5*60*1000, VERIFY_TIMEOUT_MS=10000, MAX_LISTEN_MS=45000, MAX_REPLY_MS=45000, MAX_SPEAK_MS=90000, MAX_MESSAGE=4000;
-function createController({host=root,doc=host.document,Recognition=host.SpeechRecognition||host.webkitSpeechRecognition,synthesis=host.speechSynthesis,Utterance=host.SpeechSynthesisUtterance,isEligible=()=>false,getMemberKey=()=>"",canStart=()=>true,verifySession=null,sendTurn=async()=>{throw Error("ROYES is unavailable.")},stopOtherVoice=()=>{},onState=()=>{},consent=message=>host.confirm(message),schedule=(fn,ms)=>host.setTimeout(fn,ms),clear=id=>host.clearTimeout(id)}={}){
+function createController({host=root,doc=host.document,Recognition=host.SpeechRecognition||host.webkitSpeechRecognition,synthesis=host.speechSynthesis,Utterance=host.SpeechSynthesisUtterance,isEligible=()=>false,getMemberKey=()=>"",canStart=()=>true,verifySession=null,sendTurn=async()=>{throw Error("ROYES is unavailable.")},stopOtherVoice=()=>{},onState=()=>{},onPlayback=()=>{},consent=message=>host.confirm(message),schedule=(fn,ms)=>host.setTimeout(fn,ms),clear=id=>host.clearTimeout(id)}={}){
  const supported=typeof Recognition==="function"&&!!synthesis&&typeof synthesis.speak==="function"&&typeof synthesis.cancel==="function"&&typeof Utterance==="function";
  let active=false,session=0,member="",blockedMember="",muted=false,speaker=true,phase="idle",note="",recognition=null,speech=null,request=null,callTimer=null,listenTimer=null,replyTimer=null,speechTimer=null,verifyTimer=null,verifyTimeout=null,verifying=null;
  const entitled=()=>isEligible()===true&&String(getMemberKey()||"")!=="";
@@ -11,7 +11,7 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
  const render=()=>onState(state());
  function update(next,message){phase=next;note=message;render()}
  function stopRecognition(){const rec=recognition;recognition=null;if(listenTimer!==null){clear(listenTimer);listenTimer=null}if(rec){rec.onstart=rec.onresult=rec.onerror=rec.onend=null;try{rec.abort()}catch{}}}
- function stopSpeech(){const u=speech;speech=null;if(speechTimer!==null){clear(speechTimer);speechTimer=null}if(u){u.onstart=u.onend=u.onerror=null;try{synthesis.cancel()}catch{}}}
+ function stopSpeech(){const u=speech;speech=null;try{onPlayback(false)}catch{}if(speechTimer!==null){clear(speechTimer);speechTimer=null}if(u){u.onstart=u.onend=u.onerror=null;try{synthesis.cancel()}catch{}}}
  function stopRequest(){const controller=request;request=null;if(replyTimer!==null){clear(replyTimer);replyTimer=null}if(controller)controller.abort()}
  function stopVerification(){
   if(verifyTimer!==null){clear(verifyTimer);verifyTimer=null}
@@ -99,7 +99,7 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
   try{
    const current=session,u=new Utterance(answer.slice(0,MAX_MESSAGE));speech=u;u.lang=host.navigator?.language||"en-US";const femaleDevice=root.DiamondDeviceVoice?.apply(u,synthesis,u.lang)===true;const speakingNote=femaleDevice?"ROYES is speaking · temporary female device voice":"ROYES is speaking · temporary default device voice (female voice unavailable)";
    const done=()=>{if(speech!==u||current!==session||!ensure())return;stopSpeech();nextTurn()};
-   u.onstart=()=>{if(speech===u&&current===session&&ensure())update("speaking",speakingNote)};
+   u.onstart=()=>{if(speech===u&&current===session&&ensure()){try{onPlayback(true)}catch{}update("speaking",speakingNote)}};
    u.onend=done;
    u.onerror=()=>{if(speech===u&&current===session&&ensure()){stopSpeech();pause("Spoken playback is unavailable. The answer is in the conversation. Tap Continue.")}};
    update("speaking",speakingNote);synthesis.speak(u);
@@ -140,7 +140,7 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
  function destroy(){end();doc?.removeEventListener?.("visibilitychange",visibility);host.removeEventListener?.("pagehide",pageHide)}
  return Object.freeze({start,end,toggleMute,toggleSpeaker,interrupt,resume,sync,destroy,state});
 }
-function mount({dialog,anchor,isEligible,getMemberKey,canStart,verifySession,sendTurn,stopOtherVoice,onActive=()=>{},host=root}){
+function mount({dialog,anchor,isEligible,getMemberKey,canStart,verifySession,sendTurn,stopOtherVoice,onActive=()=>{},onPlayback=()=>{},host=root}){
  if(!dialog||typeof sendTurn!=="function")return null;
  const doc=dialog.ownerDocument,form=anchor||dialog.querySelector("#diamondPersonaForm");if(!form)return null;
  const section=doc.createElement("section");section.className="diamond-royce-call";section.hidden=true;section.setAttribute("aria-label","ROYES voice call");
@@ -153,7 +153,7 @@ function mount({dialog,anchor,isEligible,getMemberKey,canStart,verifySession,sen
  for(const b of [start,mic,speaker,resume,interrupt,hangup])toolbar.append(b);
  const status=doc.createElement("p");status.className="diamond-royce-call-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
  section.append(toolbar,status);dialog.insertBefore(section,form);
- const controller=createController({host,doc,isEligible,getMemberKey,canStart,verifySession,sendTurn,stopOtherVoice,onState:s=>{
+ const controller=createController({host,doc,isEligible,getMemberKey,canStart,verifySession,sendTurn,stopOtherVoice,onPlayback,onState:s=>{
   section.hidden=!s.eligible;section.dataset.phase=s.phase;
   start.hidden=s.active;start.disabled=!s.supported||!s.canStart;start.title=!s.supported?"This browser does not support two-way speech.":"Start a foreground voice call";
   for(const b of [mic,speaker,hangup])b.hidden=!s.active;
