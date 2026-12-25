@@ -26,7 +26,12 @@ export function mountApprovedWorkspace({legacy,mainHost,previewHost,center,isPre
     onRelease:()=>{if(ready){clear();}else stage.remove();}
    });
   }}
-  old?.sync();place();
+  old?.sync();
+  // The existing verified fallback panel must participate in the modal layout
+  // immediately, while its asynchronous renderer reconciles on the next frame.
+  // Keep it hidden for guests and whenever the actual modal/call is closed.
+  if(old&&!ready){const fallback=mainHost.querySelector(".diamond-royce-character:not(.royes-approved-panel)");if(fallback)fallback.hidden=!owner||mainHost.hidden;}
+  place();
  }
  const observer=new MutationObserver(sync);observer.observe(mainHost,{attributes:true,attributeFilter:["hidden","data-profile-open","data-call-active"]});
  sync();return Object.freeze({sync,snapshot:()=>puppet?.snapshot(),setSpeechActive:value=>puppet?.setSpeechActive(value),setSpeechAudio:audio=>puppet?.setSpeechAudio(audio),destroy(){disposed=true;observer.disconnect();puppet?.destroy();old?.destroy();clear()}});
