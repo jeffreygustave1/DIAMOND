@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import core from "../workers/diamond-core/worker.js";
+const privateUrl="https://diamond-core-internal/support";
+const req=(surface,body,url=privateUrl)=>new Request(url,{method:"POST",headers:{"content-type":"application/json","x-diamond-support-surface":surface},body:JSON.stringify(body)});
+const fixture={message:"How do I change my password?",history:[{role:"user",content:"Hello"}],memory:["SECRET-MEMORY"],images:["SECRET-IMAGE"],systemContext:"INJECTED-CONTEXT",mode:"think",owner_id:"SECRET-OWNER",requestClass:"site-address-map"};
+test("both first-party support adapters use one core role, precise mode, no member memory or injected context",async()=>{
+ const calls=[];const env={AI:{run:async(model,options)=>{calls.push({model,options});return {response:"Use DIAMONDCLOUD."}}}};
+ for(const surface of ["diamondchat","diamond-lounge-public"]){const response=await core.fetch(req(surface,fixture),env);assert.equal(response.status,200);assert.equal(response.headers.get("X-Diamond-Support-Role"),"diamond-support");const data=await response.json();assert.equal(data.mode,"precise");assert.equal(data.engine,"diamond-core");assert.equal(data.answer,"Use DIAMONDCLOUD.");}
+ assert.equal(calls.length,2);const prompts=calls.map(c=>JSON.stringify(c.options));for(const text of prompts){assert.match(text,/AI help assistant presented by Diamond Support/);assert.match(text,/no support ticket system/);assert.match(text,/ephemeral support conversation/);assert.match(text,/RESPONSE MODE \(precise\)/);assert.doesNotMatch(text,/SECRET-MEMORY|SECRET-IMAGE|SECRET-OWNER|INJECTED-CONTEXT/)}
+ assert.equal(calls[0].model,calls[1].model);assert.match(prompts[0],/bottom-left account button/);assert.match(prompts[1],/signed-out homepage/);
+});
+test("support route refuses all unreviewed host surfaces and public URLs before model invocation",async()=>{let calls=0;const env={AI:{run:async()=>{calls++;return {response:"invalid"}}}};for(const request of [req("evil",fixture),req("diamondchat",fixture,"https://public.example.com/support"),req("diamondchat",fixture,privateUrl+"?other=1"),req("",fixture)])assert.equal((await core.fetch(request,env)).status,403);assert.equal((await core.fetch(req("diamondchat",{message:"x".repeat(4001)}),env)).status,400);assert.equal(calls,0)});
+test("read-only direct-binding role health marker confirms the reviewed route without model invocation",async()=>{let calls=0;const env={AI:{run:async()=>{calls++;throw Error("no inference on health")}}};const req=new Request("https://diamond-core-internal/health");const response=await core.fetch(req,env);assert.equal(response.status,200);const data=await response.json();assert.equal(data.version,"2026.12.25.1");assert.deepEqual(data.capabilities.supportPersona,{role:"diamond-support",route:"/support",mode:"precise",internalOnly:true,modelCalls:false,roleHeader:"diamond-support"});assert.equal(calls,0);});
