@@ -12,6 +12,7 @@ function ensureMemorySchema(db){
 }
 
 import {getSession,getSessionOwner} from "./_auth.js";
+import {rateLimit} from "./auth/_shared.js";
 import {askSharedAssistant} from "../_shared-assistant.js";
 import {ensureGithubTables,githubConfigured} from "./github/_shared.js";
 
@@ -83,13 +84,20 @@ export async function onRequestPost({request,env,data}) {
 
     const member=!!session?.user_id;
     // The server resolves Premium from a verified subject, never from a client persona flag.
-    let premiumCharacter="";
-    if(member&&env.DB){try{const grant=await env.DB.prepare("SELECT 1 AS premium FROM diamond_identity_links l JOIN diamond_owner_premium_grants g ON g.sub=l.sub WHERE l.user_id=?").bind(session.user_id).first();if(grant?.premium===1)premiumCharacter="royce";}catch{}}
+    let premiumCharacter="",premiumSubject="";
+    if(member&&env.DB){try{const grant=await env.DB.prepare("SELECT l.sub FROM diamond_identity_links l JOIN diamond_owner_premium_grants g ON g.sub=l.sub WHERE l.user_id=?").bind(session.user_id).first();if(typeof grant?.sub==="string"&&grant.sub){premiumCharacter="royce";premiumSubject=grant.sub;}}catch{}}
 
 
     if(member&&session.owner_id)ownerId=session.owner_id;
     if(body.expectedWorkspace==="member"&&!member)return json({error:"Your member session could not be verified. Sign in again to reopen your saved conversation.",code:"MEMBER_SESSION_UNVERIFIED"},401);
     if(body.expectedCharacter==="royce"&&!premiumCharacter)return json({error:"Premium access is no longer verified.",code:"PREMIUM_UNVERIFIED"},403);
+    // Share the SAME account allowance as the old Premium persona endpoint.
+    // This is before memory/conversation writes or inference. Never accept a client-supplied subject.
+    if(premiumSubject){
+      if(body.delivery!=="voice"&&!await rateLimit(request,env,session.user_id,"diamond-persona-royce"))return json({error:"Please wait a few minutes before sending more assistant messages."},429);
+      if(!await rateLimit(request,env,premiumSubject,"diamond-royce-combined",20,true))return json({error:"Please wait before sending more Royce messages."},429);
+    }
+
     if(!member&&/^(?:please\s+)?(?:remember|save|keep in mind|don\x27t forget|do not forget)(?:\s+that)?[,: ]+/i.test(message))return json({conversationId:String(body.conversationId||""),answer:"I can keep track of that while this chat is open, but guest conversations and memories are not saved. Sign in to DiamondChat to keep your conversations and memories.",createdAt:new Date().toISOString(),workspace:"guest"});
     let canPersist=member&&!!env.DB;
     const history=(Array.isArray(body.history)?body.history:[])
