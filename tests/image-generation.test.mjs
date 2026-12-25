@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";
+import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 import core,{ImageGenerationBudget} from "../workers/diamond-core/worker.js";
 import {onRequestPost} from "../functions/api/image-generate.js";
 import "../diamond-image-tools.js";
@@ -16,3 +16,20 @@ test("explicit signed approved request returns private JPEG and durable quota bl
 test("safety unavailable, invalid output and member request validation fail closed",async()=>{const a=env({IMAGE_SAFETY:{fetch:async()=>Response.json({allowed:false})}});assert.equal((await core.fetch(await signed(),a.e)).status,422);assert.equal(a.calls(),0);const b=env({AI:{run:async()=>({image:Buffer.from("<html>bad</html>").toString("base64")})}});assert.equal((await core.fetch(await signed(),b.e)).status,503);const c=env();assert.equal((await core.fetch(await signed({...body,approved:false}),c.e)).status,400);assert.equal(c.calls(),0)});
 test("host disabled does not read D1; forged guest or cross-origin cannot dispatch",async()=>{let reads=0,dispatch=0;const request=(origin="https://diamondchat.pages.dev")=>new Request("https://diamondchat.pages.dev/api/image-generate",{method:"POST",headers:{origin,cookie:"diamond_guest="+"x".repeat(43)},body:JSON.stringify({action:"image.generate",approved:true,prompt:body.prompt,operationId})});const e={DB:{prepare(){reads++;return {bind(){return {first:async()=>({owner_id:"guest",user_id:null})}}}}},ASSISTANT:{fetch(){dispatch++;return Response.json({})}},IMAGE_GENERATION_ENABLED:"false"};assert.equal((await onRequestPost({request:request(),env:e})).status,503);assert.equal(reads,0);e.IMAGE_GENERATION_ENABLED="true";e.IMAGE_GENERATION_FREE_PLAN_VERIFIED="workers-free-no-overage";e.IMAGE_TOOL_SECRET=secret;assert.equal((await onRequestPost({request:request("https://other.example"),env:e})).status,403);assert.equal((await onRequestPost({request:request(),env:e})).status,401);assert.equal(dispatch,0)});
 test("canonical bare capability question honest; client only recognizes explicit generation with description",async()=>{const {e,calls}=env({IMAGE_GENERATION_ENABLED:"false"});const res=await core.fetch(new Request("https://diamond-core-internal/ask",{method:"POST",body:JSON.stringify({message:"can you generate me an image?"})}),e);assert.match((await res.json()).answer,/not enabled/);assert.equal(calls(),0);assert.equal(DiamondImageTools.promptFromMessage("Generate an image of a golden sunset"),"a golden sunset");assert.equal(DiamondImageTools.promptFromMessage("can you generate me an image?"),"");assert.equal(DiamondImageTools.promptFromMessage("How do I generate an image of a sunset?"),"")});
+
+test("workspace reset stops existing voice, releases images and clears private state even when optional image cleanup fails",async()=>{
+ const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
+ const source=html.match(/function clearChatWorkspace\(\)\{[^\n]+/)[0];
+ const run=new Function("window",String.raw`
+ let chatWorkspaceEpoch=4,chats=[{id:"private-chat"}],current=chats[0],attachmentText="private text",attachmentFile={private:true},mediaImages=["private image"],mediaLabel="private label",screenShareStream={},screenShareStarting=false;
+ const values={prompt:{value:"private draft"},attachmentName:{textContent:"private file"}}, events=[];
+ const $=id=>values[id],stopScreenShare=()=>{events.push("screen");screenShareStream=null},renderAttachmentPreview=()=>events.push("preview"),renderHistory=()=>events.push("history"),renderMessages=()=>events.push("messages");
+ ${source}
+ clearChatWorkspace();return {chatWorkspaceEpoch,chats,current,attachmentText,attachmentFile,mediaImages,mediaLabel,screenShareStream,values,events};
+ `);
+ for(const throws of [false,true]){
+  const calls=[],state=run({diamondComposerWorkspace:{reset:()=>calls.push("voice")},DiamondImageTools:{clear:()=>{calls.push("images");if(throws)throw new Error("fixture cleanup failed")}}});
+  assert.deepEqual(calls,["voice","images"]);assert.equal(state.chatWorkspaceEpoch,5);assert.deepEqual(state.chats,[]);assert.equal(state.current,null);assert.equal(state.attachmentText,"");assert.equal(state.attachmentFile,null);assert.deepEqual(state.mediaImages,[]);assert.equal(state.mediaLabel,"");assert.equal(state.screenShareStream,null);assert.equal(state.values.prompt.value,"");assert.equal(state.values.attachmentName.textContent,"");assert.deepEqual(state.events,["screen","preview","history","messages"]);
+ }
+ assert.match(html,/if\(epoch!==chatWorkspaceEpoch\|\|!chats\.includes\(target\)\)\{window\.DiamondImageTools\.release\(generated\.url\);return\}/);
+});
