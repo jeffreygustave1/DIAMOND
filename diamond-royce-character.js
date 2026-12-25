@@ -3,8 +3,8 @@
 (function(root){
 "use strict";
 const MODEL="/api/royes/model?character=royce&format=model",PORTRAIT="/api/royes/model?character=royce&format=portrait";
-const RUNTIME="/assets/royes/true3d/royce-scene.mjs?v=20261225.2";
-function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,onPortrait=()=>{}}){
+const RUNTIME="/assets/royes/true3d/royce-scene.mjs?v=20261225.3";
+function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,previewHost=null,onPortrait=()=>{}}){
  if(!dialog||!royceButton)return null;
  const doc=dialog.ownerDocument,sidebar=royceButton.querySelector(".diamond-persona-icon"),heading=dialog.querySelector(".diamond-persona-heading"),head=dialog.querySelector("#diamondPersonaIcon");
  if(!sidebar||!heading||!head)return null;
@@ -15,7 +15,7 @@ function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,onPortra
  function link(text,href){const a=doc.createElement("a");a.href=href;a.textContent=text;a.target="_blank";a.rel="noopener noreferrer";return a;}
  scene.append(canvas,status,credit);if(mainHost)mainHost.append(scene);else heading.after(scene);
  sidebar.classList.add("diamond-royce-character-icon");
- let owner="",generation=0,renderId=0,assetController=null,portraitJob=null,modelJob=null,portraitURL="",modelData=null,runtimePromise=null,rig=null,rigHost=null,rigPending=false,failed3d=false,portraitFailed=false,active=true,scheduled=false,mode="";
+ let miniCanvas=null,lastPreview=0,owner="",generation=0,renderId=0,assetController=null,portraitJob=null,modelJob=null,portraitURL="",modelData=null,runtimePromise=null,rig=null,rigHost=null,rigPending=false,failed3d=false,portraitFailed=false,active=true,scheduled=false,mode="";
  const motion=root.matchMedia?.("(prefers-reduced-motion: reduce)");
  const key=()=>{try{return isPremium()===true?String(getMemberKey()||""):""}catch{return ""}};
  const canMove=()=>!doc.hidden&&!motion?.matches&&!root.navigator?.connection?.saveData;
@@ -38,7 +38,7 @@ function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,onPortra
   generation++;stopRig();assetController?.abort();assetController=null;portraitJob=null;modelJob=null;modelData=null;failed3d=false;portraitFailed=false;
   if(portraitURL){root.URL.revokeObjectURL(portraitURL);portraitURL="";}onPortrait("");
   runtimePromise?.then(m=>m.clearModelCache?.()).catch(()=>{});
-  sidebar.replaceChildren();delete sidebar.dataset.royceVisual;
+  sidebar.replaceChildren();delete sidebar.dataset.royceVisual;if(previewHost){previewHost.replaceChildren();delete previewHost.dataset.royceVisual;}miniCanvas=null;
   if(head.classList.contains("diamond-royce-character-icon")){if(dialog.getAttribute("data-assistant")==="royce")head.replaceChildren();head.classList.remove("diamond-royce-character-icon");delete head.dataset.royceVisual;}
   canvas.replaceChildren();delete canvas.dataset.royceVisual;status.textContent="";scene.hidden=true;mode="";
  }
@@ -77,10 +77,14 @@ function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,onPortra
    const data=modelData||await model(g);if(!stillAuthorized())return;
    runtimePromise??=import(RUNTIME);const runtime=await runtimePromise;
    if(!stillAuthorized())return;
-   created=await runtime.mountRoyceScene(slot,{mini,modelData:data});
+   created=await runtime.mountRoyceScene(slot,{mini,modelData:data,onFrame:source=>{
+    if(!previewHost||!stillAuthorized()||!visible(previewHost)||performance.now()-lastPreview<140)return;
+    lastPreview=performance.now();if(!miniCanvas){miniCanvas=doc.createElement("canvas");miniCanvas.width=96;miniCanvas.height=96;miniCanvas.className="diamond-premium-mini-canvas";previewHost.replaceChildren(miniCanvas);previewHost.dataset.royceVisual="real-3d-mirror";}
+    const c=miniCanvas.getContext("2d");if(!c)return;c.clearRect(0,0,96,96);const side=Math.min(source.width,source.height);c.drawImage(source,(source.width-side)/2,(source.height-side)*.15,side,side,0,0,96,96);
+   }});
    if(!stillAuthorized()){created.destroy();created=null;return;}
    slot.querySelector(".diamond-royce-loading-portrait")?.remove();rig=created;target.dataset.royceVisual="real-3d";rigPending=false;
-   if(isRoyce())status.textContent="Approved ROYCE · real articulated 3D";
+   if(isRoyce())status.textContent="Approved ROYCE · real articulated 3D";applyCallState();
   }catch{
    try{created?.destroy()}catch{}
    if(stillAuthorized()){
@@ -91,6 +95,7 @@ function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,onPortra
    if(valid(g)&&renderId===id&&rigHost===target&&!rig){rigPending=false;rigHost=null;showPortrait(target);}
   }
  }
+ function applyCallState(){const phase=mainHost?.querySelector(".diamond-royce-call")?.dataset.phase;rig?.setState?.(["listening","thinking","speaking"].includes(phase)?phase:"idle");}
  function desired(){return isRoyce()?"panel":visible(sidebar)?"sidebar":"none";}
  function reconcile(){
   scheduled=false;sync(false);if(!owner)return;
@@ -108,14 +113,15 @@ function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,onPortra
    // Support owns its own icon; never clear or replace it.
    head.classList.remove("diamond-royce-character-icon");delete head.dataset.royceVisual;
   }
-  if(rigHost===target&&(rig||rigPending)&&canMove()&&visible(target))return;
+  if(previewHost&&(!miniCanvas||!canMove())){if(!canMove())miniCanvas=null;showPortrait(previewHost);}
+  applyCallState();if(rigHost===target&&(rig||rigPending)&&canMove()&&visible(target))return;
   stopRig();showPortrait(target);
   if(!canMove()||failed3d||!visible(target))return;
   const id=renderId;void animate(target,g,id,want==="sidebar");
  }
  function queue(){if(!active||scheduled)return;scheduled=true;root.requestAnimationFrame(reconcile);}
  function sync(schedule=true){const next=key();if(next!==owner){wipe();owner=next;}if(!owner){if(sidebar.textContent||scene.hidden===false)wipe();return;}if(schedule)queue();}
- const observer=new MutationObserver(queue);observer.observe(dialog,{attributes:true,attributeFilter:["open","data-assistant"]});observer.observe(royceButton,{attributes:true,attributeFilter:["hidden","disabled"]});
+ const observer=new MutationObserver(queue);observer.observe(dialog,{attributes:true,attributeFilter:["open","data-assistant"]});observer.observe(royceButton,{attributes:true,attributeFilter:["hidden","disabled"]});if(mainHost)observer.observe(mainHost,{attributes:true,subtree:true,attributeFilter:["data-phase","data-call-active"]});
  const io=typeof IntersectionObserver==="function"?new IntersectionObserver(queue):null;io?.observe(sidebar);io?.observe(canvas);
  doc.addEventListener("visibilitychange",queue);motion?.addEventListener?.("change",queue);
  function destroy(){active=false;wipe();owner="";observer.disconnect();io?.disconnect();doc.removeEventListener("visibilitychange",queue);motion?.removeEventListener?.("change",queue);scene.remove();sidebar.classList.remove("diamond-royce-character-icon");}

@@ -4,7 +4,7 @@ import {parseVirtualActivity,phaseOf,clamp,ease} from './actions.mjs';
 const modelBuffers=new Map();
 export function clearModelCache(){modelBuffers.clear();}
 async function loadPrivateModel(url){if(!modelBuffers.has(url)){let pending=fetch(url,{credentials:"same-origin",cache:"no-store"}).then(async response=>{if(!response.ok)throw Error("Premium 3D model unavailable");const data=await response.arrayBuffer();if(data.byteLength<12||new DataView(data).getUint32(0,true)!==0x46546c67)throw Error("Invalid 3D model");return data;}).catch(error=>{if(modelBuffers.get(url)===pending)modelBuffers.delete(url);throw error;});modelBuffers.set(url,pending);}return modelBuffers.get(url);}
-export async function mountRoyceScene(target,{mini=false,modelURL="/api/royes/model",modelData=null}={}){
+export async function mountRoyceScene(target,{mini=false,modelURL="/api/royes/model",modelData=null,onFrame=null}={}){
  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.setClearColor(0,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.domElement.style.cssText='display:block;width:100%;height:100%';renderer.domElement.setAttribute('aria-label','ROYCE real articulated 3D prototype');
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.025,20);
  const world=new THREE.HemisphereLight(0xfff8ec,0x494555,2.0);scene.add(world);
@@ -23,8 +23,8 @@ export async function mountRoyceScene(target,{mini=false,modelURL="/api/royes/mo
   put('ThighL',X,-80);put('ThighR',X,-80);put('ShinL',X,80);put('ShinR',X,80);
   put('UpperArmL',BZ,-68);put('UpperArmR',BZ,68);put('ForearmL',X,-29);put('ForearmR',X,-29);
   const active=activity!=='idle'&&activity!=='complete';
-  put('Head',Y,manualYaw!==null?manualYaw:active? -6+5*Math.sin(t*.9):8*Math.sin(t*.43));
-  put('Neck',X,active?7:conversationState==='thinking'?-3:conversationState==='speaking'?1+3*conversationEnergy:conversationState==='listening'?2:2*Math.sin(t*.55));put('Chest',X,active?3:.45*Math.sin(t*1.2));
+  put('Head',Y,manualYaw!==null?manualYaw:active? -6+5*Math.sin(t*.9):6*Math.sin(t*.43)+3*Math.sin(t*.17));
+  put('Neck',X,active?7:conversationState==='thinking'?-3:conversationState==='speaking'?1+3*conversationEnergy:conversationState==='listening'?2:2*Math.sin(t*.55));put('Chest',X,active?3:.55*Math.sin(t*1.2));put('Spine',Y,active?0:1.2*Math.sin(t*.28));
   if(active){const a=ease(Math.min(1,progress*4)),wave=activity==='art'?6*Math.sin(t*5):9*Math.sin(t*3);
     put('UpperArmR',BZ,68-19*a);put('ForearmR',X,-29-44*a+wave);put('HandR',Y,wave*.8);put('UpperArmL',BZ,-68+9*a);put('ForearmL',X,-29-15*a);
   }
@@ -56,13 +56,13 @@ export async function mountRoyceScene(target,{mini=false,modelURL="/api/royes/mo
  const observer=new ResizeObserver(resize);observer.observe(target);resize();target.appendChild(renderer.domElement);
  // Bounded two-bone CCD for virtual hand contact. It changes real bones, not the canvas.
  function alignRightHand(goal,dt){const hand=bones.get('HandR');for(let pass=0;pass<3;pass++)for(const name of ['ForearmR','UpperArmR']){const b=bones.get(name),p=b.getWorldPosition(new THREE.Vector3()),a=hand.getWorldPosition(new THREE.Vector3()).sub(p),v=goal.clone().sub(p);if(a.lengthSq()<1e-7||v.lengthSq()<1e-7)continue;a.normalize();v.normalize();let axis=new THREE.Vector3().crossVectors(a,v);if(axis.lengthSq()<1e-8)continue;axis.normalize();let angle=Math.min(.16,Math.acos(THREE.MathUtils.clamp(a.dot(v),-1,1)))*(1-Math.exp(-30*dt));let delta=new THREE.Quaternion().setFromAxisAngle(axis,angle);let parent=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent));scene.updateMatrixWorld(true);}}
- function tick(now){if(disposed)return;if(!target.getClientRects().length){last=now;raf=requestAnimationFrame(tick);return;}const t=now/1000,dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;let phase=phaseOf(action,reduced.matches?99:(now-started)/1000);let kind=action==='art'?'art':phase.phase;
+ function tick(now){if(disposed)return;if(document.hidden||!target.getClientRects().length){last=now;raf=requestAnimationFrame(tick);return;}const t=now/1000,dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;let phase=phaseOf(action,reduced.matches?99:(now-started)/1000);let kind=action==='art'?'art':phase.phase;
  cooking.visible=!!action&&action!=='art'&&phase.phase!=='complete';finished.visible=!!action&&action!=='art'&&phase.phase==='complete';art.visible=action==='art';noodles.visible=action==='noodles';carrots.visible=action==='carrot';eggs.visible=action==='eggs';
  if(cooking.visible){spoon.position.x=.12+.045*Math.sin(t*4);spoon.position.z=.52+.045*Math.cos(t*4);spoon.rotation.z=.3+.22*Math.sin(t*4)}
  if(art.visible){let count=Math.floor(points.length*clamp((phase.progress-.12)/.74,0,1));line.geometry.setDrawRange(0,Math.max(1,count));let p=points[Math.min(points.length-1,count)];pen.position.set(p.x,.88,p.z)}
  const desired=setPose(reduced.matches?0:t,phase.phase==='complete'?'complete':kind,phase.progress);
  for(const [name,q] of desired){bones.get(name).quaternion.slerp(q,reduced.matches?1:1-Math.exp(-8*dt))}
- scene.updateMatrixWorld(true);if(!reduced.matches&&phase.phase!=='complete'&&action){const grip=(action==='art'?pen:spoon).getWorldPosition(new THREE.Vector3());alignRightHand(grip,dt);}renderer.render(scene,camera);raf=requestAnimationFrame(tick)
+ scene.updateMatrixWorld(true);if(!reduced.matches&&phase.phase!=='complete'&&action){const grip=(action==='art'?pen:spoon).getWorldPosition(new THREE.Vector3());alignRightHand(grip,dt);}renderer.render(scene,camera);try{onFrame?.(renderer.domElement)}catch{}raf=requestAnimationFrame(tick)
  }
  raf=requestAnimationFrame(tick);
  return {setState(state,actualAudioEnergy=0){conversationState=state;conversationEnergy=state==='speaking'?clamp(actualAudioEnergy,0,1):0;},command(text){const k=parseVirtualActivity(text);if(!k)return {accepted:false,reason:'Only virtual noodles, carrots, boiled eggs, drawing, or cancel are supported.'};if(k==='cancel'){action=null;started=0;return {accepted:true,activity:null}};action=k;started=performance.now();return {accepted:true,activity:k,virtual:true}},setMini(v){mini=Boolean(v);resize()},look(deg){manualYaw=Number.isFinite(deg)?clamp(deg,-28,28):null},destroy(){disposed=true;cancelAnimationFrame(raf);observer.disconnect();scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}});renderer.dispose();renderer.forceContextLoss?.();renderer.domElement.remove()}};
