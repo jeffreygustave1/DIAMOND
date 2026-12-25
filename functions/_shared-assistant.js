@@ -20,6 +20,18 @@ export async function askSharedAssistant(env, payload) {
   });
 }
 
+// Both first-party Support surfaces use the same internal role endpoint. The
+// endpoint owns its role instructions; no client prompt, identity, or memory.
+export async function askDiamondSupport(env,{message,history}) {
+  if(typeof env?.ASSISTANT?.fetch!=="function")return Response.json({error:"Diamond Support is unavailable."},{status:503});
+  const response=await env.ASSISTANT.fetch("https://diamond-core-internal/support",{
+    method:"POST",headers:{"content-type":"application/json","x-diamond-support-surface":"diamondchat"},
+    body:JSON.stringify({message,history})
+  });
+  if(response.ok&&response.headers.get("X-Diamond-Support-Role")!=="diamond-support")return Response.json({error:"The shared Diamond Support service has not been verified."},{status:503});
+  return response;
+}
+
 export async function getSharedAssistantHealth(env) {
   try {
     if (typeof env?.ASSISTANT?.fetch === "function") {

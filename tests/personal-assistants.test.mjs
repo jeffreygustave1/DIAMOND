@@ -23,7 +23,7 @@ async function fixture(t){
   const tokens={owner:"o".repeat(43),member:"m".repeat(43),other:"x".repeat(43),guest:"g".repeat(43)};
   for(const [id,token] of Object.entries(tokens))raw.prepare("INSERT INTO guest_sessions VALUES (?,?,?,?)").run(await hashSecret(token),id,id==="guest"?null:id,"2099-01-01T00:00:00Z");
   const DB={prepare(sql){return {args:[],bind(...args){this.args=args;return this;},async first(){return raw.prepare(sql).get(...this.args)||null},async run(){return {meta:{changes:Number(raw.prepare(sql).run(...this.args).changes)}}}}}};
-  const calls=[];const env={DB,ASSISTANT:{async fetch(url,init){calls.push(JSON.parse(init.body));return Response.json({answer:"Test answer"});}}};
+  const calls=[];const env={DB,ASSISTANT:{async fetch(url,init){calls.push({...JSON.parse(init.body),url:String(url),supportSurface:init.headers?.["x-diamond-support-surface"]});return Response.json({answer:"Test answer"},{headers:url.includes("/support")?{"X-Diamond-Support-Role":"diamond-support"}:{}});}}};
   function request(id,method,body,source=origin){
     return new Request(origin+"/api/assistant-persona?assistant=royce",{method,headers:{origin:source,cookie:"diamond_guest="+(tokens[id]||"z".repeat(43)),"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
   }
@@ -61,6 +61,6 @@ test("Royce uses thoughtful shared inference, keeps private bounded history and 
 test("support works for guests with a real session and keeps no durable Royce conversation",async t=>{
   const f=await fixture(t);
   const result=await f.post("guest",{assistant:"support",message:"How do I sign in?"});
-  assert.equal(result.status,200);assert.equal(f.calls[0].mode,"precise");assert.match(f.calls[0].systemContext,/Diamond Support/);
+  assert.equal(result.status,200);assert.equal(f.calls[0].url,"https://diamond-core-internal/support");assert.equal(f.calls[0].supportSurface,"diamondchat");assert.equal(f.calls[0].systemContext,undefined);
   assert.equal(f.raw.prepare("SELECT count(*) AS n FROM diamond_royce_threads").get().n,0);
 });
