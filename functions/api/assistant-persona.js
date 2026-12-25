@@ -1,6 +1,6 @@
 import {getSession} from "./_auth.js";
 import {json,sameOrigin,rateLimit} from "./auth/_shared.js";
-import {askSharedAssistant,askDiamondSupport} from "../_shared-assistant.js";
+import {askSharedAssistant} from "../_shared-assistant.js";
 
 const ROYCE_CONTEXT="Your public-facing name is ROYES, DiamondChat's Premium personal AI assistant, using she/her pronouns, powered by the shared DIAMOND Core (not a separate underlying model). Be warm, sophisticated and practical. Help the member plan, organize, write, think through decisions and solve problems. Maintain continuity from this private Royce conversation. When useful offer a concise plan or next action. You have no scheduled/background action, email, device access, ticket or external account tools in this panel. Do not imply you have performed any such action. Never ask for passwords or verification codes. Do not claim you remember beyond supplied history.";
 const ROYCE_VOICE_CONTEXT="This turn is part of a live, foreground voice conversation. Respond as natural speech with the result or acknowledgment first, normally one to three short sentences. Use everyday spoken phrasing, no markdown bullets, decorative symbols, or stage directions. Preserve earlier names, plans, corrections and requests and answer brief follow-ups in that context. If the member asks for detailed steps, answer in short spoken chunks and offer to continue. Never claim actual phone, speaker hardware, background listening or external actions.";
@@ -33,11 +33,12 @@ export async function onRequestPost({request,env}){
     if(raw.length>64000)return json({error:"The request is too large."},413);
     let body;try{body=JSON.parse(raw)}catch{return json({error:"Invalid request."},400)}
     const assistant=body?.assistant;
-    if(!["royce","support"].includes(assistant))return json({error:"Unknown assistant."},400);
+    if(assistant==="support")return json({error:"Diamond Support is available only on an authorized installed website. Manage your website setup in DiamondChat."},403);
+    if(assistant!=="royce")return json({error:"Unknown assistant."},400);
     const message=typeof body.message==="string"?body.message.trim():"";
     if(!message||message.length>MAX_MESSAGE)return json({error:"Enter a message of up to 4,000 characters."},400);
     const session=await getSession(request,env,{strict:true});
-    if(!session?.owner_id)return json({error:"Refresh DiamondChat to start a secure workspace. The support shortcuts are still available."},401);
+    if(!session?.owner_id)return json({error:"Refresh DiamondChat to start a secure workspace."},401);
     const sub=assistant==="royce"?await verifiedRoyceSubject(env,session):null;
     if(assistant==="royce"&&!sub)return json({error:"ROYES requires a verified Premium account."},403);
     if(typeof env.ASSISTANT?.fetch!=="function")return json({error:"The assistant engine is temporarily unavailable."},503);
@@ -49,7 +50,7 @@ export async function onRequestPost({request,env}){
     if(sub&&!await rateLimit(request,env,sub,"diamond-royce-combined",20,true))return json({error:"Please wait before sending more ROYES messages."},429);
     const thread=sub?await readThread(env,sub):{messages:normalize(body.history,6)};
     const history=thread.messages.slice(-6);
-    const shared=assistant==="support"?await askDiamondSupport(env,{message,history}):await askSharedAssistant(env,{
+    const shared=await askSharedAssistant(env,{
       message,history,mode:voiceTurn?"fast":"think",systemContext:voiceTurn?ROYCE_CONTEXT+" "+ROYCE_VOICE_CONTEXT:ROYCE_CONTEXT
     });
     if(!shared.ok)return json({error:"The assistant engine is temporarily unavailable. Please try again."},shared.status===429?429:503);

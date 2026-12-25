@@ -36,7 +36,7 @@ test("sidebar launches distinct assistants and Royce is initially hidden until v
   assert.match(html,/const eligible=\(\)=>authenticated&&watchdogMemberVerified&&wakePremiumVerified===true/);assert.match(html,/isPremium:\(\)=>false/);assert.doesNotMatch(html,/DiamondRoyceCharacter\?\.mount/);
   assert.match(html,/id="diamondWakeButton"[^>]*><img src="\/diamondchat-original\.gif"/);
   assert.match(client,/royceButton.hidden=!premium;royceButton.disabled=!premium/);
-  assert.match(client,/if\(next!==key\)\{close\(\);threads=\{support:\[\],royce:\[\]\}/);
+  assert.match(client,/if\(next!==key\)\{close\(\);threads=\{royce:\[\]\}/);
 });
 test("premium enforcement fails closed for guests and ordinary members, regardless of client claims",async t=>{
   const f=await fixture(t);
@@ -59,10 +59,14 @@ test("Royce uses thoughtful shared inference, keeps private bounded history and 
   assert.equal((await f.get("owner")).status,403);
   assert.equal((await f.post("owner",{assistant:"royce",message:"after revocation"})).status,403);
 });
-test("support works for guests with a real session and keeps no durable Royce conversation",async t=>{
+test("standalone DiamondChat Support conversation is disabled for guests and owners before inference",async t=>{
   const f=await fixture(t);
-  const result=await f.post("guest",{assistant:"support",message:"How do I sign in?"});
-  assert.equal(result.status,200);assert.equal(f.calls[0].url,"https://diamond-core-internal/support");assert.equal(f.calls[0].supportSurface,"diamondchat");assert.equal(f.calls[0].systemContext,undefined);
+  for(const id of ["guest","owner","member","missing"]){
+    const result=await f.post(id,{assistant:"support",message:"How do I sign in?",siteId:"fake",host:"diamond-lounge-public",assertion:"fake"});
+    assert.equal(result.status,403);
+    assert.match((await result.json()).error,/authorized installed website/);
+  }
+  assert.equal(f.calls.length,0);
   assert.equal(f.raw.prepare("SELECT count(*) AS n FROM diamond_royce_threads").get().n,0);
 });
 
@@ -96,7 +100,6 @@ test("verified Royce calls and typed turns share one bounded allowance; abuse ca
  assert.equal((await f.post("owner",{assistant:"royce",message:"Change network",delivery:"voice"},origin,"192.0.2.2")).status,429);
  assert.equal((await f.post("member",{assistant:"royce",message:"Fake voice",delivery:"voice",premium:true,sub:"owner-sub"})).status,403);
  assert.equal((await f.post("other",{assistant:"royce",message:"Other owner",delivery:"voice"})).status,200);
- for(let i=0;i<8;i++)assert.equal((await f.post("guest",{assistant:"support",message:"Help "+i,delivery:"voice"})).status,200);
- assert.equal((await f.post("guest",{assistant:"support",message:"Over support limit",delivery:"voice"})).status,429);
- assert.equal(f.calls.length,29);
+ for(let i=0;i<8;i++)assert.equal((await f.post("guest",{assistant:"support",message:"Help "+i,delivery:"voice"})).status,403);
+ assert.equal(f.calls.length,21);
 });
