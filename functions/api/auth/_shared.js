@@ -31,3 +31,13 @@ export async function clearRateLimit(request,env,email,scope){
   await env.DB.prepare("DELETE FROM auth_attempts WHERE attempt_key=?").bind(key).run();
 }
 export function accountCookie(token){return "diamond_guest="+token+"; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax";}
+
+// Synthetic identities are authenticated only by their verified external issuer.
+// Explicit lock marker guarantees no local password can authenticate; random
+// fields avoid deterministic credentials and require no expensive PBKDF2 work.
+export const EXTERNAL_CREDENTIAL_PREFIX="diamond-external-v1:";
+export function lockedExternalCredential(){
+  return {hash:EXTERNAL_CREDENTIAL_PREFIX+toHex(crypto.getRandomValues(new Uint8Array(32))),salt:toHex(crypto.getRandomValues(new Uint8Array(16)))};
+}
+export const externalCredentialLocked=value=>typeof value==="string"&&value.startsWith(EXTERNAL_CREDENTIAL_PREFIX);
+export const reservedExternalEmail=value=>typeof value==="string"&&/@identity\.invalid$/i.test(value.trim());

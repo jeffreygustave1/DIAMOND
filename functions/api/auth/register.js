@@ -1,11 +1,12 @@
 import {getSession,createAccountSession,sessionCookie} from "../_auth.js";
-import {json,sameOrigin,passwordHash,rateLimit} from "./_shared.js";
+import {json,sameOrigin,passwordHash,rateLimit,reservedExternalEmail} from "./_shared.js";
 export async function onRequestPost({request,env}){
   if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
   if(!env.DB)return json({error:"Account storage is unavailable."},503);
   try{
     const body=await request.json(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return json({error:"Enter a valid email address."},400);
+    if(reservedExternalEmail(email))return json({error:"Enter a valid external email address."},400);
     if(password.length<12||password.length>128)return json({error:"Use a password between 12 and 128 characters."},400);
     if(!await rateLimit(request,env,email,"register"))return json({error:"Too many attempts. Please wait 15 minutes and try again."},429);
     const existing=await getSession(request,env);

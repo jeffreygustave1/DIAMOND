@@ -9,14 +9,15 @@ async function digest(value){
   return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 export async function hashSecret(value){return digest(value);}
-export async function getSession(request,env){
+export async function getSession(request,env,{strict=false}={}){
   if(!env.DB)return null;
   const token=readCookie(request);
   if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))return null;
   try{
     const hash=await digest(token);
     return await env.DB.prepare("SELECT owner_id,user_id,token_hash FROM guest_sessions WHERE token_hash=? AND expires_at>?").bind(hash,new Date().toISOString()).first();
-  }catch{
+  }catch(error){
+    if(strict)throw error;
     return null;
   }
 }
