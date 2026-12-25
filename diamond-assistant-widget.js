@@ -1,0 +1,2 @@
+/* Canonical general assistant adapter: same current shared visitor widget/runtime, no copied model. */
+(()=>{const source=document.currentScript;if(!source||!source.dataset.site)return;const shared=document.createElement("script");shared.src=new URL("/diamond-support-widget.js",source.src).href;shared.dataset.site=source.dataset.site;shared.dataset.kind="assistant";if(["home","search","content"].includes(source.dataset.view))shared.dataset.view=source.dataset.view;document.head.appendChild(shared)})();

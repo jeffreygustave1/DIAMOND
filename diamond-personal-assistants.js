@@ -1,7 +1,7 @@
 /* Dedicated DiamondChat assistant panels. The server—not these controls—authorizes Royce. */
 (function(root){
 "use strict";
-const labels={support:{title:"Diamond Support",emoji:"🎧",intro:"How can I help with your DIAMOND account or apps?",note:"AI-powered support · This conversation is not saved."},royce:{title:"Royce",emoji:"🦉",intro:"Hi! What would you like to work on today?",note:"Premium personal assistant · Your last 20 messages are saved to your account."}};
+const labels={support:{title:"Diamond Support",emoji:"",intro:"How can I help with your DIAMOND account or apps?",note:"AI-powered support · This conversation is not saved."},royce:{title:"Royce",emoji:"",intro:"Hi! What would you like to work on today?",note:"Premium personal assistant · Your last 20 messages are saved to your account."}};
 const help={
   signin:"If you already have a DIAMOND ID, open the bottom-left account menu and choose Continue with DIAMOND. Use your full DIAMOND ID and complete verification through DIAMONDCLOUD.",
   verify:"Open DIAMONDCLOUD and check your security messages or Mail. If you no longer have access to your trusted device, use the account recovery options there. Never share your six-digit code in this chat.",
@@ -34,7 +34,7 @@ function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=(
   async function open(assistant){
     sync();if(assistant==="royce"&&!eligible())return;
     voiceCall?.end();abort();active=assistant;const config=labels[active];input.value="";status.textContent="";
-    $("diamondPersonaTitle").textContent=config.title;$("diamondPersonaIcon").textContent=config.emoji;$("diamondPersonaNote").textContent=config.note;
+    $("diamondPersonaTitle").textContent=config.title;const icon=$("diamondPersonaIcon");icon.replaceChildren();if(assistant==="support"){const gem=dialog.ownerDocument.createElement("img");gem.src="/diamondchat-original.gif";gem.alt="";gem.draggable=false;gem.className="diamond-support-modal-gem";icon.appendChild(gem)}else{icon.textContent=config.emoji}$("diamondPersonaNote").textContent=config.note;
     dialog.setAttribute("data-assistant",assistant);shortcuts.hidden=assistant!=="support";
     if(assistant==="royce")threads.royce=[];
     render();onOpen();if(!dialog.open)dialog.showModal();syncCall();

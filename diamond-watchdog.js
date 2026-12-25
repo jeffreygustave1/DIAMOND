@@ -139,7 +139,7 @@
     style.id = "diamond-watchdog-style";
     style.textContent = `
       button.diamond-watchdog-launch{display:flex;align-items:center;gap:7px;min-height:44px;width:100%;line-height:1.15;padding:4px 10px!important;text-align:left;cursor:pointer}
-      button.diamond-watchdog-launch[hidden]{display:none!important}
+      button.diamond-watchdog-launch[hidden],button.diamond-watchdog-launch[hidden]:is(.dw-inline,.dw-compact,.dw-stacked){display:none!important}
       .diamond-watchdog-gem{position:relative;display:block;width:32px;height:32px;flex:0 0 32px;overflow:hidden}
       .diamond-watchdog-gem img{position:absolute;left:50%;top:50%;margin-left:-70px;margin-top:-44.24px;width:140px;height:88.48px;max-width:none!important;max-height:none!important;object-fit:contain;transform:none!important;filter:none!important}
       .diamond-watchdog-launch .dw-wordmark{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.4px;min-width:0;white-space:normal;overflow-wrap:normal}
