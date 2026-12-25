@@ -1,0 +1,20 @@
+name: Verified Premium main workspace
+on:
+  pull_request:
+    paths: ['index.html','diamond-premium-workspace.css','diamond-royce-character.js','diamond-royce-call.js','functions/api/chat.js','tests/premium-main-browser.mjs','.github/workflows/premium-main-browser.yml']
+  push:
+    branches: [main]
+    paths: ['index.html','diamond-premium-workspace.css','diamond-royce-character.js','diamond-royce-call.js','functions/api/chat.js','tests/premium-main-browser.mjs','.github/workflows/premium-main-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/premium-main-browser.mjs
