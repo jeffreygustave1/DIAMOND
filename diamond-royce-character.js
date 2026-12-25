@@ -13,7 +13,7 @@ function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,previewH
  const status=doc.createElement("p");status.className="diamond-royce-character-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
  const credit=doc.createElement("p");credit.className="diamond-royce-character-credit";credit.append("Original mesh by ",link("Meshy","https://meshy.ai")," (",link("CC BY 4.0","https://creativecommons.org/licenses/by/4.0/"),"); modified texture and articulated rig.");
  function link(text,href){const a=doc.createElement("a");a.href=href;a.textContent=text;a.target="_blank";a.rel="noopener noreferrer";return a;}
- scene.append(canvas,status,credit);if(mainHost)mainHost.append(scene);else heading.after(scene);
+ scene.append(canvas,status,credit);if(mainHost)mainHost.insertBefore(scene,mainHost.querySelector(".diamond-royce-call"));else heading.after(scene);
  sidebar.classList.add("diamond-royce-character-icon");previewHost?.classList.add("diamond-royce-character-icon");
  let miniCanvas=null,lastPreview=0,owner="",generation=0,renderId=0,assetController=null,portraitJob=null,modelJob=null,portraitURL="",modelData=null,runtimePromise=null,rig=null,rigHost=null,rigPending=false,failed3d=false,portraitFailed=false,active=true,scheduled=false,mode="";
  const motion=root.matchMedia?.("(prefers-reduced-motion: reduce)");
