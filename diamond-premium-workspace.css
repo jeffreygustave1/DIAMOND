@@ -2,27 +2,34 @@
    The full profile opens only from the sidebar; active calls have a single animation and toolbar. */
 #diamondPremiumMain[hidden],#premiumCardClose[hidden],#diamondPremiumShortcut[hidden]{display:none!important}
 #diamondPremiumMain{box-sizing:border-box;color:var(--text);background:var(--panel);width:min(300px,calc(100vw - 24px));border:1px solid rgba(222,193,139,.6);border-radius:20px;padding:12px 16px;gap:8px;position:relative}
-#diamondPremiumMain[data-profile-open="true"]{position:fixed;left:var(--premium-card-left,12px);top:var(--premium-card-top,20px);z-index:1000;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;box-shadow:0 14px 36px #0006;background:rgba(25,22,19,.95);backdrop-filter:blur(18px)}
+#diamondPremiumMain[data-profile-open="true"]{position:fixed;left:var(--premium-card-left,12px);top:var(--premium-card-top,20px);z-index:1000;max-height:calc(100dvh - 24px);overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;box-shadow:0 14px 36px #0006;background:rgba(25,22,19,.95);backdrop-filter:blur(18px)}
 html[data-theme="light"] #diamondPremiumMain[data-profile-open="true"]{background:rgba(255,253,247,.97)}
-#premiumCardClose{position:absolute;top:8px;right:8px;min-width:36px;min-height:36px;display:grid;place-items:center;color:var(--text);background:transparent;border:1px solid rgba(222,193,139,.55);border-radius:10px;font-size:18px;cursor:pointer}
+#premiumCardClose{position:absolute;z-index:3;top:8px;right:8px;min-width:36px;min-height:36px;display:grid;place-items:center;color:var(--text);background:transparent;border:1px solid rgba(222,193,139,.55);border-radius:10px;font-size:18px;cursor:pointer}
 #diamondPremiumMain .premium-intro{text-align:center}#diamondPremiumMain .premium-intro h2{margin:0;color:inherit;letter-spacing:.06em;font-size:20px}
-#diamondPremiumMain .premium-royes-brand{display:grid;place-items:center;width:min(180px,100%);height:145px;overflow:hidden;border-radius:16px}
-#diamondPremiumMain .premium-royes-brand img{display:block;width:100%;height:100%;object-fit:contain;transform:scale(1.5);pointer-events:none}
+#diamondPremiumMain .diamond-royce-character{grid-row:1;margin:0;padding:0;border:0;background:transparent;width:100%;overflow:hidden}
+#diamondPremiumMain .diamond-royce-scene{height:clamp(145px,24vh,210px);min-height:0;width:100%;border-radius:15px;overflow:hidden;pointer-events:none}
+#diamondPremiumMain .diamond-royce-character-status{font-size:10px;line-height:1.3}
+#diamondPremiumMain .diamond-royce-character-credit{font-size:9px;line-height:1.3}
+#diamondPremiumMain[data-profile-open="true"] .premium-intro{grid-row:2}
+#diamondPremiumMain[data-profile-open="true"] .diamond-royce-call{grid-row:3}
 #diamondPremiumMain .diamond-royce-call{margin:2px 0 0;background:transparent;border:0;padding:0;width:100%;min-width:0}
 #diamondPremiumMain .diamond-royce-call-toolbar{flex-wrap:wrap;justify-content:center}
 #diamondPremiumMain[data-profile-open="true"] .diamond-royce-call-status{display:none}
 #diamondPremiumMain .diamond-royce-call-status{font-size:11px;margin:3px 0;text-align:center}
 #diamondPremiumMain[data-call-active="true"]{display:flex;flex:1;flex-direction:column;justify-content:center;align-items:center;align-self:center;width:100%;max-width:620px;margin:0;padding:18px 12px;border:0;background:transparent;gap:16px}
 #diamondPremiumMain[data-call-active="true"] .premium-intro{display:none}
-#diamondPremiumMain[data-call-active="true"] .premium-royes-brand{width:min(380px,100%);height:clamp(150px,40vh,300px)}
+#diamondPremiumMain[data-call-active="true"] .diamond-royce-character{order:-1;width:min(380px,100%)}
+#diamondPremiumMain[data-call-active="true"] .diamond-royce-scene{height:clamp(150px,40vh,300px)}
+#diamondPremiumMain[data-call-active="true"] .diamond-royce-character-status,#diamondPremiumMain[data-call-active="true"] .diamond-royce-character-credit{display:none}
 #diamondPremiumMain[data-call-active="true"] .diamond-royce-call{width:min(420px,100%);text-align:center}
 body[data-premium-call-active="true"] .main>.center,body[data-premium-call-active="true"] .main>.composer,body[data-premium-call-active="true"] #diamondWakeStop,body[data-premium-call-active="true"] .main>.status{display:none!important}
-#diamondPremiumMini{display:grid;place-items:center;overflow:hidden;border-radius:50%}
-#diamondPremiumMini img{display:block;width:100%;height:100%;object-fit:contain;transform:scale(1.45)}
+#diamondPremiumMini{display:grid;place-items:center;overflow:hidden;border-radius:50%;flex:0 0 28px;width:28px;height:28px;min-width:28px;min-height:28px}
+#diamondPremiumMini img,#diamondPremiumMini canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:center 27%}
 body[data-premium-call-active="true"] #diamondPremiumShortcut .premium-shortcut-label{display:none}
 body[data-premium-character="royes"] #welcome .gem{display:none}
 body[data-premium-character="royes"] .assistant-avatar{overflow:hidden}
-body[data-premium-character="royes"] .assistant-avatar img{width:100%!important;height:100%!important;object-fit:contain!important;transform:scale(1.3)!important;border-radius:50%}
+body[data-premium-character="royes"] .assistant-avatar img{width:100%!important;height:100%!important;object-fit:cover!important;transform:none!important;border-radius:50%}
+body[data-premium-character="royes"] .premium-neutral-avatar{display:grid;place-items:center;width:100%;height:100%;color:inherit;font-weight:bold}
 /* One OUTER rounded gold glass composer wrapping plus, text and right diamond. */
 body[data-premium-character="royes"] .composer{border:1px solid rgba(222,193,139,.82)!important;border-radius:28px;box-shadow:0 0 0 1px rgba(222,193,139,.12),0 7px 20px rgba(0,0,0,.13);background:linear-gradient(125deg,rgba(222,193,139,.045),rgba(255,255,255,.015))!important;backdrop-filter:blur(12px)}
 body[data-premium-character="royes"] .composer-row,body[data-premium-character="royes"] .composer textarea{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important}
@@ -30,4 +37,3 @@ body[data-premium-character="royes"] .composer:focus-within{border-color:#e0c28c
 body[data-premium-character="royes"] #accountOpen .account-avatar,body[data-premium-character="royes"] #profileAvatar,body[data-premium-character="royes"] #plusButton,body[data-premium-character="royes"] #send,body[data-premium-character="royes"] #diamondPremiumMini{border-color:rgba(222,193,139,.82)!important;outline:1px solid rgba(222,193,139,.55);outline-offset:1px;background-color:rgba(222,193,139,.025)!important;box-shadow:none!important}
 body[data-premium-character="royes"] #plusButton:focus-visible,body[data-premium-character="royes"] #send:focus-visible{outline:2px solid #e0c28c;outline-offset:3px}
 @media(max-width:720px){#diamondPremiumMain[data-profile-open="true"]{width:min(300px,calc(100vw - 24px))}#diamondPremiumMain[data-call-active="true"]{padding:8px 12px;gap:10px}}
-@media(prefers-reduced-motion:reduce){#diamondPremiumMain .premium-royes-brand img,#diamondPremiumMini img{transform:none}}
