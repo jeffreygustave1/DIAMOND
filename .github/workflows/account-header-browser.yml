@@ -1,0 +1,23 @@
+name: Canonical account header browser tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - diamond-account-header.js
+      - diamond-account-header.css
+      - tests/account-header-browser.mjs
+      - .github/workflows/account-header-browser.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright && npx playwright install chromium
+      - run: node tests/account-header-browser.mjs
