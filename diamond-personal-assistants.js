@@ -75,7 +75,12 @@ function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=(
   $("diamondPersonaClose").addEventListener("click",close);
   dialog.addEventListener("cancel",event=>{event.preventDefault();close()});
   dialog.addEventListener("close",()=>{if(!dialog.open&&active)close()});
-  voiceCall=root.DiamondRoyceCall?.mount({dialog,isEligible:()=>active==="royce"&&dialog.open&&eligible(),getMemberKey,canStart:()=>!busy,sendTurn:(message,{signal})=>sendMessage(message,{signal,source:"call"}),stopOtherVoice:()=>{root.diamondWakeWorkspace?.stop("Wake listening stopped for the Royce call.");root.diamondComposerWorkspace?.reset("Foreground voice stopped for the Royce call.")},onActive:syncControls})||null;
+  voiceCall=root.DiamondRoyceCall?.mount({dialog,isEligible:()=>active==="royce"&&dialog.open&&eligible(),getMemberKey,canStart:()=>!busy,verifySession:async({signal})=>{
+    const response=await root.fetch("/api/auth/me?scope=premium-check",{cache:"no-store",signal});
+    if(!response.ok){if(response.status===401||response.status===403)return false;throw Error("Account verification unavailable.")}
+    const data=await response.json();
+    return data?.authenticated===true&&data?.entitlements?.premium===true&&String(data.diamondId||data.email||"")===String(getMemberKey()||"");
+  },sendTurn:(message,{signal})=>sendMessage(message,{signal,source:"call"}),stopOtherVoice:()=>{root.diamondWakeWorkspace?.stop("Wake listening stopped for the Royce call.");root.diamondComposerWorkspace?.reset("Foreground voice stopped for the Royce call.")},onActive:syncControls})||null;
   sync();return Object.freeze({sync,close});
 }
 root.DiamondPersonaPanel=Object.freeze({mount});
