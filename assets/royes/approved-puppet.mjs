@@ -87,7 +87,7 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
     analyser.getFloatTimeDomainData(samples);let mean=0;for(const x of samples)mean+=x*x;const rms=Math.sqrt(mean/samples.length);const measured=clamp((rms-.008)*5.4,0,1);smoothed+=(measured-smoothed)*(measured>smoothed?.48:.24);energy=smoothed;
    }else if(externalAnalyser&&externalAudio&&!externalAudio.paused&&!externalAudio.ended&&externalAudio.readyState>=2&&audioCtx?.state==="running"){
     externalAnalyser.getFloatTimeDomainData(externalSamples);let mean=0;for(const x of externalSamples)mean+=x*x;const measured=clamp((Math.sqrt(mean/externalSamples.length)-.008)*5.4,0,1);smoothed+=(measured-smoothed)*(measured>smoothed?.48:.24);energy=smoothed;
-   }else if(speechActive&&!externalAudio){
+   }else if(speechActive){
     // Real utterance playback lifecycle only; gentle approximate mouth motion,
     // not a waveform measurement or phoneme synchronization.
     smoothed=0;energy=.13+.15*Math.abs(Math.sin(seconds*8.7)*Math.sin(seconds*3.1));
@@ -129,7 +129,14 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
   externalSource=null;externalAnalyser=null;externalSamples=null;externalAudio=null;smoothed=0;
   if(!authorized||!element||element.tagName!=="AUDIO")return;
   externalAudio=element;
-  try{audioCtx??=new AudioContext();externalSource=audioCtx.createMediaElementSource(element);externalAnalyser=audioCtx.createAnalyser();externalAnalyser.fftSize=1024;externalSamples=new Float32Array(externalAnalyser.fftSize);externalSource.connect(externalAnalyser);externalAnalyser.connect(audioCtx.destination);void audioCtx.resume().catch(()=>{});}catch{externalAnalyser=null;}
+  try{audioCtx??=new AudioContext();const context=audioCtx;
+   // Never reroute a playing element into a suspended context (which could
+   // silence audible playback when the browser denies AudioContext resume).
+   void context.resume().then(()=>{
+    if(!authorized||externalAudio!==element||context.state!=="running")return;
+    try{const input=context.createMediaElementSource(element);const meter=context.createAnalyser();meter.fftSize=1024;input.connect(meter);meter.connect(context.destination);externalSource=input;externalAnalyser=meter;externalSamples=new Float32Array(meter.fftSize);}catch{}
+   }).catch(()=>{});
+  }catch{}
  }
  function pause(){audio?.pause();speechActive=false;smoothed=0;}
  const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);if(!visible){cancelAnimationFrame(raf);raf=0;}else wake()});observer.observe(host);
