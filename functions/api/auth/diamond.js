@@ -1,7 +1,7 @@
 import { getSession, createAccountSession, sessionCookie, hashSecret } from "../_auth.js";
 import { json, sameOrigin, passwordHash } from "./_shared.js";
 
-const USERINFO_URL = "https://diamondbot.pages.dev/api/auth/oauth2/userinfo";
+const USERINFO_URL = "https://diamondcloud.pages.dev/identity/userinfo";
 const DIAMOND_ID_CLAIM = "https://diamondbot.pages.dev/claims/diamond_id";
 
 // A provider outage or exhausted database is not an invalid credential.
