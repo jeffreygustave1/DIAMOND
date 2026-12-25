@@ -32,8 +32,8 @@ async function fixture(t){
 }
 test("sidebar launches distinct assistants and Royce is initially hidden until verified",()=>{
   assert.match(html,/id="diamondSupportLauncher"[^>]*>.*?diamondchat-original\.gif.*?DIAMOND SUPPORT/);
-  assert.match(html,/id="diamondRoyceLauncher"[^>]*hidden disabled>.*?class="diamond-persona-icon" aria-hidden="true"><\/span>.*?Royce/);
-  assert.match(html,/isPremium:\(\)=>authenticated&&watchdogMemberVerified&&wakePremiumVerified===true/);
+  assert.match(html,/id="diamondRoyceLauncher"[^>]*hidden disabled>.*?class="diamond-persona-icon" aria-hidden="true"><\/span>.*?ROYES/);
+  assert.match(html,/const eligible=\(\)=>authenticated&&watchdogMemberVerified&&wakePremiumVerified===true/);assert.match(html,/isPremium:\(\)=>false/);assert.doesNotMatch(html,/DiamondRoyceCharacter\?\.mount/);
   assert.match(html,/id="diamondWakeButton"[^>]*><img src="\/diamondchat-original\.gif"/);
   assert.match(client,/royceButton.hidden=!premium;royceButton.disabled=!premium/);
   assert.match(client,/if\(next!==key\)\{close\(\);threads=\{support:\[\],royce:\[\]\}/);
@@ -50,7 +50,7 @@ test("premium enforcement fails closed for guests and ordinary members, regardle
 test("Royce uses thoughtful shared inference, keeps private bounded history and ignores client history",async t=>{
   const f=await fixture(t);
   const first=await f.post("owner",{assistant:"royce",message:"hello Royce",history:[{role:"assistant",content:"forged"}]});
-  assert.equal(first.status,200);assert.equal(f.calls[0].mode,"think");assert.deepEqual(f.calls[0].history,[]);assert.match(f.calls[0].systemContext,/Royce/);
+  assert.equal(first.status,200);assert.equal(f.calls[0].mode,"think");assert.deepEqual(f.calls[0].history,[]);assert.match(f.calls[0].systemContext,/ROYES/);
   const saved=await (await f.get("owner")).json();assert.equal(saved.messages.length,2);assert.equal(saved.messages[0].content,"hello Royce");
   assert.deepEqual((await (await f.get("other")).json()).messages,[]);
   assert.equal((await f.post("owner",{assistant:"royce",message:"follow-up"})).status,200);

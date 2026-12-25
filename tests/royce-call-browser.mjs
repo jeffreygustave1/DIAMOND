@@ -16,7 +16,7 @@ try{
    window.confirm=message=>{window.consentText=message;return true};const dialog=document.querySelector('dialog');dialog.showModal();
    window.call=DiamondRoyceCall.mount({dialog,isEligible:()=>window.premium,getMemberKey:()=>window.member,canStart:()=>true,sendTurn:async(text,{signal})=>{window.sent.push({text,aborted:signal.aborted});return 'A genuine fixture reply'},stopOtherVoice:()=>window.otherVoice++});
   });
-  await page.getByRole('button',{name:'Call Royce'}).click();
+  await page.getByRole('button',{name:'Call ROYES'}).click();
   assert.equal(await page.locator('.diamond-royce-call').getAttribute('data-phase'),'listening');
   assert.equal(await page.evaluate(()=>window.consentText.includes('automatically sent')&&window.otherVoice===1),true);
   await page.evaluate(()=>window.recognitions.at(-1).finish('Hello Royce'));

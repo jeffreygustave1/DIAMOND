@@ -2,7 +2,7 @@ import {getSession} from "./_auth.js";
 import {json,sameOrigin,rateLimit} from "./auth/_shared.js";
 import {askSharedAssistant,askDiamondSupport} from "../_shared-assistant.js";
 
-const ROYCE_CONTEXT="Your public-facing name is Royce, DiamondChat's Premium personal AI assistant, powered by the shared DIAMOND Core (not a separate underlying model). Be warm, sophisticated and practical. Help the member plan, organize, write, think through decisions and solve problems. Maintain continuity from this private Royce conversation. When useful offer a concise plan or next action. You have no scheduled/background action, email, device access, ticket or external account tools in this panel. Do not imply you have performed any such action. Never ask for passwords or verification codes. Do not claim you remember beyond supplied history.";
+const ROYCE_CONTEXT="Your public-facing name is ROYES, DiamondChat's Premium personal AI assistant, using she/her pronouns, powered by the shared DIAMOND Core (not a separate underlying model). Be warm, sophisticated and practical. Help the member plan, organize, write, think through decisions and solve problems. Maintain continuity from this private Royce conversation. When useful offer a concise plan or next action. You have no scheduled/background action, email, device access, ticket or external account tools in this panel. Do not imply you have performed any such action. Never ask for passwords or verification codes. Do not claim you remember beyond supplied history.";
 const ROYCE_VOICE_CONTEXT="This turn is part of a live, foreground voice conversation. Respond as natural speech with the result or acknowledgment first, normally one to three short sentences. Use everyday spoken phrasing, no markdown bullets, decorative symbols, or stage directions. Preserve earlier names, plans, corrections and requests and answer brief follow-ups in that context. If the member asks for detailed steps, answer in short spoken chunks and offer to continue. Never claim actual phone, speaker hardware, background listening or external actions.";
 const MAX_MESSAGE=4000,MAX_ANSWER=8000,MAX_SAVED=20;
 const normalize=(value,limit=MAX_SAVED)=>Array.isArray(value)?value.filter(x=>x&&["user","assistant"].includes(x.role)&&typeof x.content==="string").slice(-limit).map(x=>({role:x.role,content:x.content.slice(0,x.role==="user"?MAX_MESSAGE:MAX_ANSWER)})):[];
@@ -20,10 +20,10 @@ export async function onRequestGet({request,env}){
   try{
     const session=await getSession(request,env,{strict:true});
     const sub=await verifiedRoyceSubject(env,session);
-    if(!sub)return json({error:"Royce requires a verified Premium account."},403);
+    if(!sub)return json({error:"ROYES requires a verified Premium account."},403);
     const thread=await readThread(env,sub);
     return json({assistant:"royce",messages:thread.messages});
-  }catch{return json({error:"Royce's private conversation is temporarily unavailable."},503);}
+  }catch{return json({error:"ROYES’s private conversation is temporarily unavailable."},503);}
 }
 export async function onRequestPost({request,env}){
   if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
@@ -39,14 +39,14 @@ export async function onRequestPost({request,env}){
     const session=await getSession(request,env,{strict:true});
     if(!session?.owner_id)return json({error:"Refresh DiamondChat to start a secure workspace. The support shortcuts are still available."},401);
     const sub=assistant==="royce"?await verifiedRoyceSubject(env,session):null;
-    if(assistant==="royce"&&!sub)return json({error:"Royce requires a verified Premium account."},403);
+    if(assistant==="royce"&&!sub)return json({error:"ROYES requires a verified Premium account."},403);
     if(typeof env.ASSISTANT?.fetch!=="function")return json({error:"The assistant engine is temporarily unavailable."},503);
     const voiceTurn=assistant==="royce"&&body.delivery==="voice";
     // Typed/support requests retain their existing rate limit. Every Royce turn
     // additionally shares one verified-account budget across clients and IPs;
     // selecting voice mode cannot create another allowance for the same member.
     if(!voiceTurn&&!await rateLimit(request,env,session.user_id||"guest","diamond-persona-"+assistant))return json({error:"Please wait a few minutes before sending more assistant messages."},429);
-    if(sub&&!await rateLimit(request,env,sub,"diamond-royce-combined",20,true))return json({error:"Please wait before sending more Royce messages."},429);
+    if(sub&&!await rateLimit(request,env,sub,"diamond-royce-combined",20,true))return json({error:"Please wait before sending more ROYES messages."},429);
     const thread=sub?await readThread(env,sub):{messages:normalize(body.history,6)};
     const history=thread.messages.slice(-6);
     const shared=assistant==="support"?await askDiamondSupport(env,{message,history}):await askSharedAssistant(env,{
@@ -65,7 +65,7 @@ export async function onRequestPost({request,env}){
         WHERE l.sub=? AND l.user_id=? AND s.token_hash=? AND s.expires_at>?)
         ON CONFLICT(sub) DO UPDATE SET revision=excluded.revision,turns_json=excluded.turns_json,updated_at=excluded.updated_at
         WHERE diamond_royce_threads.revision=?`).bind(sub,thread.revision+1,JSON.stringify(messages),new Date().toISOString(),sub,session.user_id,session.token_hash,new Date().toISOString(),thread.revision).run();
-      if(saved.meta?.changes!==1)return json({error:"Your Royce conversation changed on another device or your session ended. Reopen Royce to continue."},409);
+      if(saved.meta?.changes!==1)return json({error:"Your ROYES conversation changed on another device or your session ended. Reopen ROYES to continue."},409);
     }
     return json({assistant,answer,messages});
   }catch{return json({error:"The assistant is temporarily unavailable. Please try again."},503);}

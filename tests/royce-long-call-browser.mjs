@@ -23,7 +23,7 @@ try {
   };
   window.panel=DiamondPersonaPanel.mount({dialog:document.getElementById('diamondAssistantDialog'),supportButton:document.getElementById('support'),royceButton:document.getElementById('royce'),isPremium:()=>true,getMemberKey:()=>member});
  });
- await page.locator('#royce').click();await page.getByRole('button',{name:'Call Royce'}).click();
+ await page.locator('#royce').click();await page.getByRole('button',{name:'Call ROYES'}).click();
  assert.equal(await page.evaluate(()=>delays.includes(18000000)),true);
  await page.getByRole('button',{name:'Mute microphone'}).click();
  await page.waitForFunction(()=>checks>=1);
@@ -33,10 +33,10 @@ try {
  await page.waitForFunction(()=>document.querySelector('.diamond-royce-call-start').disabled);
  assert.equal(await page.getByRole('button',{name:'Hang up'}).isVisible(),false);
  assert.match(await page.locator('.diamond-royce-call-status').innerText(),/session ended/);
- assert.equal(await page.getByRole('button',{name:'Call Royce'}).isDisabled(),true);
+ assert.equal(await page.getByRole('button',{name:'Call ROYES'}).isDisabled(),true);
  await page.evaluate(()=>{member='';panel.sync();member='fixture';verified=true;panel.sync()});
- await page.locator('#royce').click();await page.getByRole('button',{name:'Call Royce'}).click();
+ await page.locator('#royce').click();await page.getByRole('button',{name:'Call ROYES'}).click();
  assert.equal(await page.getByRole('button',{name:'Hang up'}).isVisible(),true);
- await page.getByRole('button',{name:'Hang up'}).click();assert.equal(await page.getByRole('button',{name:'Call Royce'}).isEnabled(),true);
+ await page.getByRole('button',{name:'Hang up'}).click();assert.equal(await page.getByRole('button',{name:'Call ROYES'}).isEnabled(),true);
  console.log('PASS actual browser modal: five-hour expiry timer, 5-minute heartbeat (accelerated), account revocation while muted blocks re-call until re-authentication, hangup permits new call.');
 }finally{await browser.close()}
