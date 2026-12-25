@@ -44,3 +44,37 @@ body[data-premium-character="royes"] #center{position:relative;isolation:isolate
 body[data-premium-call-active="true"] .royes-approved-background{display:none!important}
 
 #diamondPremiumMain[data-call-active="true"] .royes-approved-stage canvas{width:auto!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain!important}
+
+/* The Premium canvas is anchored to the visible conversation area, never to
+   the scrolling message document. Keep the previously approved mobile size,
+   center, and opacity, with no interaction capture or second composer. */
+body[data-premium-character="royes"] .main{position:relative;isolation:isolate}
+body[data-premium-character="royes"] .main>.royes-approved-background{
+ inset:auto;left:var(--royes-stage-x,0px);top:var(--royes-stage-y,0px);
+ width:var(--royes-stage-width,100%);height:var(--royes-stage-height,0px);
+}
+body[data-premium-character="royes"] .message .bubble{
+ border:0!important;background:transparent!important;box-shadow:none!important;
+ color:var(--text);backdrop-filter:none!important;
+}
+/* Use the real available main panel width/height, not a fixed character size.
+   The desktop text lane and right-side character have separate space. */
+@media(min-width:1000px){
+ body[data-premium-character="royes"] .main{
+  --royes-side:min(48%,calc(var(--royes-stage-height,0px)*2/3));
+ }
+ body[data-premium-character="royes"] #center{
+  align-items:flex-start;padding-left:22px;padding-right:calc(var(--royes-side) + 28px);
+ }
+ body[data-premium-character="royes"] #center .messages{width:100%;max-width:none;margin-left:0;margin-right:0;min-width:0}
+ body[data-premium-character="royes"] #center .welcome{width:100%}
+ body[data-premium-character="royes"] .main>.royes-approved-background{
+  place-items:center end;padding:4px 12px 4px 0;
+ }
+ body[data-premium-character="royes"] .royes-approved-background canvas{
+  width:min(calc(var(--royes-stage-height,0px)*2/3 - 6px),48%);height:auto;max-height:100%;opacity:1;object-fit:contain;
+ }
+ body[data-premium-character="royes"] .main>.composer{
+  width:calc(100% - var(--royes-side) - 50px);max-width:none;margin-left:22px;margin-right:auto;
+ }
+}
