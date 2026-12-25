@@ -217,12 +217,19 @@ $("searchBtn").onclick=()=>{const q=prompt("Search conversation titles");if(q){c
 $("library").onclick=openLibrary;
 async function loadCloudHistory(){if(!authenticated)return;const epoch=chatWorkspaceEpoch;let cloudIds=new Set();try{const r=await fetch("/api/conversations",{cache:"no-store"});if(r.status===401&&authenticated&&epoch===chatWorkspaceEpoch){applyChatIdentity(false,"");accountEmail="";accountDiamondId="";refreshModeAccess();renderAccount();return}if(r.ok){const d=await r.json();if(!authenticated||epoch!==chatWorkspaceEpoch)return;for(const item of (d.conversations||[])){cloudIds.add(item.id);if(!chats.some(x=>x.id===item.id))chats.push({id:item.id,title:item.title,messages:[],localOnly:false})}for(const item of chats)item.localOnly=!cloudIds.has(item.id);save()}}catch{}if(authenticated&&epoch===chatWorkspaceEpoch&&chats.length&&!current)selectChat(chats[chats.length-1].id)}
 function renderSidebarAccount(button,label,isMember,picture){const avatar=document.createElement("span");avatar.className="account-avatar";avatar.setAttribute("aria-hidden","true");if(isMember&&picture){const photo=document.createElement("img");photo.className="account-profile-picture";photo.src=picture;photo.alt="";avatar.appendChild(photo)}else avatar.textContent=isMember?(Array.from(label.trim())[0]||"M").toUpperCase():"G";const text=document.createElement("span");text.className="account-profile-label";text.textContent=label;button.replaceChildren(avatar,text);button.setAttribute("aria-label",label)}
+function displayDiamondId(value){
+  const raw=String(value||"").trim();
+  const canonical=/^([A-Za-z0-9._-]{3,32})(?:@diamond\.com)?$/i.exec(raw);
+  if(!canonical)return "";
+  if(typeof window.DiamondIdentity?.formatId==="function")return window.DiamondIdentity.formatId(canonical[1]);
+  return canonical[1]+"@Diamond.com";
+}
 function renderAccount(){
   ensureGithubAgentUI();
   window.diamondHeaderAccount?.refresh();
-  const accountOpen=$("accountOpen"),accountLabel=authenticated?(memberDisplayName||(accountDiamondId?"@"+accountDiamondId:accountEmail)||"Member"):"Guest workspace";renderSidebarAccount(accountOpen,accountLabel,authenticated,memberPicture(memberProfilePicture));
+  const accountOpen=$("accountOpen"),accountLabel=authenticated?(memberDisplayName||(accountDiamondId?displayDiamondId(accountDiamondId):accountEmail)||"Member"):"Guest workspace";renderSidebarAccount(accountOpen,accountLabel,authenticated,memberPicture(memberProfilePicture));
   $("accountTitle").textContent=authenticated?(accountDiamondId?"Your DIAMOND ID":"Your DIAMOND account"):"Member account";
-  $("accountMessage").textContent=accountNotice||(authenticated?(accountDiamondId?"You are signed in with your DIAMOND ID. Your DiamondChat workspace is linked to this identity.":"You are signed in. Your cloud conversations and Library belong to this account."):"Use your DIAMOND ID across the Diamond ecosystem, or create a local email account.");
+  $("accountMessage").textContent=accountNotice||(authenticated?(accountDiamondId?"You are signed in with "+displayDiamondId(accountDiamondId)+". Your DiamondChat workspace is linked to this identity.":"You are signed in. Your cloud conversations and Library belong to this account."):"Use your DIAMOND ID across the Diamond ecosystem, or create a local email account.");
   $("accountEmail").disabled=authenticated;$("accountEmail").closest("label").hidden=!!accountDiamondId;
   $("accountPassword").hidden=authenticated;$("accountPassword").closest("label").hidden=authenticated;
   $("accountLogin").hidden=authenticated;$("accountRegister").hidden=authenticated;$("accountLogout").hidden=!authenticated;
@@ -324,7 +331,7 @@ async function refreshAccount(){
   let d;try{const r=await fetch("/api/auth/me",{cache:"no-store"});d=await r.json();watchdogMemberVerified=r.ok&&d?.authenticated===true;wakePremiumVerified=watchdogMemberVerified&&d?.entitlements?.premium===true}catch(error){applyChatIdentity(false,"");accountEmail="";accountDiamondId="";refreshModeAccess();renderAccount();throw error}
   applyChatIdentity(watchdogMemberVerified,d.diamondId||d.email||"");accountEmail=authenticated?(d.email||""):"";accountDiamondId=authenticated?(d.diamondId||""):"";refreshModeAccess();renderAccount();
   if(authenticated&&Array.isArray(d.linkedAccounts)){
-    $("linkedAccounts").innerHTML=d.linkedAccounts.map(link=>'<div class="linked-account-row"><strong>'+esc(link.provider)+'</strong><span>'+esc(link.identifier||"Linked")+'</span></div>').join("");
+    $("linkedAccounts").innerHTML=d.linkedAccounts.map(link=>'<div class="linked-account-row"><strong>'+esc(link.provider)+'</strong><span>'+esc((link.provider==="diamond"?displayDiamondId(link.identifier):link.identifier)||"Linked")+'</span></div>').join("");
   }else{$("linkedAccounts").innerHTML=""}
   if(authenticated){
     const profileEpoch=chatWorkspaceEpoch;
@@ -405,7 +412,7 @@ function showWorkspaceSettings(anchor){
   if(authenticated)refreshGithubStatus();
 }
 $("profileSettings").onclick=()=>showWorkspaceSettings($("accountOpen"));
-window.diamondHeaderAccount=window.DiamondAccountHeader?.mount({container:$("diamondHeaderAccount"),getState:()=>({member:authenticated&&watchdogMemberVerified,name:memberDisplayName||"Member",avatar:memberProfilePicture}),onSignIn:()=>{if($("accountPanel").hidden)$("accountOpen").click();$("accountEmail").focus()},onSignUp:()=>{if($("accountPanel").hidden)$("accountOpen").click();$("accountEmail").focus()},onProfile:()=>{if($("accountPanel").hidden)$("accountOpen").click();$("profileName").focus()},onSignOut:()=>$("accountLogout").click()});
+window.diamondHeaderAccount=window.DiamondAccountHeader?.mount({container:$("diamondHeaderAccount"),getState:()=>({member:authenticated&&watchdogMemberVerified,name:memberDisplayName||displayDiamondId(accountDiamondId)||"Member",avatar:memberProfilePicture}),onSignIn:()=>{if($("accountPanel").hidden)$("accountOpen").click();$("accountEmail").focus()},onSignUp:()=>{if($("accountPanel").hidden)$("accountOpen").click();$("accountEmail").focus()},onProfile:()=>{if($("accountPanel").hidden)$("accountOpen").click();$("profileName").focus()},onSignOut:()=>$("accountLogout").click()});
 $("accountOpen").onclick=()=>{if($("accountPanel").hidden){$("panel").hidden=true;placePanel($("accountPanel"),$("accountOpen"));refreshProviderStatus()}else $("accountPanel").hidden=true;};
 
 $("topSettings").onclick=()=>{if($("panel").hidden)showWorkspaceSettings($("topSettings"));else $("panel").hidden=true};
@@ -442,7 +449,7 @@ $("profileSave").onclick=async ()=>{
   }catch(error){accountNotice=error.message||"Profile could not be saved.";renderAccount()}
 };
 
-window.addEventListener("diamond:authenticated",async event=>{accountNotice="Signed in with DIAMOND ID @"+event.detail.diamondId;await refreshAccount();await loadCloudHistory();});
+window.addEventListener("diamond:authenticated",async event=>{accountNotice="Signed in with DIAMOND ID "+displayDiamondId(event.detail.diamondId);await refreshAccount();await loadCloudHistory();});
 async function initializeWorkspace(){try{const r=await fetch("/api/session",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start a guest workspace.");ownerId="server-session";await refreshAccount();await loadCloudHistory();const authError=new URL(location.href).searchParams.get("auth_error");if(authError){accountNotice=authError;renderAccount();placePanel($("accountPanel"),$("accountOpen"))}const entry=new URL(location.href),accountEntry=entry.searchParams.get("account");if(["signin","signup"].includes(accountEntry)){entry.searchParams.delete("account");history.replaceState(null,"",entry.pathname+entry.search+entry.hash);if($("accountPanel").hidden)$("accountOpen").click();if(!authenticated){$("accountPassword").autocomplete=accountEntry==="signup"?"new-password":"current-password";$("accountEmail").focus()}}}catch(e){$("status").textContent=e.message||"Workspace unavailable.";}}
 document.addEventListener("pointerdown",e=>{
   if(!e.target.closest(".plus-wrap")){$("plusMenu").hidden=true;$("plusButton").setAttribute("aria-expanded","false")}
