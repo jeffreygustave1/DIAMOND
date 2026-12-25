@@ -61,3 +61,11 @@ test('listening and entire call have bounded deadlines and never send interrupte
 test('a browser without real recognition and TTS fails closed',()=>{
  const t=fixture({Recognition:undefined,synthesis:null,Utterance:undefined});assert.equal(t.controller.state().supported,false);assert.equal(t.controller.start(),false);assert.equal(t.recognitions.length,0);
 });
+
+test("Interrupt cancels current TTS before listening again, preserves speaker, ignores stale speech finish",async()=>{
+ const t=fixture();t.controller.start();t.recognitions[0].final("First");t.recognitions[0].finish();t.calls[0].resolve("Reply one");await flush();
+ const stale=t.utterances[0].onend;assert.equal(t.recognitions.length,1);assert.equal(t.controller.interrupt(),true);
+ assert.equal(t.cancels,1);assert.equal(t.controller.state().speaker,true);assert.equal(t.recognitions.length,2);stale();assert.equal(t.recognitions.length,2);
+ t.recognitions[1].final("Follow-up");t.recognitions[1].finish();t.calls[1].resolve("Reply two");await flush();assert.equal(t.utterances[1].text,"Reply two");
+ t.controller.toggleMute();assert.equal(t.controller.interrupt(),false);assert.equal(t.controller.state().phase,"muted");assert.equal(t.recognitions.length,2);t.controller.end();
+});

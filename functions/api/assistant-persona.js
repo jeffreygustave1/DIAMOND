@@ -3,6 +3,7 @@ import {json,sameOrigin,rateLimit} from "./auth/_shared.js";
 import {askSharedAssistant,askDiamondSupport} from "../_shared-assistant.js";
 
 const ROYCE_CONTEXT="Your public-facing name is Royce, DiamondChat's Premium personal AI assistant, powered by the shared DIAMOND Core (not a separate underlying model). Be warm, sophisticated and practical. Help the member plan, organize, write, think through decisions and solve problems. Maintain continuity from this private Royce conversation. When useful offer a concise plan or next action. You have no scheduled/background action, email, device access, ticket or external account tools in this panel. Do not imply you have performed any such action. Never ask for passwords or verification codes. Do not claim you remember beyond supplied history.";
+const ROYCE_VOICE_CONTEXT="This turn is part of a live, foreground voice conversation. Respond as natural speech with the result or acknowledgment first, normally one to three short sentences. Use everyday spoken phrasing, no markdown bullets, decorative symbols, or stage directions. Preserve earlier names, plans, corrections and requests and answer brief follow-ups in that context. If the member asks for detailed steps, answer in short spoken chunks and offer to continue. Never claim actual phone, speaker hardware, background listening or external actions.";
 const MAX_MESSAGE=4000,MAX_ANSWER=8000,MAX_SAVED=20;
 const normalize=(value,limit=MAX_SAVED)=>Array.isArray(value)?value.filter(x=>x&&["user","assistant"].includes(x.role)&&typeof x.content==="string").slice(-limit).map(x=>({role:x.role,content:x.content.slice(0,x.role==="user"?MAX_MESSAGE:MAX_ANSWER)})):[];
 async function verifiedRoyceSubject(env,session){
@@ -40,11 +41,16 @@ export async function onRequestPost({request,env}){
     const sub=assistant==="royce"?await verifiedRoyceSubject(env,session):null;
     if(assistant==="royce"&&!sub)return json({error:"Royce requires a verified Premium account."},403);
     if(typeof env.ASSISTANT?.fetch!=="function")return json({error:"The assistant engine is temporarily unavailable."},503);
-    if(!await rateLimit(request,env,session.user_id||"guest","diamond-persona-"+assistant))return json({error:"Please wait a few minutes before sending more assistant messages."},429);
+    const voiceTurn=assistant==="royce"&&body.delivery==="voice";
+    // Typed/support requests retain their existing rate limit. Every Royce turn
+    // additionally shares one verified-account budget across clients and IPs;
+    // selecting voice mode cannot create another allowance for the same member.
+    if(!voiceTurn&&!await rateLimit(request,env,session.user_id||"guest","diamond-persona-"+assistant))return json({error:"Please wait a few minutes before sending more assistant messages."},429);
+    if(sub&&!await rateLimit(request,env,sub,"diamond-royce-combined",20,true))return json({error:"Please wait before sending more Royce messages."},429);
     const thread=sub?await readThread(env,sub):{messages:normalize(body.history,6)};
     const history=thread.messages.slice(-6);
     const shared=assistant==="support"?await askDiamondSupport(env,{message,history}):await askSharedAssistant(env,{
-      message,history,mode:"think",systemContext:ROYCE_CONTEXT
+      message,history,mode:voiceTurn?"fast":"think",systemContext:voiceTurn?ROYCE_CONTEXT+" "+ROYCE_VOICE_CONTEXT:ROYCE_CONTEXT
     });
     if(!shared.ok)return json({error:"The assistant engine is temporarily unavailable. Please try again."},shared.status===429?429:503);
     const result=await shared.json();

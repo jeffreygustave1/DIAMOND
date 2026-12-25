@@ -25,9 +25,9 @@ try{
  assert.equal(await page.locator('#diamondPersonaInput').isDisabled(),true);assert.equal(await page.evaluate(()=>window.stopped),2);
  await page.evaluate(()=>window.recognitions.at(-1).finish('Hello privately'));
  await page.waitForFunction(()=>window.utterances.length===1);
- const sent=await page.evaluate(()=>window.sent);assert.deepEqual(sent,[{path:'/api/assistant-persona',body:{assistant:'royce',message:'Hello privately'}}]);
+ const sent=await page.evaluate(()=>window.sent);assert.deepEqual(sent,[{path:'/api/assistant-persona',body:{assistant:'royce',message:'Hello privately',delivery:'voice'}}]);
  assert.match(await page.locator('#diamondPersonaTranscript').innerText(),/Hello privately[\s\S]+Private reply/);
- await page.evaluate(()=>window.utterances.at(-1).onend());await page.evaluate(()=>window.recognitions.at(-1).finish('Hold this request'));
+ await page.getByRole("button",{name:"Interrupt"}).click();assert.equal(await page.evaluate(()=>window.recognitions.length),2);await page.evaluate(()=>window.recognitions.at(-1).finish('Hold this request'));
  await page.waitForFunction(()=>window.pending.length===1);await page.getByRole('button',{name:'Hang up'}).click();await page.waitForFunction(()=>!document.getElementById('diamondPersonaInput').disabled);
  assert.equal(await page.evaluate(()=>window.pending[0].signal.aborted),true);
  await page.locator('#diamondPersonaInput').fill('Manual fallback');await page.locator('#diamondPersonaSend').click();await page.waitForFunction(()=>window.sent.length===3);

@@ -70,7 +70,7 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
    if(replyTimer!==null){clear(replyTimer);replyTimer=null}request=null;
    if(!ensure())return;
    if(error?.status===401||error?.status===403||error?.status===409){end("Call ended because your secure conversation needs to be reopened.");return}
-   pause("Royce could not respond. Check the written conversation before continuing.");
+   pause(error?.status===429?"The voice service has reached its usage limit. Wait before continuing, or read the saved conversation.":"Royce could not respond. Check the written conversation before continuing.");
   }
  }
  function speak(answer){
@@ -109,13 +109,14 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
   if(!ensure())return false;speaker=!speaker;
   if(!speaker&&speech){stopSpeech();nextTurn()}else render();return speaker;
  }
+ function interrupt(){if(!ensure()||!speech)return false;stopSpeech();return nextTurn()}
  function resume(){if(!ensure()||muted||phase!=="paused")return false;return listen()}
  function sync(){if(active&&!valid())end("Call ended because this page or Premium session changed.");else render()}
  function visibility(){if(doc?.hidden&&active)end("Call ended when this page became hidden.")}
  function pageHide(){if(active)end("Call ended when you left the page.")}
  doc?.addEventListener?.("visibilitychange",visibility);host.addEventListener?.("pagehide",pageHide);
  function destroy(){end();doc?.removeEventListener?.("visibilitychange",visibility);host.removeEventListener?.("pagehide",pageHide)}
- return Object.freeze({start,end,toggleMute,toggleSpeaker,resume,sync,destroy,state});
+ return Object.freeze({start,end,toggleMute,toggleSpeaker,interrupt,resume,sync,destroy,state});
 }
 function mount({dialog,isEligible,getMemberKey,canStart,sendTurn,stopOtherVoice,onActive=()=>{},host=root}){
  if(!dialog||typeof sendTurn!=="function")return null;
@@ -123,10 +124,11 @@ function mount({dialog,isEligible,getMemberKey,canStart,sendTurn,stopOtherVoice,
  const section=doc.createElement("section");section.className="diamond-royce-call";section.hidden=true;section.setAttribute("aria-label","Royce voice call");
  const toolbar=doc.createElement("div");toolbar.className="diamond-royce-call-toolbar";
  function button(label){const el=doc.createElement("button");el.type="button";el.textContent=label;return el}
- const start=button("☎ Call Royce"),mic=button("Mute"),speaker=button("Speaker on"),resume=button("Continue"),hangup=button("Hang up");
+ const start=button("☎ Call Royce"),mic=button("Mute"),speaker=button("Speaker on"),resume=button("Continue"),interrupt=button("Interrupt"),hangup=button("Hang up");
  start.className="diamond-royce-call-start";hangup.className="diamond-royce-call-end";
  mic.setAttribute("aria-label","Mute microphone");speaker.setAttribute("aria-label","Spoken reply playback");speaker.title="Controls spoken replies, not your phone or computer's physical speaker routing.";
- for(const b of [start,mic,speaker,resume,hangup])toolbar.append(b);
+ interrupt.title="Stop the current spoken reply and listen for your next turn.";
+ for(const b of [start,mic,speaker,resume,interrupt,hangup])toolbar.append(b);
  const status=doc.createElement("p");status.className="diamond-royce-call-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
  section.append(toolbar,status);dialog.insertBefore(section,form);
  const controller=createController({host,doc,isEligible,getMemberKey,canStart,sendTurn,stopOtherVoice,onState:s=>{
@@ -136,11 +138,12 @@ function mount({dialog,isEligible,getMemberKey,canStart,sendTurn,stopOtherVoice,
   mic.textContent=s.muted?"Unmute":"Mute";mic.setAttribute("aria-label",s.muted?"Unmute microphone":"Mute microphone");mic.setAttribute("aria-pressed",String(s.muted));
   speaker.textContent=s.speaker?"Speaker on":"Speaker off";speaker.setAttribute("aria-pressed",String(s.speaker));
   resume.hidden=!s.active||s.phase!=="paused"||s.muted;
+  interrupt.hidden=!s.active||s.phase!=="speaking";
   status.textContent=!s.supported?"Voice calls are unavailable in this browser. You can still type.":s.note||"Voice call · Microphone and spoken reply controls";
   onActive(s.active);
  }});
- start.addEventListener("click",controller.start);mic.addEventListener("click",controller.toggleMute);speaker.addEventListener("click",controller.toggleSpeaker);resume.addEventListener("click",controller.resume);hangup.addEventListener("click",()=>controller.end());
+ start.addEventListener("click",controller.start);mic.addEventListener("click",controller.toggleMute);speaker.addEventListener("click",controller.toggleSpeaker);resume.addEventListener("click",controller.resume);interrupt.addEventListener("click",controller.interrupt);hangup.addEventListener("click",()=>controller.end());
  controller.sync();return controller;
 }
-root.DiamondRoyceCall=Object.freeze({version:1,createController,mount});
+root.DiamondRoyceCall=Object.freeze({version:2,createController,mount});
 })(globalThis);
