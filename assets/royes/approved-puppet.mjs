@@ -69,11 +69,12 @@ function setup(canvas,image){
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/private/royes.png",audio,onReady=()=>{},onRelease=()=>{}}){
  if(typeof verifyPremium!=="function"||!host||!profileHost)throw Error("Verified host required");
+ let speechActive=false,externalAudio=null,externalSource=null,externalAnalyser=null,externalSamples=null;
  let generation=0,authorized=false,controller=null,objectURL="",cropURL="",canvas=null,renderer=null,raf=0,visible=true,checking=false,frameCount=0,audioCtx=null,analyser=null,samples=null,source=null,lastFrame=0,smoothed=0,snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:0};
  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
  const still=()=>authorized&&!document.hidden&&visible;
  function release(){
-  generation++;controller?.abort();controller=null;authorized=false;cancelAnimationFrame(raf);raf=0;renderer?.dispose();renderer=null;host.replaceChildren();profileHost.replaceChildren();canvas=null;audio?.pause();if(cropURL)URL.revokeObjectURL(cropURL);cropURL="";onRelease();if(objectURL)URL.revokeObjectURL(objectURL);objectURL="";snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:frameCount};
+  speechActive=false;setSpeechAudio(null);generation++;controller?.abort();controller=null;authorized=false;cancelAnimationFrame(raf);raf=0;renderer?.dispose();renderer=null;host.replaceChildren();profileHost.replaceChildren();canvas=null;audio?.pause();if(cropURL)URL.revokeObjectURL(cropURL);cropURL="";onRelease();if(objectURL)URL.revokeObjectURL(objectURL);objectURL="";snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:frameCount};
  }
  function draw(t,staticPose=false){
   if(!renderer||!authorized)return;
@@ -84,6 +85,12 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
    const cycle=seconds%5.8;blink=Math.exp(-Math.pow((cycle-3.5)/.082,2.0));gaze=Math.sin(seconds*.59)*.8;gazeY=Math.sin(seconds*.37)*.42;
    if(analyser&&audio&&!audio.paused&&!audio.ended&&!audio.seeking&&audio.readyState>=2&&audioCtx?.state==="running"){
     analyser.getFloatTimeDomainData(samples);let mean=0;for(const x of samples)mean+=x*x;const rms=Math.sqrt(mean/samples.length);const measured=clamp((rms-.008)*5.4,0,1);smoothed+=(measured-smoothed)*(measured>smoothed?.48:.24);energy=smoothed;
+   }else if(externalAnalyser&&externalAudio&&!externalAudio.paused&&!externalAudio.ended&&externalAudio.readyState>=2&&audioCtx?.state==="running"){
+    externalAnalyser.getFloatTimeDomainData(externalSamples);let mean=0;for(const x of externalSamples)mean+=x*x;const measured=clamp((Math.sqrt(mean/externalSamples.length)-.008)*5.4,0,1);smoothed+=(measured-smoothed)*(measured>smoothed?.48:.24);energy=smoothed;
+   }else if(speechActive&&!externalAudio){
+    // Real utterance playback lifecycle only; gentle approximate mouth motion,
+    // not a waveform measurement or phoneme synchronization.
+    smoothed=0;energy=.13+.15*Math.abs(Math.sin(seconds*8.7)*Math.sin(seconds*3.1));
    }else smoothed=0;
   }else smoothed=0;
   renderer.render([yaw,head,breath,blink],[gaze,gazeY,energy]);frameCount++;snapshot={authorized,head,blink,mouth:energy,breath,gaze,frames:frameCount};
@@ -115,12 +122,21 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
    await audio.play();return true;
   }catch{return false;}
  }
- function pause(){audio?.pause();smoothed=0;}
+ function setSpeechActive(value){speechActive=value===true&&authorized;if(!speechActive)smoothed=0;wake()}
+ function setSpeechAudio(element){
+  if(element===externalAudio)return;
+  try{externalSource?.disconnect();externalAnalyser?.disconnect()}catch{}
+  externalSource=null;externalAnalyser=null;externalSamples=null;externalAudio=null;smoothed=0;
+  if(!authorized||!element||element.tagName!=="AUDIO")return;
+  externalAudio=element;
+  try{audioCtx??=new AudioContext();externalSource=audioCtx.createMediaElementSource(element);externalAnalyser=audioCtx.createAnalyser();externalAnalyser.fftSize=1024;externalSamples=new Float32Array(externalAnalyser.fftSize);externalSource.connect(externalAnalyser);externalAnalyser.connect(audioCtx.destination);void audioCtx.resume().catch(()=>{});}catch{externalAnalyser=null;}
+ }
+ function pause(){audio?.pause();speechActive=false;smoothed=0;}
  const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);if(!visible){cancelAnimationFrame(raf);raf=0;}else wake()});observer.observe(host);
  function visibility(){if(document.hidden){cancelAnimationFrame(raf);raf=0;pause();}else{void sync();wake();}}
  function motion(){cancelAnimationFrame(raf);raf=0;if(authorized&&renderer){draw(performance.now(),true);wake();}}
  document.addEventListener("visibilitychange",visibility);reduced.addEventListener("change",motion);
  const timer=setInterval(()=>{if(!document.hidden)void sync();},60000);
  function destroy(){clearInterval(timer);observer.disconnect();document.removeEventListener("visibilitychange",visibility);reduced.removeEventListener("change",motion);release();audioCtx?.close();}
- void sync();return Object.freeze({sync,playSample,pause,destroy,snapshot:()=>({...snapshot})});
+ void sync();return Object.freeze({sync,playSample,pause,setSpeechActive,setSpeechAudio,destroy,snapshot:()=>({...snapshot})});
 }

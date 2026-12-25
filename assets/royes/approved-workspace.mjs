@@ -30,5 +30,5 @@ export function mountApprovedWorkspace({legacy,mainHost,previewHost,center,isPre
   old?.sync();place();
  }
  const observer=new MutationObserver(sync);observer.observe(mainHost,{attributes:true,attributeFilter:["hidden","data-profile-open","data-call-active"]});
- sync();return Object.freeze({sync,destroy(){disposed=true;observer.disconnect();puppet?.destroy();old?.destroy();clear()}});
+ sync();return Object.freeze({sync,setSpeechActive:value=>puppet?.setSpeechActive(value),setSpeechAudio:audio=>puppet?.setSpeechAudio(audio),destroy(){disposed=true;observer.disconnect();puppet?.destroy();old?.destroy();clear()}});
 }
