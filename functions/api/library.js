@@ -1,4 +1,4 @@
-import {getSessionOwner} from "./_auth.js";
+import {getSession,getSessionOwner} from "./_auth.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 export async function onRequestGet({request,env}) {
   if(!env.DB) return json({error:"Library storage is unavailable."},503);
@@ -10,8 +10,12 @@ export async function onRequestGet({request,env}) {
 export async function onRequestPost({request,env}) {
   try {
     if(!env.DB) return json({error:"Library storage is unavailable."},503);
-    const b=await request.json(), ownerId=await getSessionOwner(request,env), title=String(b.title||"").trim().slice(0,120), content=String(b.content||"").trim();
-    if(!ownerId) return json({error:"Your guest session expired. Refresh the page to start a new workspace."},401);
+    // Guest conversation is temporary. Creating new persistent notes requires
+    // the existing server-verified member session. Legacy guest items remain
+    // readable/deletable through their own existing cookie; never erase them.
+    const session=await getSession(request,env);
+    if(!session?.user_id||!session.owner_id)return json({error:"Sign in to save new Library notes. Existing guest notes can still be viewed or deleted."},401);
+    const b=await request.json(), ownerId=session.owner_id, title=String(b.title||"").trim().slice(0,120), content=String(b.content||"").trim();
     if(!title||!content) return json({error:"A title and some content are required."},400);
     if(content.length>50000) return json({error:"Library entries must be under 50,000 characters."},413);
     const id=crypto.randomUUID(), now=new Date().toISOString();

@@ -195,6 +195,7 @@ $("searchBtn").onclick=()=>{const q=prompt("Search conversation titles");if(q){c
     const action=prompt("DIAMOND LIBRARY\n\n"+listing+"\n\nEnter N to save a new note, a number to open it, or D plus a number to delete it.");
     if(!action)return;
     if(action.trim().toLowerCase()==="n"){
+      if(!authenticated){status.textContent="Sign in to save new Library notes. Existing guest notes can still be viewed or deleted.";if($("accountPanel").hidden)$("accountOpen").click();return;}
       const title=prompt("Give this Library item a title:"); if(!title)return;
       const content=prompt("Paste the text you want to save (up to 50,000 characters):"); if(!content)return;
       const saved=await fetch("/api/library",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ownerId,title,content})});
