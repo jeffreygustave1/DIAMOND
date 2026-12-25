@@ -1,4 +1,4 @@
-import {mountRoyePuppet} from "./approved-puppet.mjs";
+import {mountRoyePuppet} from "./approved-puppet.mjs?v=grounded-motion-5";
 export function mountApprovedWorkspace({legacy,mainHost,previewHost,center,isPremium,getMemberKey,onPortrait,verifyPremium}){
  const doc=mainHost.ownerDocument,stage=doc.createElement("div"),profile=doc.createElement("div");
  stage.className="royes-approved-background";stage.setAttribute("aria-hidden","true");
