@@ -349,6 +349,32 @@ export function validateResearchCitations(answer,sourceCount){
  return {answer:text,invalid,valid};
 }
 
+// Research source links are displayed separately by the UI. Convert any
+// generated inline URL to its exact supplied citation number, or mark it
+// unverified. A valid number must never lend credibility to a different URL.
+export function validateResearchLinks(answer,sources){
+ const known=new Map();
+ const canonical=value=>{const u=safePublicUrl(value);return u?.href||"";};
+ for(const [index,source] of sources.entries()){const key=canonical(source.url);if(key&&!known.has(key))known.set(key,index+1);}
+ let validLinks=0,invalidLinks=0;
+ const resolve=raw=>known.get(canonical(raw))||0;
+ let text=String(answer).replace(/\[([^\]\r\n]{1,240})\]\(\s*<?((?:https?:\/\/)[^\s<>\r\n]{1,1800}?)>?\s*\)/gi,(match,label,raw)=>{
+  const n=resolve(raw);
+  const isNumeric=/^\d{1,4}$/.test(label.trim());
+  if(!n||(isNumeric&&Number(label)!==n)){invalidLinks++;return isNumeric?"[unverified citation]":label+" [unverified link]";}
+  validLinks++;return isNumeric?"["+n+"]":label+" ["+n+"]";
+ });
+ // Also catch bare URLs (and remaining URLs in unusual Markdown notation).
+ // Peel only trailing prose punctuation, matching the shared safe renderer.
+ text=text.replace(/https?:\/\/[^\s<>"'\x60\[\]]+/gi,raw=>{
+  const trimmed=raw.replace(/[.,!?;)]+$/,""),suffix=raw.slice(trimmed.length);
+  const n=resolve(trimmed);
+  if(!n){invalidLinks++;return "[unverified link]"+suffix;}
+  validLinks++;return "["+n+"]"+suffix;
+ });
+ return {answer:text,validLinks,invalidLinks};
+}
+
 export async function onRequestPost({ request, env }) {
   const json = (data, status = 200) => new Response(JSON.stringify(data), {
     status,
@@ -405,14 +431,15 @@ export async function onRequestPost({ request, env }) {
     let data = {};
     try { data = await shared.json(); } catch {}
     if (!shared.ok) return json({ error: data?.error || "The shared DIAMOND engine is temporarily unavailable." }, shared.status);
-    const checked=validateResearchCitations(String(data?.answer||"").trim(),enriched.length);
+    const linked=validateResearchLinks(String(data?.answer||"").trim(),enriched);
+    const checked=validateResearchCitations(linked.answer,enriched.length);
     const answer=checked.answer;
     if (!answer) return json({ error: "The shared DIAMOND engine returned an empty research answer." }, 502);
     const retrievedPageCount = enriched.filter(source => source.retrieval === "full-page-excerpt").length;
     const evidenceNote=retrievedPageCount<3?"\n\nEvidence limitation: only "+retrievedPageCount+" readable webpage excerpt(s) were retrieved; remaining sources are search summaries or metadata.":"";
     return json({
-      answer:answer+(checked.invalid?"\n\nNote: "+checked.invalid+" cited source number(s) were not in the retrieved evidence.":"")+evidenceNote,
-      citationAudit:{validReferences:checked.valid,invalidReferences:checked.invalid,semanticSupportVerified:false},
+      answer:answer+(checked.invalid?"\n\nNote: "+checked.invalid+" cited source number(s) were not in the retrieved evidence.":"")+(linked.invalidLinks?"\n\nNote: "+linked.invalidLinks+" link(s) did not match the supplied research sources and were removed.":"")+evidenceNote,
+      citationAudit:{validReferences:checked.valid,invalidReferences:checked.invalid,validLinks:linked.validLinks,invalidLinks:linked.invalidLinks,semanticSupportVerified:false},
       sources: enriched.map(({ url, title, snippet, searchQuery, provider, retrieval, pageTitle, publishedAt, updatedAt }) =>
         ({ url, title, snippet, searchQuery, provider, retrieval, pageTitle, publishedAt: publishedAt || null, updatedAt: updatedAt || null })),
       engine: "diamond-core",

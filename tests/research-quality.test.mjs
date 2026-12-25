@@ -1,7 +1,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import {researchAngles,variedSources,selectRetrieval,relevantExcerpt,packResearchEvidence,validateResearchCitations,onRequestPost} from "../functions/api/research.js";
+import {researchAngles,variedSources,selectRetrieval,relevantExcerpt,packResearchEvidence,validateResearchCitations,validateResearchLinks,onRequestPost} from "../functions/api/research.js";
 
 const item=(url,title,snippet,searchQuery="fixture")=>({url,title,snippet,searchQuery,provider:"duckduckgo",retrieval:"search-snippet-only"});
 test("decomposes a compound research question without increasing provider-call ceiling",()=>{
@@ -92,5 +92,38 @@ test("challenge and metadata-only results never inflate read-page count; limitat
   const d=await res.json();assert.equal(res.status,200,JSON.stringify(d));assert.equal(modelCalls,1);assert.equal(d.retrievedPageCount,1);assert.match(d.answer,/only 1 readable webpage excerpt/);
   assert.equal(d.sources.find(x=>x.url.includes("blocked.example")).retrieval,"access-blocked");assert.equal(d.sources.find(x=>x.url.includes("blocked.example")).snippet,"");
   assert.equal(d.sources.find(x=>x.url.includes("metadata.example")).retrieval,"page-metadata-only");
+ }finally{globalThis.fetch=oldFetch}
+});
+
+test("valid citation numbers cannot be paired with fabricated or mismatched destination links",()=>{
+ const sources=[{url:"https://official.example/health"},{url:"https://study.example/results"}];
+ const model="Read [1](https://fake.example/claim), [2](https://official.example/health), [1](https://official.example/health), [the study](https://study.example/results), https://fake.example/path. Actual source: https://study.example/results.";
+ // Before: numeric audit accepted all three recognizable [1]/[2] labels
+ // and left fabricated and mismatched URLs clickable in the answer.
+ const previous=validateResearchCitations(model,sources.length);
+ assert.equal(previous.invalid,0);assert.match(previous.answer,/fake\.example/);
+ const links=validateResearchLinks(model,sources);
+ const checked=validateResearchCitations(links.answer,sources.length);
+ assert.equal(links.invalidLinks,3);
+ assert.equal(links.validLinks,3);
+ assert.doesNotMatch(checked.answer,/fake\.example|https?:\/\//);
+ assert.match(checked.answer,/\[unverified citation\]/);
+ assert.match(checked.answer,/the study \[2\]/);
+ assert.match(checked.answer,/Actual source: \[2\]/);
+ assert.equal(checked.valid,3);
+});
+test("research endpoint removes unsupplied URLs and reports link audit without extra model calls",async()=>{
+ const oldFetch=globalThis.fetch;let modelCalls=0;
+ globalThis.fetch=async url=>{
+  const u=String(url);if(u.includes("duckduckgo.com"))return new Response('<a class="result__a" href="https://official.example/report">Solar report</a><a class="result__snippet">Solar energy evidence</a>');
+  if(u.includes("bing.com"))return new Response("<rss><channel/></rss>",{headers:{"content-type":"application/rss+xml"}});
+  return new Response("<html><main>Solar energy production varies with installed capacity and sunlight.</main></html>",{headers:{"content-type":"text/html"}});
+ };
+ try{
+  const res=await onRequestPost({request:new Request("https://diamondchat.test/api/research",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({query:"Solar energy production"})}),env:{ASSISTANT:{async fetch(){modelCalls++;return Response.json({answer:"See [1](https://fake.example/report) and https://official.example/report."})}}}});
+  assert.equal(res.status,200);const data=await res.json();assert.equal(modelCalls,1);assert.equal(data.citationAudit.invalidLinks,1);assert.equal(data.citationAudit.validLinks,1);
+  assert.equal(data.citationAudit.semanticSupportVerified,false);
+  assert.doesNotMatch(data.answer,/fake\.example/);assert.match(data.answer,/link\(s\) did not match/);
+  assert.equal(data.sources[0].url,"https://official.example/report");
  }finally{globalThis.fetch=oldFetch}
 });
