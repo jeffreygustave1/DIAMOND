@@ -4,7 +4,7 @@
 "use strict";
 const MODEL="/api/royes/model?character=royce&format=model",PORTRAIT="/api/royes/model?character=royce&format=portrait";
 const RUNTIME="/assets/royes/true3d/royce-scene.mjs?v=20261225.2";
-function mount({dialog,royceButton,isPremium,getMemberKey}){
+function mount({dialog,royceButton,isPremium,getMemberKey,mainHost=null,onPortrait=()=>{}}){
  if(!dialog||!royceButton)return null;
  const doc=dialog.ownerDocument,sidebar=royceButton.querySelector(".diamond-persona-icon"),heading=dialog.querySelector(".diamond-persona-heading"),head=dialog.querySelector("#diamondPersonaIcon");
  if(!sidebar||!heading||!head)return null;
@@ -13,13 +13,13 @@ function mount({dialog,royceButton,isPremium,getMemberKey}){
  const status=doc.createElement("p");status.className="diamond-royce-character-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
  const credit=doc.createElement("p");credit.className="diamond-royce-character-credit";credit.append("Original mesh by ",link("Meshy","https://meshy.ai")," (",link("CC BY 4.0","https://creativecommons.org/licenses/by/4.0/"),"); modified texture and articulated rig.");
  function link(text,href){const a=doc.createElement("a");a.href=href;a.textContent=text;a.target="_blank";a.rel="noopener noreferrer";return a;}
- scene.append(canvas,status,credit);heading.after(scene);
+ scene.append(canvas,status,credit);if(mainHost)mainHost.append(scene);else heading.after(scene);
  sidebar.classList.add("diamond-royce-character-icon");
  let owner="",generation=0,renderId=0,assetController=null,portraitJob=null,modelJob=null,portraitURL="",modelData=null,runtimePromise=null,rig=null,rigHost=null,rigPending=false,failed3d=false,portraitFailed=false,active=true,scheduled=false,mode="";
  const motion=root.matchMedia?.("(prefers-reduced-motion: reduce)");
  const key=()=>{try{return isPremium()===true?String(getMemberKey()||""):""}catch{return ""}};
  const canMove=()=>!doc.hidden&&!motion?.matches&&!root.navigator?.connection?.saveData;
- const isRoyce=()=>dialog.open&&dialog.getAttribute("data-assistant")==="royce";
+ const isRoyce=()=>mainHost?!!owner&&visible(mainHost):dialog.open&&dialog.getAttribute("data-assistant")==="royce";
  const visible=el=>el.getClientRects().length>0;
  function valid(g){return active&&!!owner&&generation===g&&key()===owner;}
  function stopRig(){renderId++;const previous=rig;rig=null;rigHost=null;rigPending=false;try{previous?.destroy()}catch{}}
@@ -36,7 +36,7 @@ function mount({dialog,royceButton,isPremium,getMemberKey}){
  }
  function wipe(){
   generation++;stopRig();assetController?.abort();assetController=null;portraitJob=null;modelJob=null;modelData=null;failed3d=false;portraitFailed=false;
-  if(portraitURL){root.URL.revokeObjectURL(portraitURL);portraitURL="";}
+  if(portraitURL){root.URL.revokeObjectURL(portraitURL);portraitURL="";}onPortrait("");
   runtimePromise?.then(m=>m.clearModelCache?.()).catch(()=>{});
   sidebar.replaceChildren();delete sidebar.dataset.royceVisual;
   if(head.classList.contains("diamond-royce-character-icon")){if(dialog.getAttribute("data-assistant")==="royce")head.replaceChildren();head.classList.remove("diamond-royce-character-icon");delete head.dataset.royceVisual;}
@@ -53,7 +53,7 @@ function mount({dialog,royceButton,isPremium,getMemberKey}){
  function portrait(g){
   if(!portraitJob)portraitJob=request(PORTRAIT,"image/png",g).then(bytes=>{
    if(new Uint8Array(bytes).slice(0,8).join(",")!=="137,80,78,71,13,10,26,10")throw Error("Invalid portrait");
-   if(valid(g)){portraitURL=root.URL.createObjectURL(new Blob([bytes],{type:"image/png"}));queue();}
+   if(valid(g)){portraitURL=root.URL.createObjectURL(new Blob([bytes],{type:"image/png"}));onPortrait(portraitURL);queue();}
   }).catch(()=>{if(valid(g)){portraitFailed=true;queue();}});
   return portraitJob;
  }
@@ -102,7 +102,7 @@ function mount({dialog,royceButton,isPremium,getMemberKey}){
   portrait(g);
   const target=want==="panel"?canvas:sidebar;
   if(want==="panel"){
-   head.classList.add("diamond-royce-character-icon");showPortrait(head);showPortrait(sidebar);
+   if(!mainHost){head.classList.add("diamond-royce-character-icon");showPortrait(head);}showPortrait(sidebar);
    status.textContent=rig?"Approved ROYCE · real articulated 3D":failed3d?(portraitURL?"Approved portrait · 3D animation unavailable on this device":"Approved character temporarily unavailable."):!canMove()?(portraitURL?"Approved portrait · motion disabled on this device":portraitFailed?"Approved character temporarily unavailable.":"Loading approved portrait…"):"Loading approved ROYCE character…";
   }else if(head.classList.contains("diamond-royce-character-icon")&&dialog.getAttribute("data-assistant")!=="royce"){
    // Support owns its own icon; never clear or replace it.
