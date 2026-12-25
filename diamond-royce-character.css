@@ -1,0 +1,18 @@
+/* Private approved Royce renderer: no global brand, profile or Support styles. */
+#diamondRoyceLauncher .diamond-royce-character-icon{position:relative;flex:0 0 38px;width:38px;height:38px;display:block;overflow:hidden;border-radius:50%;background:transparent;border:1px solid #d8b77e45}
+#diamondRoyceLauncher{min-height:44px}
+#diamondPersonaIcon.diamond-royce-character-icon{position:relative;overflow:hidden;background:transparent}
+.diamond-royce-character-icon .diamond-royce-approved-portrait{object-fit:cover;object-position:center 27%;width:100%;height:100%;display:block}
+.diamond-royce-character .diamond-royce-approved-portrait{object-fit:contain;object-position:center;width:100%;height:100%;display:block}
+.diamond-royce-neutral{display:grid;place-items:center;width:100%;height:100%;font:600 14px/1 Georgia,serif;color:var(--gold,#d8b77e)}
+.diamond-royce-renderer{position:relative;display:block;width:100%;height:100%}
+.diamond-royce-renderer canvas{position:absolute;inset:0;display:block;width:100%;height:100%;background:transparent}
+.diamond-royce-renderer .diamond-royce-loading-portrait{position:absolute;inset:0}
+.diamond-royce-character{position:relative;box-sizing:border-box;flex:0 0 auto;margin:8px 14px 0;border:1px solid #d8b77e32;border-radius:12px;padding:4px 8px 6px;background:transparent;overflow:hidden;text-align:center}
+.diamond-royce-character[hidden]{display:none!important}
+.diamond-royce-scene{height:clamp(105px,23dvh,185px);position:relative;overflow:hidden;display:block}
+.diamond-royce-character .diamond-royce-character-status{color:var(--muted,#b7aa9b);font-size:10px;line-height:1.2;margin:4px 0 2px}
+.diamond-royce-character .diamond-royce-character-credit{color:var(--muted,#b7aa9b);font-size:8px;line-height:1.25;margin:2px 0 0}
+.diamond-royce-character-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+@media(max-height:600px){.diamond-royce-scene{height:clamp(75px,15dvh,100px)}.diamond-royce-character{margin:4px 8px 0;padding:2px 6px}}
+@media(prefers-reduced-motion:reduce){.diamond-royce-character *,#diamondRoyceLauncher .diamond-royce-character-icon *{animation:none!important;transition:none!important}}
