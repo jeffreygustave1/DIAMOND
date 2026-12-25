@@ -1,5 +1,6 @@
 (function(root){
 "use strict";
+const FOLLOW_UP_MS=7000,RECOGNITION_CYCLE_MS=60000,MAX_RAPID_RESTARTS=4;
 let installPrompt=null;root.addEventListener?.("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event});root.addEventListener?.("appinstalled",()=>{installPrompt=null});
 function installedApp(){return root.navigator?.standalone===true||["standalone","window-controls-overlay"].some(mode=>root.matchMedia?.("(display-mode: "+mode+")").matches)}
 function desktopBrowser(nav=root.navigator||{},match=root.matchMedia?.bind(root)){
@@ -20,8 +21,8 @@ function parseWake(text,armed=false,name='Diamond'){
  if(prefix){const command=value.slice(prefix[0].length).trim();return {wake:true,command};}
  return armed?{wake:false,command:value}:null;
 }
-function mount({button,status,isMember,onSignIn,onCommand=async()=>{throw Error('Voice assistant unavailable.')},getMemberKey=()=>"",hasVerifiedPremium=()=>false,onPicker=()=>{},onPickerVisibility=()=>{},onClosePicker=()=>{},readPreference=async key=>{const digest=await root.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));const scoped="dc-wake-name:"+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");return {value:root.localStorage.getItem(scoped),save:value=>root.localStorage.setItem(scoped,value)}},isInstalled=installedApp,isDesktop=desktopBrowser,install=offerInstall,onFlash=()=>{},clearFlash=()=>{},doc= root.document,Recognition=root.SpeechRecognition||root.webkitSpeechRecognition,synthesis=root.speechSynthesis,Utterance=root.SpeechSynthesisUtterance,confirm=message=>root.confirm(message),schedule=(fn,ms)=>root.setTimeout(fn,ms),cancel=id=>root.clearTimeout(id)}){
- let active=null,turn=null,utterance=null,deadline=null,armed=false,timer=null,alias="Diamond",memberKey="",preference=null,preferenceEpoch=0,selectionVersion=0,premiumVerified=false,hold=null,holdStart=null,suppressClick=false;
+function mount({button,status,isMember,onSignIn,onActiveChange=()=>{},onCommand=async()=>{throw Error('Voice assistant unavailable.')},getMemberKey=()=>"",hasVerifiedPremium=()=>false,onPicker=()=>{},onPickerVisibility=()=>{},onClosePicker=()=>{},readPreference=async key=>{const digest=await root.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));const scoped="dc-wake-name:"+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");return {value:root.localStorage.getItem(scoped),save:value=>root.localStorage.setItem(scoped,value)}},isInstalled=installedApp,isDesktop=desktopBrowser,install=offerInstall,onFlash=()=>{},clearFlash=()=>{},doc= root.document,Recognition=root.SpeechRecognition||root.webkitSpeechRecognition,synthesis=root.speechSynthesis,Utterance=root.SpeechSynthesisUtterance,confirm=message=>root.confirm(message),schedule=(fn,ms)=>root.setTimeout(fn,ms),cancel=id=>root.clearTimeout(id),now=()=>Date.now()}){
+ let enabled=false,active=null,turn=null,utterance=null,deadline=null,retryTimer=null,recognitionTimer=null,rapidRestarts=0,initialPending=false,armed=false,timer=null,alias="Diamond",memberKey="",preference=null,preferenceEpoch=0,selectionVersion=0,premiumVerified=false,hold=null,holdStart=null,suppressClick=false;
  function environmentAllowed(){return isInstalled()||isDesktop()}
  function premiumAvailable(){return environmentAllowed()&&isMember()&&hasVerifiedPremium()===true}
  function premiumNames(){return premiumAvailable()?["ROYES","ROYCE"]:[]}
@@ -29,7 +30,7 @@ function mount({button,status,isMember,onSignIn,onCommand=async()=>{throw Error(
  function currentIdentity(){return isMember()?String(getMemberKey()||""):""}
  function eligible(){return environmentAllowed()&&!!memberKey&&currentIdentity()===memberKey&&!doc.hidden&&!!allowedName(alias,premiumAvailable())}
  function speechAvailable(){return !!synthesis&&typeof synthesis.speak==="function"&&typeof Utterance==="function"}
- function engaged(){return !!(active||turn||utterance)}
+ function engaged(){return enabled}
  function setAlias(value){if(!premiumAvailable()||currentIdentity()!==memberKey)return "Wake-name choices require verified Premium access.";const selected=allowedName(value,premiumAvailable());if(!selected)return "Choose an available wake name.";stop("Wake name set to "+selected+". Tap the diamond to listen.");alias=selected;selectionVersion++;try{preference?.save(alias)}catch{}return ""}
  function openPicker(){if(!environmentAllowed()){note(installInstructions());return}if(!premiumAvailable())return;if(engaged())stop("Listening stopped. Choose a wake name.");onPicker({current:alias,premium:premiumNames(),save:setAlias})}
  function clearHold(){if(hold!==null){cancel(hold);hold=null}holdStart=null}
@@ -39,16 +40,70 @@ function mount({button,status,isMember,onSignIn,onCommand=async()=>{throw Error(
  button.addEventListener("contextmenu",event=>{clearHold();if(!premiumAvailable())return;event.preventDefault();if(!suppressClick){suppressClick=true;openPicker()}});
  function note(text){status.textContent=text}
  function resetArmed(){armed=false;if(timer!==null){cancel(timer);timer=null}}
+ function followUp(){
+   resetArmed();armed=true;note("I’m listening for your next question (7 seconds). Tap to stop.");
+   timer=schedule(()=>{resetArmed();if(enabled&&!turn&&!utterance)note(listeningNote())},FOLLOW_UP_MS);
+ }
+ function clearRecognition(){
+   const old=active;active=null;
+   if(recognitionTimer!==null){cancel(recognitionTimer);recognitionTimer=null}
+   if(old){old.onstart=old.onresult=old.onerror=old.onend=old.onspeechstart=null;try{old.abort()}catch{}}
+ }
+ function clearDeadline(){if(deadline!==null){cancel(deadline);deadline=null}}
  function idle(text="Tap the diamond to listen."){
-   resetArmed();button.setAttribute("aria-pressed","false");button.classList.remove("diamond-wake-active");note(text);
+   onActiveChange(false);resetArmed();button.setAttribute("aria-pressed","false");button.classList.remove("diamond-wake-active");note(text);
  }
  function stop(message="Listening stopped.",keepFlash=false){
-   const old=active;active=null;
-   if(old){try{old.abort()}catch{}}
+   enabled=false;initialPending=false;rapidRestarts=0;clearRecognition();
+   if(retryTimer!==null){cancel(retryTimer);retryTimer=null}
    const pending=turn;turn=null;if(pending)pending.abort();
-   if(utterance){utterance=null;try{synthesis.cancel()}catch{}}
-   if(deadline!==null){cancel(deadline);deadline=null}
-   if(!keepFlash)clearFlash();idle(message);
+   if(utterance){utterance.onend=utterance.onerror=null;utterance=null;try{synthesis.cancel()}catch{}}
+   clearDeadline();if(!keepFlash)clearFlash();idle(message);
+ }
+ function retryRecognition(elapsed){
+   clearRecognition();
+   if(!enabled||!eligible()){stop();return}
+   if(elapsed<2000)rapidRestarts++;else rapidRestarts=0;
+   if(rapidRestarts>MAX_RAPID_RESTARTS){stop("Voice recognition repeatedly stopped. Tap the diamond to try again or type.");return}
+   if(retryTimer!==null)cancel(retryTimer);
+   // Quiet or normal browser endings may re-arm; rapid failures back off and
+   // stop rather than repeatedly prompting or spinning. Never retry permissions.
+   retryTimer=schedule(()=>{retryTimer=null;startRecognition()},Math.min(2000,250*2**rapidRestarts));
+ }
+ function startRecognition(){
+   if(!enabled||!eligible()){stop();return}
+   if(active||turn||utterance||retryTimer!==null)return;
+   let recorder;const began=now();let followUpSpeech=false;
+   try{
+     recorder=new Recognition();active=recorder;recorder.continuous=true;recorder.interimResults=false;recorder.lang=root.navigator?.language||"en-US";
+     const current=()=>active===recorder&&enabled&&eligible();
+     recorder.onstart=()=>{
+       if(active!==recorder)return;if(!current()){stop();return}
+       if(initialPending){initialPending=false;onFlash();followUp()}else if(!armed)note(listeningNote());
+     };
+     recorder.onspeechstart=()=>{if(current())followUpSpeech=armed};
+     recorder.onresult=event=>{
+       if(active!==recorder)return;if(!current()){stop();return}
+       for(let i=event.resultIndex||0;i<event.results.length;i++){
+         const result=event.results[i];if(!result.isFinal)continue;
+         // A follow-up that starts within the seven-second window may finish
+         // after the window; speech starting later requires a fresh wake phrase.
+         const parsed=parseWake(result[0]?.transcript,armed||followUpSpeech,alias);followUpSpeech=false;rapidRestarts=0;
+         if(!parsed)continue;
+         if(parsed.wake)onFlash();
+         if(parsed.command){void runCommand(parsed.command,recorder);return}
+         followUp();
+       }
+     };
+     recorder.onerror=event=>{
+       if(active!==recorder)return;if(!current()){stop();return}
+       if(event.error==="no-speech"){retryRecognition(now()-began);return}
+       stop(["not-allowed","service-not-allowed","audio-capture"].includes(event.error)?"Microphone permission or access was denied. Tap to try again or type.":"Voice listening stopped. Tap to try again or type.");
+     };
+     recorder.onend=()=>{if(active===recorder)retryRecognition(now()-began)};
+     recorder.start();
+     if(active===recorder)recognitionTimer=schedule(()=>{if(active===recorder)retryRecognition(RECOGNITION_CYCLE_MS)},RECOGNITION_CYCLE_MS);
+   }catch{stop("Voice recognition could not start. Type your message.")}
  }
  function sync(){
    const available=environmentAllowed()&&isMember(),eligible=premiumAvailable();onPickerVisibility(eligible);const key=available?currentIdentity():"";
@@ -67,47 +122,37 @@ function mount({button,status,isMember,onSignIn,onCommand=async()=>{throw Error(
    if(!Recognition){note("Voice recognition is unavailable here. Type your message.");return}
    if(!speechAvailable()){note("Spoken answers are unavailable here. Type your message.");return}
    if(!eligible()){note("Sign in with a verified account to use Awakening.");return}
-   if(!confirm("Enable DIAMOND wake listening while this page is open? Your browser’s speech recognition service may process microphone audio. Recognized questions are sent automatically to DIAMOND Chat; spoken replies may be audible to others and processed by your device voice service. Tap the diamond again to stop. No attachments or account actions are submitted.")){note("Listening was not enabled.");return}
-   let recorder;
-   try{
-     recorder=new Recognition();active=recorder;recorder.continuous=true;recorder.interimResults=false;recorder.lang=root.navigator?.language||"en-US";
-     recorder.onstart=()=>{if(active!==recorder)return;if(!environmentAllowed()||!isMember()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumAvailable())){stop();return}onFlash();button.setAttribute("aria-pressed","true");button.classList.add("diamond-wake-active");note("Ask your question, or say “Hey "+alias+"”. Tap to stop.");resetArmed();armed=true;timer=schedule(()=>{resetArmed();if(active===recorder)note(listeningNote())},10000)};
-     recorder.onresult=event=>{
-       if(active!==recorder||!isMember()||!environmentAllowed()||doc.hidden||currentIdentity()!==memberKey||!allowedName(alias,premiumAvailable())){stop();return}
-       for(let i=event.resultIndex;i<event.results.length;i++){
-         const result=event.results[i];if(!result.isFinal)continue;
-         const parsed=parseWake(result[0]?.transcript,armed,alias);if(!parsed)continue;
-         if(parsed.wake)onFlash();
-         if(parsed.command){runCommand(parsed.command,recorder);return}
-         resetArmed();armed=true;note("I’m listening for your command.");
-         timer=schedule(()=>{resetArmed();if(active===recorder)note(listeningNote())},10000);
-       }
-     };
-     recorder.onerror=event=>{if(active!==recorder)return;const error=event.error;stop(error==="not-allowed"||error==="service-not-allowed"?"Microphone permission was denied. Tap to try again or type.":"Voice listening stopped. Tap to try again or type.")};
-     recorder.onend=()=>{if(active===recorder)stop("Listening ended. Tap to listen again.")};
-     button.setAttribute("aria-pressed","true");note("Requesting microphone access… Tap to cancel.");recorder.start();if(active===recorder)deadline=schedule(()=>stop("Listening timed out. Tap to listen again."),60000);
-   }catch{stop("Voice recognition could not start. Type your message.")}
+   if(!confirm("Enable DIAMOND wake listening while this page is open? Your browser’s speech service may process microphone audio. Questions after the wake phrase, or during the seven-second follow-up window, are sent automatically to DIAMOND Chat. Spoken replies may be audible to others and processed by your device voice service. Listening stays on until you tap the diamond again or leave this visible page. No attachments or account actions are submitted.")){note("Listening was not enabled.");return}
+   if(!eligible())return;
+   enabled=true;initialPending=true;rapidRestarts=0;onActiveChange(true);button.setAttribute("aria-pressed","true");button.classList.add("diamond-wake-active");
+   note("Requesting microphone access… Tap to cancel.");startRecognition();
  });
  doc.addEventListener("visibilitychange",()=>{if(doc.hidden){clearHold();onClosePicker();if(engaged())stop("Listening stopped when the page was hidden.");else clearFlash()}});
  root.addEventListener?.("pagehide",()=>{if(engaged())stop()});
  async function runCommand(command,recorder){
-   if(active!==recorder||!eligible())return;
+   if(active!==recorder||!enabled||!eligible())return;
    // Stop capturing before dispatch or synthesis; never listen to our own reply.
-   active=null;try{recorder.abort()}catch{}resetArmed();
-   if(deadline!==null){cancel(deadline);deadline=null}
+   clearRecognition();resetArmed();clearDeadline();
    const controller=new AbortController();turn=controller;
    note("DIAMOND is answering… Tap to stop.");
    deadline=schedule(()=>stop("Voice answer timed out. Try again or type."),45000);
    try{
-     const answer=await onCommand(command.slice(0,4000),{signal:controller.signal,isCurrent:()=>turn===controller&&eligible()&&!controller.signal.aborted});
-     if(turn!==controller||!eligible()||controller.signal.aborted)return;
+     const answer=await onCommand(command.slice(0,4000),{signal:controller.signal,isCurrent:()=>enabled&&turn===controller&&eligible()&&!controller.signal.aborted});
+     if(!enabled||turn!==controller||!eligible()||controller.signal.aborted)return;
      if(typeof answer!=="string"||!answer.trim())throw Error("No answer returned.");
+     clearDeadline();
      const u=new Utterance(answer.slice(0,4000));u.lang=root.navigator?.language||"en-US";utterance=u;
-     u.onend=()=>{if(utterance===u)stop("Ready. Tap the diamond to ask another question.")};
+     u.onend=()=>{
+       if(!enabled||utterance!==u||turn!==controller)return;
+       if(!eligible()){stop();return}
+       utterance=null;turn=null;clearDeadline();followUp();startRecognition();
+     };
      u.onerror=()=>{if(utterance===u)stop("Spoken reply unavailable. Read the answer in chat.")};
      note("DIAMOND is speaking. Tap to stop.");synthesis.speak(u);
+     if(utterance===u)deadline=schedule(()=>stop("Spoken reply timed out. Read the answer in chat."),90000);
    }catch{if(turn===controller)stop("Voice answer unavailable. Try again or type.")}
  }
+
  sync();return {stop,sync,openPicker,get active(){return engaged()}};
 }
 root.DiamondWakeListener={mount,parseWake,validName,allowedName,installedApp,desktopBrowser,installInstructions};
