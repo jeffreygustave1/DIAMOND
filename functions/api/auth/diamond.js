@@ -1,7 +1,9 @@
-import { getSession, createAccountSession, sessionCookie, hashSecret } from "../_auth.js";
+import { getSession, createAccountSession, sessionCookie, expiredSessionCookie, hashSecret } from "../_auth.js";
 import { json, sameOrigin, passwordHash } from "./_shared.js";
 
 const USERINFO_URL = "https://diamondcloud.pages.dev/identity/userinfo";
+const ACCOUNT_VERIFIED = "https://diamondbot.pages.dev/claims/diamond_account_verified";
+const DEVICE_VERIFIED = "https://diamondbot.pages.dev/claims/diamond_device_verified";
 const DIAMOND_ID_CLAIM = "https://diamondbot.pages.dev/claims/diamond_id";
 
 // A provider outage or exhausted database is not an invalid credential.
@@ -35,6 +37,7 @@ export async function onRequestPost({ request, env }) {
       const profileResponse = await fetch(USERINFO_URL, {
         headers: { authorization: `Bearer ${accessToken}` },
         cf: { cacheTtl: 0 },
+        redirect: "manual",
       });
       if (profileResponse.status === 429 || profileResponse.status >= 500) return temporaryIdentityFailure();
       if (!profileResponse.ok) return json({ error: "DIAMOND could not verify this account. Please sign in again." }, 401);
@@ -43,10 +46,24 @@ export async function onRequestPost({ request, env }) {
     } catch {
       return temporaryIdentityFailure();
     }
-    const sub = String(profile.sub || "");
-    const diamondId = String(profile[DIAMOND_ID_CLAIM] || profile.preferred_username || "");
+    const sub = typeof profile.sub === "string" && profile.sub.length <= 256 ? profile.sub : "";
+    const rawId = profile[DIAMOND_ID_CLAIM] || profile.preferred_username;
+    const diamondId = typeof rawId === "string" ? rawId : "";
     if (!sub || !/^[A-Za-z0-9._-]{3,32}$/.test(diamondId)) {
       return json({ error: "This DIAMOND account does not have a valid DIAMOND ID." }, 401);
+    }
+
+    for (const claim of [ACCOUNT_VERIFIED, DEVICE_VERIFIED]) {
+      if (Object.hasOwn(profile, claim) && typeof profile[claim] !== "boolean") return json({error:"DIAMOND verification assertion is invalid."},401);
+    }
+    if (profile[DEVICE_VERIFIED] === true && Object.hasOwn(profile, ACCOUNT_VERIFIED) && profile[ACCOUNT_VERIFIED] !== true) return json({error:"DIAMOND verification assertions conflict."},401);
+    if (profile[ACCOUNT_VERIFIED] !== true) {
+      // Primary DIAMOND profile login remains possible, but do not create/link
+      // a persistent AI account or migrate guest memory from an unverified
+      // or pre-claim issuer token. Clear any previous privileged local session.
+      const previous=await getSession(request,env);
+      if (previous?.user_id) await env.DB.prepare("DELETE FROM guest_sessions WHERE token_hash=?").bind(previous.token_hash).run();
+      return json({ok:true,authenticated:false,provider:"diamond",diamondId,accountVerified:false,deviceVerified:profile[DEVICE_VERIFIED]===true,memory:"temporary"},200,{"set-cookie":expiredSessionCookie()});
     }
 
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS diamond_identity_links (
@@ -97,6 +114,8 @@ export async function onRequestPost({ request, env }) {
     return json({
       ok: true,
       authenticated: true,
+      accountVerified: true,
+      deviceVerified: profile[DEVICE_VERIFIED] === true,
       provider: "diamond",
       diamondId,
       name: String(profile.name || diamondId),
