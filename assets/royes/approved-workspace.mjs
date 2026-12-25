@@ -19,12 +19,11 @@ export function mountApprovedWorkspace({legacy,mainHost,previewHost,center,isPre
   if(next!==owner){owner=next;puppet?.destroy();puppet=null;if(ready)clear();if(next){
    const expected=next;
    center.prepend(stage);stage.className="royes-approved-background";
-   mainHost.insertBefore(section,mainHost.querySelector(".diamond-royce-call"));
    puppet=mountRoyePuppet(stage,{profileHost:profile,assetPath:"/api/royes/model?character=royes&format=seated",
     verifyPremium:async()=>member()===expected&&await verifyPremium(expected)&&member()===expected,
     onReady:url=>{if(member()!==expected)return;old?.destroy();old=null;ready=true;section.hidden=mainHost.hidden;
       const img=doc.createElement("img");img.src=url;img.alt="";previewHost.replaceChildren(img);onPortrait(url);place()},
-    onRelease:()=>{if(ready){clear();}}
+    onRelease:()=>{if(ready){clear();}else stage.remove();}
    });
   }}
   old?.sync();place();
