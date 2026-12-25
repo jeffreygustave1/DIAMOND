@@ -18,12 +18,12 @@ export function equalHex(a,b){
   let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);
   return diff===0;
 }
-export async function rateLimit(request,env,email,scope){
-  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+export async function rateLimit(request,env,email,scope,limit=8,accountOnly=false){
+  const ip=accountOnly?"verified-member":request.headers.get("CF-Connecting-IP")||"unknown";
   const key=await hashSecret(scope+"|"+ip+"|"+email.toLowerCase());
   const now=new Date(),cutoff=new Date(now.getTime()-15*60*1000).toISOString(),stamp=now.toISOString();
   const row=await env.DB.prepare("INSERT INTO auth_attempts (attempt_key,count,window_started_at) VALUES (?,1,?) ON CONFLICT(attempt_key) DO UPDATE SET count=CASE WHEN window_started_at<? THEN 1 ELSE count+1 END, window_started_at=CASE WHEN window_started_at<? THEN excluded.window_started_at ELSE window_started_at END RETURNING count").bind(key,stamp,cutoff,cutoff).first();
-  return (row?.count||0)<=8;
+  return (row?.count||0)<=Math.min(20,Math.max(1,Number.isInteger(limit)?limit:8));
 }
 export async function clearRateLimit(request,env,email,scope){
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";

@@ -58,7 +58,7 @@ function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=(
     const abortRequest=()=>requestController.abort();signal?.addEventListener("abort",abortRequest,{once:true});if(signal?.aborted)abortRequest();
     status.textContent=labels[assistant].title+" is thinking…";render(message);
     try{
-      const response=await root.fetch("/api/assistant-persona",{method:"POST",headers:{"content-type":"application/json"},signal:requestController.signal,body:JSON.stringify({assistant,message,...(assistant==="support"?{history:history.slice(-6)}:{})})});
+      const response=await root.fetch("/api/assistant-persona",{method:"POST",headers:{"content-type":"application/json"},signal:requestController.signal,body:JSON.stringify({assistant,message,...(source==="call"?{delivery:"voice"}:{}),...(assistant==="support"?{history:history.slice(-6)}:{})})});
       const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error||"The assistant is unavailable."),{status:response.status});
       if(requestController.signal.aborted||epoch!==turn||active!==assistant||assistant==="royce"&&!eligible())throw Error("The conversation ended.");
       threads[assistant]=Array.isArray(data.messages)?data.messages:[...history,{role:"user",content:message},{role:"assistant",content:data.answer}];if(source!=="call")input.value="";render();status.textContent="";return data.answer;
