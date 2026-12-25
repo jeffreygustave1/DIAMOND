@@ -296,7 +296,13 @@ export function relevantExcerpt(page,query,max=1800){
  // Small overlapping windows capture relevant facts buried deep in the page
  // instead of only its navigation/introduction. Quotes are still excerpts.
  for(let pos=0;pos<text.length;pos+=650){
-  let value=text.slice(pos,pos+800);if(pos>0)value=value.replace(/^\S*\s+/,"");if(pos+800<text.length)value=value.replace(/\s+\S*$/,"");
+  const end=Math.min(text.length,pos+800);
+  // A high-scoring term at the edge must not discard the finding that
+  // follows it. Extend the window to the nearest sentence punctuation or
+  // word boundary, with a small fixed extra allowance.
+  let right=end;
+  if(end<text.length){const suffix=text.slice(end,end+160);const boundary=suffix.search(/[.!?](?:\s|$)/);const wordEnd=suffix.lastIndexOf(" ");right=end+(boundary>=0?boundary+1:wordEnd>0?wordEnd:0);}
+  let value=text.slice(pos,right);if(pos>0&&text[pos-1]!==" ")value=value.replace(/^\S*\s+/,"");if(right<text.length&&!/[.!?\s]$/.test(value))value=value.replace(/\s+\S*$/,"");
   chunks.push({pos,value,score:matchingWords(value,words)});
  }
  const picked=[];for(const x of chunks.sort((a,b)=>b.score-a.score||a.pos-b.pos)){
