@@ -165,7 +165,7 @@ function extractPage(html) {
     description: clean(description).slice(0, 500),
     publishedAt: publishedAt || parsePublishedDate(jsonDate) || parsePublishedDate(timeDate),
     updatedAt: updatedAt || parsePublishedDate(jsonUpdated),
-    text: clean(body).slice(0, 10000)
+    text: clean(body).slice(0, 28000)
   };
 }
 
@@ -188,6 +188,12 @@ async function retrievePage(source) {
     }
     const page = extractPage(await readLimited(response, 180000));
     if (!page.text && !page.description) return { ...source, retrieval: "empty", pageText: "" };
+    // A successful HTTP response is not proof of readable evidence. Separate
+    // empty metadata and common access/challenge interstitials from actual text.
+    const blockTitle=/^(?:attention required|just a moment|access denied|forbidden|verify (?:that )?you are human|checking your browser|sign in to continue|captcha)(?:[\s.!:|–—-]|$)/i.test(page.pageTitle);
+    const blockBody=page.text.length<1400&&/\b(?:verify (?:that )?you are human|checking your browser before accessing|enable javascript and cookies to continue|complete the security check|access to this page has been denied|please sign in to continue)\b/i.test(page.text);
+    if(blockTitle||blockBody)return {...source,retrieval:"access-blocked",pageText:""};
+    if(!page.text)return {...source,retrieval:"page-metadata-only",pageText:"",pageTitle:page.pageTitle||source.title,pageDescription:page.description,publishedAt:page.publishedAt||source.publishedAt||null,updatedAt:page.updatedAt||null};
     return {
       ...source,
       retrieval: "full-page-excerpt",
@@ -205,7 +211,9 @@ async function retrievePage(source) {
 
 const MAX_RESEARCH_QUERY=12000,MAX_ANGLE=320,MAX_PROMPT=30000;
 const STOP=new Set("a an and are as at be by can could did do does for from how i in is it me of on or please should that the their this to was were what when where which who why will with would you your latest current recent".split(" "));
-function terms(value){return [...new Set(String(value).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}-]{1,}/gu)||[])].filter(v=>!STOP.has(v)).slice(0,80)}
+function tokenSet(value){return new Set(String(value||"").normalize("NFKC").toLocaleLowerCase("en-US").match(/[\p{L}\p{N}]{2,}/gu)||[]);}
+function terms(value){const tokens=[...tokenSet(value)].filter(v=>!STOP.has(v));return tokens.length<=80?tokens:[...tokens.slice(0,60),...tokens.slice(-20)];}
+function matchingWords(value,words){const set=tokenSet(value);return words.filter(w=>set.has(w)).length;}
 function boundedAngle(value){const text=String(value).replace(/\s+/g," ").trim();if(text.length<=MAX_ANGLE)return text;const clipped=text.slice(0,MAX_ANGLE);return clipped.slice(0,Math.max(clipped.lastIndexOf(" "),MAX_ANGLE-35)).trim()}
 export function researchAngles(query){
  const fresh=/\b(latest|recent|today|yesterday|this week|this month|current|newest|breaking|202[5-9]|2030)\b/i.test(query);
@@ -214,7 +222,11 @@ export function researchAngles(query){
  // useful search angles. Preserve original wording in the final prompt.
  const segments=query.split(/\s*(?:[;\n]+|\?\s+|\b(?:versus|vs\.?|compared (?:to|with))\b|\band\s+(?=(?:how|what|why|when|where|which|does|can|compare|explain)\b))\s*/i).map(boundedAngle).filter(x=>x.length>=5);
  const tail=query.length>MAX_ANGLE?boundedAngle(query.slice(-MAX_ANGLE).replace(/^\S*\s+/,"")):"";
- const unique=[...new Set(segments.filter(x=>x!==primary))];
+ const topic=segments[0]||primary;
+ // Anaphoric follow-up angles need a subject to remain useful outside the
+ // conversation. Independent questions keep their own original wording.
+ const anchored=segments.filter(x=>x!==primary).map((part,index)=>index>0&&/\b(?:it|its|they|them|their|this|that|these|those)\b/i.test(part)?boundedAngle(topic.slice(0,120)+" — "+part):part);
+ const unique=[...new Set(anchored)];
  const subquestions=unique.length>2?[unique[0],unique.at(-1)]:unique;
  if(tail&&tail!==primary&&!subquestions.includes(tail)){if(subquestions.length>=2)subquestions[1]=tail;else subquestions.push(tail)}
  const angles=[primary,...subquestions.slice(0,2),boundedAngle(primary+" official sources"),boundedAngle(primary+" research and analysis")];
@@ -223,33 +235,60 @@ export function researchAngles(query){
 }
 const publisherOf=source=>new URL(source.url).hostname.replace(/^www\./,"");
 function relevance(source,query){
- const title=String(source.title||"").toLowerCase(),snippet=String(source.snippet||"").toLowerCase();
- return terms(query).reduce((n,t)=>n+(title.includes(t)?3:0)+(snippet.includes(t)?1:0),0);
+ const words=terms(query);
+ return matchingWords(source.title,words)*3+matchingWords(source.snippet,words);
 }
-export function variedSources(responses,query){
- const seen=new Set(),all=[],counts=new Map();
- for(let index=0;index<Math.max(0,...responses.map(items=>items.length));index++)for(const items of responses){
-  const result=items[index];if(!result)continue;
-  const url=new URL(result.url);url.hash="";for(const key of [...url.searchParams.keys()])if(/^(?:utm_|fbclid$|gclid$)/i.test(key))url.searchParams.delete(key);
-  const key=url.href.replace(/\/$/,"");if(seen.has(key))continue;seen.add(key);all.push(result);
+function freshQuery(query){return /\b(latest|recent|today|yesterday|this week|this month|current|newest|breaking|202[5-9]|2030)\b/i.test(query);}
+function rankSources(sources,query){
+ const fresh=freshQuery(query);
+ return sources.map((source,index)=>({
+  source,index,score:relevance(source,query),
+  // Query overlap is primary. An independent search angle break ties only
+  // when it retains a word from the actual original question.
+  angle:relevance(source,source.searchQuery||""),
+  date:Date.parse(source.publishedAt||"")||0
+ })).sort((a,b)=>b.score-a.score||(a.score&&b.score?b.angle-a.angle:0)||(fresh?b.date-a.date:0)||a.index-b.index);
+}
+function diversify(ranked,limit,perPublisher){
+ const selected=[],counts=new Map(),angles=new Set();
+ const take=(x,cap)=>{
+  if(selected.includes(x.source))return false;
+  const host=publisherOf(x.source),count=counts.get(host)||0;
+  if(count>=cap)return false;
+  counts.set(host,count+1);selected.push(x.source);return true;
+ };
+ // Make room for useful independent answers to compound subquestions. Zero
+ // overlap hits are not promoted just because they represent another angle.
+ for(const x of ranked){
+  const key=x.source.searchQuery||"";
+  if(!key||!x.score||angles.has(key)||angles.size>=4)continue;
+  if(take(x,1))angles.add(key);
+  if(selected.length>=limit)return selected;
  }
- // First publisher gets a place before a second/third result from any publisher.
- // Preserve provider/angle interleaving and source numbers in the returned list.
- const selected=[];
- for(const limit of [1,2,3])for(const source of all){
-  if(selected.includes(source))continue;
-  const host=publisherOf(source),count=counts.get(host)||0;if(count>=limit)continue;
-  counts.set(host,count+1);selected.push(source);if(selected.length>=18)return selected;
+ for(let cap=1;cap<=perPublisher;cap++)for(const x of ranked){
+  take(x,cap);if(selected.length>=limit)return selected;
  }
  return selected;
 }
+export function variedSources(responses,query){
+ const seen=new Set(),all=[];
+ // Merge in provider/angle interleaving order; canonicalize tracking and
+ // query order so the same destination cannot crowd out independent sources.
+ for(let index=0;index<Math.max(0,...responses.map(items=>items.length));index++)for(const items of responses){
+  const result=items[index],url=safePublicUrl(result?.url);if(!result||!url)continue;
+  url.hash="";for(const key of [...url.searchParams.keys()])if(/^(?:utm_|fbclid$|gclid$)/i.test(key))url.searchParams.delete(key);
+  url.searchParams.sort();const key=url.href.replace(/\/$/,"");
+  if(seen.has(key))continue;seen.add(key);all.push(result);
+ }
+ const ranked=rankSources(all,query),relevant=ranked.filter(x=>x.score>0);
+ // Lexical gating only when enough topical evidence exists. For synonyms,
+ // translated queries or sparse search results, retain useful diverse fallbacks.
+ const candidates=relevant.length>=6?relevant:ranked;
+ return diversify(candidates,18,3);
+}
 export function selectRetrieval(sources,query){
- const fresh=/\b(latest|recent|today|yesterday|this week|this month|current|newest|breaking|202[5-9]|2030)\b/i.test(query);
- const ranked=sources.map((source,index)=>({source,index,score:relevance(source,query),date:Date.parse(source.publishedAt||"")||0})).sort((a,b)=>b.score-a.score||(fresh?b.date-a.date:0)||a.index-b.index);
- const chosen=[],publishers=new Set();
- for(const x of ranked){const host=publisherOf(x.source);if(publishers.has(host))continue;publishers.add(host);chosen.push(x.source);if(chosen.length===6)return chosen}
- for(const x of ranked){if(!chosen.includes(x.source))chosen.push(x.source);if(chosen.length===6)break}
- return chosen;
+ const ranked=rankSources(sources,query);
+ return diversify(ranked,6,6);
 }
 export function relevantExcerpt(page,query,max=1800){
  const text=String(page||"").trim();if(text.length<=max)return text;
@@ -257,8 +296,14 @@ export function relevantExcerpt(page,query,max=1800){
  // Small overlapping windows capture relevant facts buried deep in the page
  // instead of only its navigation/introduction. Quotes are still excerpts.
  for(let pos=0;pos<text.length;pos+=650){
-  let value=text.slice(pos,pos+800);if(pos>0)value=value.replace(/^\S*\s+/,"");if(pos+800<text.length)value=value.replace(/\s+\S*$/,"");
-  const lower=value.toLowerCase();chunks.push({pos,value,score:words.reduce((n,w)=>n+(lower.includes(w)?1:0),0)});
+  const end=Math.min(text.length,pos+800);
+  // A high-scoring term at the edge must not discard the finding that
+  // follows it. Extend the window to the nearest sentence punctuation or
+  // word boundary, with a small fixed extra allowance.
+  let right=end;
+  if(end<text.length){const suffix=text.slice(end,end+160);const boundary=suffix.search(/[.!?](?:\s|$)/);const wordEnd=suffix.lastIndexOf(" ");right=end+(boundary>=0?boundary+1:wordEnd>0?wordEnd:0);}
+  let value=text.slice(pos,right);if(pos>0&&text[pos-1]!==" ")value=value.replace(/^\S*\s+/,"");if(right<text.length&&!/[.!?\s]$/.test(value))value=value.replace(/\s+\S*$/,"");
+  chunks.push({pos,value,score:matchingWords(value,words)});
  }
  const picked=[];for(const x of chunks.sort((a,b)=>b.score-a.score||a.pos-b.pos)){
   if(picked.some(y=>Math.abs(y.pos-x.pos)<800))continue;
@@ -284,17 +329,22 @@ export function packResearchEvidence(sources,query,budget=25000){
    source.publishedAt?"Published: "+source.publishedAt:"Publication date: not verified",
    source.updatedAt?"Updated: "+source.updatedAt:""
   ].filter(Boolean).join("\n");
-  const label=source.pageText?"Retrieved page text: ":"Search-result summary: ";
+  const label=source.pageText?"Retrieved page text: ":source.retrieval==="page-metadata-only"?"Page metadata (not page text): ":"Search-result summary: ";
   const remain=Math.max(0,per-head.length-label.length-4);
-  const detail=source.pageText?relevantExcerpt(source.pageText,query,remain):String(source.snippet||"").slice(0,remain);
+  const detail=source.pageText?relevantExcerpt(source.pageText,query,remain):String(source.retrieval==="page-metadata-only"?source.pageDescription||source.snippet||"":source.snippet||"").slice(0,remain);
   return head+"\n"+label+detail;
  }).join("\n\n");
 }
 export function validateResearchCitations(answer,sourceCount){
  let invalid=0,valid=0;
- const text=String(answer).replace(/\[(\d{1,4})\]/g,(match,n)=>{
-  if(Number(n)>0&&Number(n)<=sourceCount){valid++;return match}
-  invalid++;return "[unverified citation]";
+ const verify=n=>{if(Number(n)>0&&Number(n)<=sourceCount){valid++;return "["+Number(n)+"]";}invalid++;return "[unverified citation]";};
+ // Models sometimes combine references in [1, 2] or use a short [1–3]
+ // range despite requesting individual markers. Check every numeric source
+ // rather than silently allowing invented references in compound citations.
+ const text=String(answer).replace(/\[(\d{1,4}(?:\s*[,;]\s*\d{1,4}){0,15}|\d{1,4}\s*[-–]\s*\d{1,4})\]/g,(match,group)=>{
+  const range=group.match(/^(\d{1,4})\s*[-–]\s*(\d{1,4})$/);
+  if(range){const first=Number(range[1]),last=Number(range[2]);if(last<first||last-first>20){invalid++;return "[unverified citation]";}return Array.from({length:last-first+1},(_,i)=>verify(first+i)).join(" ");}
+  return group.split(/[,;]/).map(n=>verify(n.trim())).join(" ");
  });
  return {answer:text,invalid,valid};
 }
@@ -359,8 +409,9 @@ export async function onRequestPost({ request, env }) {
     const answer=checked.answer;
     if (!answer) return json({ error: "The shared DIAMOND engine returned an empty research answer." }, 502);
     const retrievedPageCount = enriched.filter(source => source.retrieval === "full-page-excerpt").length;
+    const evidenceNote=retrievedPageCount<3?"\n\nEvidence limitation: only "+retrievedPageCount+" readable webpage excerpt(s) were retrieved; remaining sources are search summaries or metadata.":"";
     return json({
-      answer:answer+(checked.invalid?"\n\nNote: "+checked.invalid+" cited source number(s) were not in the retrieved evidence.":""),
+      answer:answer+(checked.invalid?"\n\nNote: "+checked.invalid+" cited source number(s) were not in the retrieved evidence.":"")+evidenceNote,
       citationAudit:{validReferences:checked.valid,invalidReferences:checked.invalid,semanticSupportVerified:false},
       sources: enriched.map(({ url, title, snippet, searchQuery, provider, retrieval, pageTitle, publishedAt, updatedAt }) =>
         ({ url, title, snippet, searchQuery, provider, retrieval, pageTitle, publishedAt: publishedAt || null, updatedAt: updatedAt || null })),
