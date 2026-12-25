@@ -185,6 +185,13 @@ export async function onRequestPost({request,env,data}) {
       answer=String(sharedData?.answer||"").trim();
     }
     if(!answer)return json({error:"The AI model returned an empty answer."},502);
+    if(premiumCharacter){
+      // A long inference may outlast a session or grant. Recheck before returning a private reply.
+      let stillPremium=false;
+      try{const current=await getSession(request,env,{strict:true});if(current?.user_id===session.user_id){const grant=await env.DB.prepare("SELECT 1 AS premium FROM diamond_identity_links l JOIN diamond_owner_premium_grants g ON g.sub=l.sub WHERE l.user_id=?").bind(current.user_id).first();stillPremium=grant?.premium===1;}}catch{}
+      if(!stillPremium)return json({error:"Premium access is no longer verified.",code:"PREMIUM_UNVERIFIED"},403);
+    }
+
 
     if(canPersist){
       try{
