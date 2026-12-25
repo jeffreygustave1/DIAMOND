@@ -12,6 +12,8 @@ const source = await readFile(new URL("./worker.js", import.meta.url));
 const form = new FormData();
 form.append("metadata", new Blob([JSON.stringify({ main_module: "worker.js" })], { type: "application/json" }));
 form.append("worker.js", new Blob([source], { type: "application/javascript+module" }), "worker.js");
+const contextSource=await readFile(new URL("./context.js", import.meta.url));
+form.append("context.js",new Blob([contextSource],{type:"application/javascript+module"}),"context.js");
 
 const apiBase = (process.env.CLOUDFLARE_API_BASE_URL || "https://api.cloudflare.com/client/v4").replace(/\/$/, "");
 const response = await fetch(

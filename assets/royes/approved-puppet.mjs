@@ -128,15 +128,16 @@ function setup(canvas,image){
  return {render(p,f,b,g){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform4fv(pose,p);gl.uniform4fv(bodyPose,b);gl.uniform3fv(facial,f);gl.uniform4fv(gesture,g);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);},dispose(){gl.deleteTexture(tex);gl.deleteBuffer(buf);gl.deleteProgram(program);gl.getExtension("WEBGL_lose_context")?.loseContext();}};
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/private/royes.png",audio,getMotionState=()=>"idle",onReady=()=>{},onRelease=()=>{}}){
+export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/private/royes.png",audio,getMotionState=()=>"idle",getTextActivity=()=>null,onReady=()=>{},onRelease=()=>{}}){
  if(typeof verifyPremium!=="function"||!host||!profileHost)throw Error("Verified host required");
  let speechActive=false,externalAudio=null,externalSource=null,externalAnalyser=null,externalSamples=null;
+ let textReact=0;
  let motionTime=0,lastMotionFrame=null,react=0,attend=0,ponder=0;
  let generation=0,authorized=false,controller=null,objectURL="",cropURL="",canvas=null,renderer=null,raf=0,visible=true,checking=false,frameCount=0,audioCtx=null,analyser=null,samples=null,source=null,lastFrame=0,smoothed=0,snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:0};
  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
  const still=()=>authorized&&!document.hidden&&visible;
  function release(){
-  speechActive=false;setSpeechAudio(null);react=attend=ponder=0;motionTime=0;lastMotionFrame=null;generation++;controller?.abort();controller=null;authorized=false;cancelAnimationFrame(raf);raf=0;renderer?.dispose();renderer=null;host.replaceChildren();profileHost.replaceChildren();canvas=null;audio?.pause();if(cropURL)URL.revokeObjectURL(cropURL);cropURL="";onRelease();if(objectURL)URL.revokeObjectURL(objectURL);objectURL="";snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:frameCount};
+  speechActive=false;setSpeechAudio(null);react=attend=ponder=textReact=0;motionTime=0;lastMotionFrame=null;generation++;controller?.abort();controller=null;authorized=false;cancelAnimationFrame(raf);raf=0;renderer?.dispose();renderer=null;host.replaceChildren();profileHost.replaceChildren();canvas=null;audio?.pause();if(cropURL)URL.revokeObjectURL(cropURL);cropURL="";onRelease();if(objectURL)URL.revokeObjectURL(objectURL);objectURL="";snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:frameCount};
  }
  function draw(t,staticPose=false){
   if(!renderer||!authorized)return;
@@ -144,7 +145,7 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
   lastMotionFrame=t;
   if(!staticPose)motionTime+=dt;
   const seconds=motionTime;
-  let breath=0,yaw=0,head=0,blink=0,gaze=0,gazeY=0,energy=0,lean=0,shoulders=0,hands=0,legs=0,nod=0,arm=0,ankle=0,calf=0;
+  let breath=0,yaw=0,head=0,blink=0,gaze=0,gazeY=0,energy=0,lean=0,shoulders=0,hands=0,legs=0,nod=0,arm=0,ankle=0,calf=0,visualSpeech=0,textPhase="idle";
   if(!staticPose){
    // Independent nonperiodic eased keyframes with a rest interval at each
    // end. No metronomic head/leg wobble. Motion is continuous across layouts.
@@ -152,7 +153,8 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
    const drift=(rate,seed)=>{const x=seconds*rate+seed,n=Math.floor(x),u=clamp((x-n-.16)/.67,0,1);
     const val=i=>Math.sin(i*2.173+seed*8.317)*.72+Math.sin(i*4.37+seed*2.4)*.28;return val(n)+(val(n+1)-val(n))*ease(u)};
    const approach=(v,target,rate)=>v+(target-v)*(1-Math.exp(-dt*rate));
-   const phase=getMotionState();
+   const text=getTextActivity();textPhase=text?.phase||"idle";
+   const phase=text?.phase||getMotionState();
    attend=approach(attend,phase==="listening"?1:0,3.1);
    ponder=approach(ponder,phase==="waiting"||phase==="thinking"?1:0,2.4);
    lean=drift(.28,2.8)*.92+attend*.15;
@@ -174,14 +176,19 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
     // not a waveform measurement or phoneme synchronization.
     smoothed=0;energy=.19+.27*Math.abs(Math.sin(seconds*8.7)*Math.sin(seconds*3.1));
    }else smoothed=0;
-   // Speech gestures respond to actual output, not input recording, typing,
-   // or pending requests. The torso reacts more slowly than the lips.
+   // Audio-driven speech has precedence. A verified, rendered text reply
+   // has a short SILENT expression envelope (not audio or phoneme sync).
+   // Awaiting a reply changes attentive posture only, never the mouth.
+   if(textPhase==="text-reply"&&!speechActive&&!externalAudio&&!energy)visualSpeech=clamp(Number(text?.mouth)||0,0,.86);
+   textReact=textPhase==="text-reply"?approach(textReact,visualSpeech,visualSpeech>textReact?5:3.5):0;
+   // Audio gestures respond to actual playback; text gestures are separate.
+   // The torso reacts more slowly than the lips.
    react=approach(react,energy,energy>react?4.2:2.4);
    const phrasing=.6+.4*drift(1.13,3.8);
-   nod+=react*phrasing*.75;arm+=react*phrasing*.78;
-   shoulders+=react*.23*drift(.85,7.2);lean+=react*.22;ankle+=react*.24*drift(.54,4.1);
-  }else {smoothed=0;react=attend=ponder=0;}
-  renderer.render([yaw,head,breath,blink],[gaze,gazeY,energy],[lean,shoulders,hands,legs],[nod,arm,ankle,calf]);frameCount++;snapshot={authorized,head,blink,mouth:energy,breath,gaze,lean,shoulders,hands,legs,nod,arm,ankle,calf,react,attend,ponder,frames:frameCount};
+   nod+=react*phrasing*.75+textReact*.76;arm+=react*phrasing*.78+textReact*.75;
+   shoulders+=react*.23*drift(.85,7.2)+textReact*.37;lean+=react*.22+textReact*.32;hands+=textReact*.28;legs+=textReact*.21;ankle+=react*.24*drift(.54,4.1)+textReact*.32;
+  }else {smoothed=0;react=attend=ponder=textReact=0;}
+  renderer.render([yaw,head,breath,blink],[gaze,gazeY,Math.max(energy,visualSpeech)],[lean,shoulders,hands,legs],[nod,arm,ankle,calf]);frameCount++;snapshot={authorized,head,blink,mouth:Math.max(energy,visualSpeech),audioMouth:energy,visualSpeech,textPhase,textReact,breath,gaze,lean,shoulders,hands,legs,nod,arm,ankle,calf,react,attend,ponder,frames:frameCount};
  }
  function tick(t){raf=0;if(!still())return;if(reduced.matches){draw(t,true);return;}if(t-lastFrame>=1000/30-1){lastFrame=t;draw(t);}raf=requestAnimationFrame(tick);}
  function wake(){if(raf||!still()||!renderer)return;lastMotionFrame=null;raf=requestAnimationFrame(tick);}
@@ -210,6 +217,7 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
    await audio.play();return true;
   }catch{return false;}
  }
+ function clearTextReaction(){textReact=0;}
  function setSpeechActive(value){speechActive=value===true&&authorized;if(!speechActive){smoothed=0;react=0;}wake()}
  function setSpeechAudio(element){
   if(element===externalAudio)return;
@@ -233,5 +241,5 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
  document.addEventListener("visibilitychange",visibility);reduced.addEventListener("change",motion);
  const timer=setInterval(()=>{if(!document.hidden)void sync();},60000);
  function destroy(){clearInterval(timer);observer.disconnect();document.removeEventListener("visibilitychange",visibility);reduced.removeEventListener("change",motion);release();audioCtx?.close();}
- void sync();return Object.freeze({sync,playSample,pause,setSpeechActive,setSpeechAudio,destroy,snapshot:()=>({...snapshot})});
+ void sync();return Object.freeze({sync,playSample,pause,setSpeechActive,setSpeechAudio,clearTextReaction,destroy,snapshot:()=>({...snapshot})});
 }
