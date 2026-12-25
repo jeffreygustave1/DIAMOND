@@ -335,17 +335,29 @@ export function packResearchEvidence(sources,query,budget=25000){
   return head+"\n"+label+detail;
  }).join("\n\n");
 }
+// Code blocks are rendered as code, not live source links or citations.
+// Preserve their literal strings and numeric arrays; audit prose only.
+function mapResearchProse(answer,transform){
+ const lines=String(answer).split(/(?<=\n)/),out=[];let fence="",prose="";
+ const flush=()=>{if(prose){out.push(transform(prose));prose="";}};
+ for(const line of lines){
+  const marker=line.match(/^\s{0,3}(\x60{3,}|~{3,})/);
+  if(marker){flush();const mark=marker[1];if(!fence)fence=mark;else if(mark[0]===fence[0]&&mark.length>=fence.length)fence="";out.push(line);}
+  else if(fence)out.push(line);else prose+=line;
+ }
+ flush();return out.join("");
+}
 export function validateResearchCitations(answer,sourceCount){
  let invalid=0,valid=0;
  const verify=n=>{if(Number(n)>0&&Number(n)<=sourceCount){valid++;return "["+Number(n)+"]";}invalid++;return "[unverified citation]";};
  // Models sometimes combine references in [1, 2] or use a short [1–3]
  // range despite requesting individual markers. Check every numeric source
  // rather than silently allowing invented references in compound citations.
- const text=String(answer).replace(/\[(\d{1,4}(?:\s*[,;]\s*\d{1,4}){0,15}|\d{1,4}\s*[-–]\s*\d{1,4})\]/g,(match,group)=>{
+ const text=mapResearchProse(answer,prose=>prose.replace(/\[(\d{1,4}(?:\s*[,;]\s*\d{1,4}){0,15}|\d{1,4}\s*[-–]\s*\d{1,4})\]/g,(match,group)=>{
   const range=group.match(/^(\d{1,4})\s*[-–]\s*(\d{1,4})$/);
   if(range){const first=Number(range[1]),last=Number(range[2]);if(last<first||last-first>20){invalid++;return "[unverified citation]";}return Array.from({length:last-first+1},(_,i)=>verify(first+i)).join(" ");}
   return group.split(/[,;]/).map(n=>verify(n.trim())).join(" ");
- });
+ }));
  return {answer:text,invalid,valid};
 }
 
@@ -358,20 +370,20 @@ export function validateResearchLinks(answer,sources){
  for(const [index,source] of sources.entries()){const key=canonical(source.url);if(key&&!known.has(key))known.set(key,index+1);}
  let validLinks=0,invalidLinks=0;
  const resolve=raw=>known.get(canonical(raw))||0;
- let text=String(answer).replace(/\[([^\]\r\n]{1,240})\]\(\s*<?((?:https?:\/\/)[^\s<>\r\n]{1,1800}?)>?\s*\)/gi,(match,label,raw)=>{
+ let text=mapResearchProse(answer,prose=>prose.replace(/\[([^\]\r\n]{1,240})\]\(\s*<?((?:https?:\/\/)[^\s<>\r\n]{1,1800}?)>?\s*\)/gi,(match,label,raw)=>{
   const n=resolve(raw);
   const isNumeric=/^\d{1,4}$/.test(label.trim());
   if(!n||(isNumeric&&Number(label)!==n)){invalidLinks++;return isNumeric?"[unverified citation]":label+" [unverified link]";}
   validLinks++;return isNumeric?"["+n+"]":label+" ["+n+"]";
- });
+ }));
  // Also catch bare URLs (and remaining URLs in unusual Markdown notation).
  // Peel only trailing prose punctuation, matching the shared safe renderer.
- text=text.replace(/https?:\/\/[^\s<>"'\x60\[\]]+/gi,raw=>{
+ text=mapResearchProse(text,prose=>prose.replace(/https?:\/\/[^\s<>"'\x60\[\]]+/gi,raw=>{
   const trimmed=raw.replace(/[.,!?;)]+$/,""),suffix=raw.slice(trimmed.length);
   const n=resolve(trimmed);
   if(!n){invalidLinks++;return "[unverified link]"+suffix;}
   validLinks++;return "["+n+"]"+suffix;
- });
+ }));
  return {answer:text,validLinks,invalidLinks};
 }
 
