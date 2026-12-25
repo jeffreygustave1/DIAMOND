@@ -1,4 +1,6 @@
-const ENGINE_VERSION = "2026.12.25.1";
+import {MAX_HISTORY_ITEMS,MAX_HISTORY_CANDIDATES,MAX_HISTORY_CHARS,selectConversationHistory,codingIntent,concreteCodingIntent} from "./context.js";
+export {clipHistoryTurn,codingIntent} from "./context.js";
+const ENGINE_VERSION = "2026.12.25.2";
 // Reviewed public creator metadata discovery. No model, D1, arbitrary network
 // destination, audio, video, thumbnails, playback, private data or user identity.
 const CREATOR_CHANNEL = "UCrCM7u5xb9yHw94MzfqzjKg";
@@ -133,8 +135,6 @@ const MODE_CATALOG = Object.freeze([
 const MODE_POLICY = Object.freeze({ revision: 1, premiumEnabled: false, entitlementAuthority: "authenticated-server-only" });
 
 const MAX_MESSAGE = 32000;
-const MAX_HISTORY_ITEMS = 8;
-const MAX_HISTORY_CHARS = 24000;
 const MAX_IMAGES = 4;
 const MAX_IMAGE_CHARS = 14000000;
 const TEXT_MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -142,15 +142,6 @@ const FAST_TEXT_MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
 const VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 
 const clean = value => typeof value === "string" ? value.trim() : "";
-// Preserve the final instructions/corrections in a long prior turn while
-// clearly identifying omitted middle content. Never imply we saw all of it.
-export function clipHistoryTurn(value,limit=6000){
- limit=Math.max(0,Math.floor(Number(limit)||0));const content=clean(value);if(!limit)return "";if(content.length<=limit)return content;
- const marker="\n\n[Middle of earlier message omitted to fit conversation context.]\n\n";
- const available=limit-marker.length;if(available<=0)return content.slice(-Math.max(0,limit));
- const head=Math.floor(available*.6),tail=available-head;
- return content.slice(0,head)+marker+content.slice(-tail);
-}
 const imagePattern = /^data:image\/(?:jpeg|png|webp);base64,/i;
 
 // Extract only visible assistant content from supported provider response envelopes.
@@ -287,33 +278,6 @@ function shortSocialAnswer(value,message){
 }
 // Coding is a concrete deliverable route, not another model or external tool.
 // Use recent USER turns only to recover execution context for real follow-ups.
-export function codingIntent(message,history=[]){
- const current=clean(message),prior=[...history].reverse().filter(x=>x.role==="user").slice(0,4).map(x=>x.content);
- const roblox=/\b(?:roblox|luau|suncoast county rp|roblox studio|serverScriptService|starterPlayerScripts)\b/i;
- const codeRequest=/\b(?:code|coding|script|localscript|modulescript|command bar|function|debug|bug|syntax|implementation|program|full replacement|paste[- ]ready|paste into|run this)\b/i;
- const failure=/\b(?:doesn['’]?t work|didn['’]?t work|not working|nothing (?:happened|appeared|showed)|no (?:house|result|output)|full replacement|complete replacement|fix it|try again)\b/i;
- const generate=/\b(?:write|generate|build|make|create|fix|replace|implement|debug|complete|give me|produce)\b/i;
- const lang=/\b(?:python|javascript|typescript|java|rust|golang|c\+\+|html|css|powershell|bash|sql|lua|luau|react|node\.js)\b/i;
- const currentRoblox=roblox.test(current),priorRoblox=prior.find(x=>roblox.test(x)||(/\bcommand bar\b/i.test(x)&&codeRequest.test(x)));
- const inherited=!!priorRoblox&&(failure.test(current)||codeRequest.test(current));
- const isRoblox=(currentRoblox||inherited)&&(codeRequest.test(current)||generate.test(current)||failure.test(current));
- const general=!isRoblox&&(codeRequest.test(current)&&(generate.test(current)||lang.test(current)||/\b(?:error|not working)\b/i.test(current))||generate.test(current)&&lang.test(current));
- if(!isRoblox&&!general)return null;
- const choose=value=>{
-  // Explicit conversion/placement target takes priority over source type.
-  if(/\b(?:convert|move|put|place|use|create|write)\b[^.\n]{0,60}\b(?:LocalScript|StarterPlayerScripts|StarterGui)\b/i.test(value))return "client";
-  if(/\b(?:convert|move|put|place|use|create|write)\b[^.\n]{0,60}\bModuleScript\b/i.test(value))return "module";
-  if(/\b(?:convert|move|put|place|use|create|write)\b[^.\n]{0,60}\b(?:ServerScriptService|server script)\b/i.test(value))return "server";
-  if(/\bcommand\s*bar\b/i.test(value))return "command-bar";
-  if(/\b(?:LocalScript|StarterPlayerScripts|StarterGui)\b/i.test(value))return "client";
-  if(/\bModuleScript\b/i.test(value))return "module";
-  if(/\b(?:ServerScriptService|server script)\b/i.test(value))return "server";
-  return "";
- };
- const placement=isRoblox?(choose(current)||prior.map(choose).find(Boolean)||"unspecified"):"general";
- const full=/\b(?:complete|full|entire|replacement|paste[- ]ready|all (?:of )?the code|single script|everything)\b/i.test(current)||failure.test(current);
- return {kind:isRoblox?"roblox":"general",placement,full};
-}
 function codingGuidance(intent){
  if(!intent)return "";
  const common="CODING DELIVERABLE: Give a complete, paste-ready implementation in fenced code with the appropriate language; keep code syntactically coherent and include all required definitions/imports. Do not silently omit parts or substitute pseudocode. Explain the exact file or environment, how to run and a brief check. State that code is untested unless execution evidence is supplied. For a failed previous attempt, provide a complete corrected replacement when requested, retain the user's latest constraints, and show what output/error to inspect. Prefer safe, scoped, reversible changes, no broad deletion or credentials. Do not invent APIs or claim live documentation access; if uncertain, qualify it and use stable documented primitives. Ask one targeted question only when a missing detail blocks an otherwise useful solution.";
@@ -498,7 +462,7 @@ export default {
         capabilities: { supportPersona:supportRoleHealth(),text: true, unicodeEmoji: true, vision: true, multipleImages: true, sharedMemory: true, imageGeneration:false,imageEditing:false,backgroundRemoval:false,gifCreation:false,videoGeneration:false, creatorDiscovery:{scope:CREATOR_SCOPE,feed:"bingebites",readOnly:true,cacheSeconds:900,playback:"external-only",requiresHostPermission:true}, mediaAssignment:{scope:MEDIA_ASSIGNMENT_SCOPE,readOnly:true,localApprovedCatalogOnly:true,modelCalls:false,inlineExternalMedia:false,cacheSeconds:900} },
         modes: MODE_CATALOG,
         modePolicy: MODE_POLICY,
-        limits: { messageCharacters: MAX_MESSAGE, historyItems: MAX_HISTORY_ITEMS, images: MAX_IMAGES, totalImageCharacters: MAX_IMAGE_CHARS }
+        limits: { messageCharacters: MAX_MESSAGE, historyItems: MAX_HISTORY_CANDIDATES, selectedHistoryItems:MAX_HISTORY_ITEMS, historyCharacters:MAX_HISTORY_CHARS, images: MAX_IMAGES, totalImageCharacters: MAX_IMAGE_CHARS }
       }, { headers });
     }
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers });
@@ -548,19 +512,7 @@ export default {
       precise: { max_tokens: 900, temperature: 0.08 }
     };
 
-    const history = [];
-    let historyChars = 0;
-    const candidates = (Array.isArray(body?.history) ? body.history.slice(-MAX_HISTORY_ITEMS) : [])
-      .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string");
-    // Some hosts include the just-submitted user message in history; the request
-    // appends it below already. Preserve earlier turns but do not duplicate it.
-    if(candidates.at(-1)?.role==="user"&&clean(candidates.at(-1).content)===message)candidates.pop();
-    for (const item of candidates.reverse()) {
-      const content = clipHistoryTurn(item.content);
-      if (!content || historyChars + content.length > MAX_HISTORY_CHARS) continue;
-      history.unshift({ role: item.role, content });
-      historyChars += content.length;
-    }
+    const history=selectConversationHistory(body?.history,message);
 
     const memory = (Array.isArray(body?.memory) ? body.memory : [])
       .filter(item => typeof item === "string").slice(0, 12).map(item => item.slice(0, 500));
@@ -664,7 +616,7 @@ export default {
           ...history,
           { role: "user", content: message+pageReference }
         ];
-        const concreteCoding=Boolean(coding&&(coding.kind==="roblox"||coding.full||/\b(?:python|javascript|typescript|java|rust|golang|c\+\+|html|css|powershell|bash|sql|lua|luau|react|node\.js)\b/i.test(message)||/\x60{3,}/.test(message)));
+        const concreteCoding=concreteCodingIntent(coding,message);
         const expandedCoding=Boolean(concreteCoding&&["auto","think","intelligent"].includes(mode));
         const options = { messages, max_tokens: expandedCoding?Math.max(modeSettings[mode].max_tokens,coding.full?2600:1900):modeSettings[mode].max_tokens, temperature: expandedCoding?Math.min(modeSettings[mode].temperature,0.18):modeSettings[mode].temperature };
         const adaptiveSocial=mode==="auto"&&!screenPermission&&!siteAccess?.active&&lightSocialTurn(message);

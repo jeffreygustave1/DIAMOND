@@ -14,6 +14,7 @@ function ensureMemorySchema(db){
 import {getSession,getSessionOwner} from "./_auth.js";
 import {rateLimit} from "./auth/_shared.js";
 import {askSharedAssistant} from "../_shared-assistant.js";
+import {normalizeHistoryCandidates,premiumAutoCareful} from "../../workers/diamond-core/context.js";
 import {ensureGithubTables,githubConfigured} from "./github/_shared.js";
 
 async function githubCapabilityStatus(env,member,userId,checkConnection){
@@ -116,10 +117,7 @@ export async function onRequestPost({request,env,data}) {
     const clockTurn=member&&voiceDelivery&&isLocalClockQuestion(message);
     const clockAnswer=clockTurn?(localClockReply(body.deviceTimeZone)||"I can’t verify your local time from this device right now."):"";
     let canPersist=member&&!!env.DB;
-    const history=(Array.isArray(body.history)?body.history:[])
-      .filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
-      .slice(-8)
-      .map(item=>({role:item.role,content:String(item.content).slice(0,6000)}));
+    const history=normalizeHistoryCandidates(body.history,message);
     let memory=[];
 
     if(canPersist){
@@ -159,7 +157,7 @@ export async function onRequestPost({request,env,data}) {
     const supportedMode=["auto","fast","think","intelligent","creative","precise"].includes(requestedMode)?requestedMode:"auto";
     // Guest workspace cookies and request fields are not an authenticated member identity.
     // Until the separate paid-tier launch, signed-in members retain their existing modes.
-    const responseMode=member?(voiceDelivery?"fast":supportedMode):"auto";
+    const responseMode=member?(voiceDelivery?"fast":supportedMode==="auto"&&premiumSubject&&premiumAutoCareful(message,history)?"think":supportedMode):"auto";
     const modeRestricted=!member&&supportedMode!=="auto";
     const attachment=String(body.attachmentText||"").slice(0,12000);
     const rawImages=Array.isArray(body.images)?body.images:[];
