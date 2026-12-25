@@ -128,3 +128,11 @@ test("verified native profile with no email links stable member storage without 
  });
  raw.close();
 });
+
+test("canonical UserInfo refuses redirects without forwarding bearer credentials",async()=>{
+ let calls=0;
+ await mockedFetch(async(url,options)=>{calls++;assert.equal(url,"https://diamondcloud.pages.dev/identity/userinfo");assert.equal(options.redirect,"manual");return new Response(null,{status:302,headers:{location:"https://unexpected.example.invalid/"}});},async()=>{
+  const result=await onRequestPost({request:makeRequest(),env:noRead});assert.equal(result.status,401);assert.equal(result.headers.get("set-cookie"),null);
+ });
+ assert.equal(calls,1);
+});

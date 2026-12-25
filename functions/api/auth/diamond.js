@@ -37,7 +37,7 @@ export async function onRequestPost({ request, env }) {
       const profileResponse = await fetch(USERINFO_URL, {
         headers: { authorization: `Bearer ${accessToken}` },
         cf: { cacheTtl: 0 },
-        redirect: "error",
+        redirect: "manual",
       });
       if (profileResponse.status === 429 || profileResponse.status >= 500) return temporaryIdentityFailure();
       if (!profileResponse.ok) return json({ error: "DIAMOND could not verify this account. Please sign in again." }, 401);
