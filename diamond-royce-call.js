@@ -118,9 +118,9 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
  function destroy(){end();doc?.removeEventListener?.("visibilitychange",visibility);host.removeEventListener?.("pagehide",pageHide)}
  return Object.freeze({start,end,toggleMute,toggleSpeaker,interrupt,resume,sync,destroy,state});
 }
-function mount({dialog,isEligible,getMemberKey,canStart,sendTurn,stopOtherVoice,onActive=()=>{},host=root}){
+function mount({dialog,anchor,isEligible,getMemberKey,canStart,sendTurn,stopOtherVoice,onActive=()=>{},host=root}){
  if(!dialog||typeof sendTurn!=="function")return null;
- const doc=dialog.ownerDocument,form=dialog.querySelector("#diamondPersonaForm");if(!form)return null;
+ const doc=dialog.ownerDocument,form=anchor||dialog.querySelector("#diamondPersonaForm");if(!form)return null;
  const section=doc.createElement("section");section.className="diamond-royce-call";section.hidden=true;section.setAttribute("aria-label","Royce voice call");
  const toolbar=doc.createElement("div");toolbar.className="diamond-royce-call-toolbar";
  function button(label){const el=doc.createElement("button");el.type="button";el.textContent=label;return el}
