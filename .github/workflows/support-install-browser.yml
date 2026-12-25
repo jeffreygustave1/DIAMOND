@@ -1,0 +1,22 @@
+name: Support and Watchdog installation checks
+on:
+  pull_request:
+    branches: [main]
+    paths: ['index.html','diamond-install-context.js','diamond-support-owner.js','diamond-personal-assistants.js','diamond-personal-assistants.css','diamond-watchdog.js','tests/support-install-context-browser.mjs','.github/workflows/support-install-browser.yml']
+  push:
+    branches: [main]
+    paths: ['index.html','diamond-install-context.js','diamond-support-owner.js','diamond-personal-assistants.js','diamond-personal-assistants.css','diamond-watchdog.js','tests/support-install-context-browser.mjs','.github/workflows/support-install-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/support-install-context-browser.mjs

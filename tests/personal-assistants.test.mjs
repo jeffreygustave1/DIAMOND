@@ -30,7 +30,7 @@ async function fixture(t){
   return {raw,env,calls,get:id=>onRequestGet({request:request(id,"GET"),env}),post:(id,body,source)=>onRequestPost({request:request(id,"POST",body,source),env})};
 }
 test("sidebar launches distinct assistants and Royce is initially hidden until verified",()=>{
-  assert.match(html,/id="diamondSupportLauncher"[^>]*>.*?🎧.*?DIAMOND SUPPORT/);
+  assert.match(html,/id="diamondSupportLauncher"[^>]*>.*?diamondchat-original\.gif.*?DIAMOND SUPPORT/);
   assert.match(html,/id="diamondRoyceLauncher"[^>]*hidden disabled>.*?🦉.*?Royce/);
   assert.match(html,/isPremium:\(\)=>authenticated&&watchdogMemberVerified&&wakePremiumVerified===true/);
   assert.match(html,/id="diamondWakeButton"[^>]*><img src="\/diamondchat-original\.gif"/);
