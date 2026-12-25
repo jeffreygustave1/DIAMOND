@@ -48,7 +48,7 @@ function blocks(value){
  const list=line=>line.match(/^\s*(?:(\d{1,4})\.\s+|[-+*]\s+)(.+)$/);
  const special=line=>!line.trim()||fence(line)||heading(line)||list(line);
  while(i<lines.length){const line=lines[i];if(!line.trim()){i++;continue}
-  const start=fence(line);if(start){const code=[];i++;while(i<lines.length&&!/^\s*\x60\x60\x60\s*$/.test(lines[i]))code.push(lines[i++]);if(i<lines.length)i++;result.push({type:"codeBlock",language:start[1]||"",text:code.join("\n")});continue}
+  const start=fence(line);if(start){const code=[];i++;while(i<lines.length&&!/^\s*\x60\x60\x60\s*$/.test(lines[i]))code.push(lines[i++]);const closed=i<lines.length;if(closed)i++;result.push({type:"codeBlock",closed,language:start[1]||"",text:code.join("\n")});continue}
   const h=heading(line);if(h){result.push({type:"heading",level:Math.max(3,Math.min(6,h[1].length+2)),children:inline(h[2])});i++;continue}
   const first=list(line);if(first){const ordered=!!first[1],items=[],start=ordered?Math.max(1,Number(first[1])):1;while(i<lines.length){const item=list(lines[i]);if(!item||!!item[1]!==ordered)break;items.push(inline(item[2]));i++}result.push({type:"list",ordered,start,items});continue}
   const paragraph=[inline(line)];i++;while(i<lines.length&&!special(lines[i]))paragraph.push(inline(lines[i++]));result.push({type:"paragraph",lines:paragraph});
@@ -76,6 +76,11 @@ function style(doc,scope){
  .diamond-rendered-message strong{font-weight:700}
  .diamond-rendered-message code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em;white-space:pre-wrap;overflow-wrap:anywhere;background:rgba(170,150,110,.12);border-radius:4px;padding:.08em .24em}
  .diamond-rendered-message pre{margin:.55em 0;padding:10px 12px;border:1px solid rgba(170,150,110,.25);border-radius:10px;overflow:auto;scrollbar-width:none;background:rgba(170,150,110,.08);white-space:pre}
+ .diamond-studio-draft{font:13px/1.5 system-ui;margin:6px 0 14px;white-space:normal}
+ .diamond-studio-draft summary{cursor:pointer;color:var(--gold,#d8b77e)}
+ .diamond-studio-draft form{display:grid;gap:10px;padding:10px 0;max-width:440px;grid-template-columns:minmax(0,1fr)}
+ .diamond-studio-draft :is(input,button){box-sizing:border-box;width:100%;display:block;min-height:40px;padding:8px;border-radius:8px;border:1px solid #b79050;background:transparent;color:inherit;font:inherit}
+ .diamond-studio-draft button{cursor:pointer;background:#aa824522}
  .diamond-rendered-message pre::-webkit-scrollbar{display:none}
  .diamond-rendered-message pre code{display:block;padding:0;background:none;white-space:pre;overflow-wrap:normal}
  .diamond-rendered-message a{color:var(--gold,#d8b77e);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
@@ -92,6 +97,46 @@ function appendInline(parent,tokens,doc){
   parent.appendChild(el);
  }
 }
+function draftControl(doc,block){
+ const details=doc.createElement("details");
+ details.className="diamond-studio-draft";
+ const summary=doc.createElement("summary");
+ summary.textContent="Prepare Studio Agent commit";
+ details.appendChild(summary);
+ const form=doc.createElement("form");
+ const field=(labelText,initial)=>{
+  const label=doc.createElement("label"),input=doc.createElement("input");
+  label.textContent=labelText;
+  input.value=initial;input.required=true;input.autocomplete="off";input.spellcheck=false;
+  label.appendChild(input);form.appendChild(label);return input;
+ };
+ const path=field("Project file path",/^(lua|luau)$/i.test(block.language)?"src/Module.luau":"");
+ const base=field("Current commit ID or NEW for an empty project","");
+ const message=field("Commit message","");
+ message.maxLength=200;path.maxLength=240;
+ const button=doc.createElement("button"),status=doc.createElement("div");
+ button.type="submit";button.textContent="Download draft";
+ status.setAttribute("role","status");
+ status.textContent="Review the code above. This saves a JSON file locally. No code is run or sent.";
+ form.append(button,status);details.appendChild(form);
+ form.addEventListener("submit",event=>{
+  event.preventDefault();
+  const name=path.value.trim(),id=base.value.trim();
+  if(!name.split("/").every(p=>/^[A-Za-z0-9_.-]+$/.test(p)&&![".","..",".git","__proto__","constructor","prototype"].includes(p.toLowerCase()))){
+   status.textContent="Enter a relative file path without spaces or parent folders.";return;
+  }
+  if(id!=="NEW"&&!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)){
+   status.textContent="Use the head ID from Studio Agent or NEW for an empty project.";return;
+  }
+  if(!message.value.trim()){status.textContent="Enter a commit message.";return}
+  const draft={baseCommit:id==="NEW"?null:id,message:message.value.trim(),files:[{path:name,action:"write",content:block.text}]};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:"application/json"}));
+  const link=doc.createElement("a");link.href=url;link.download="diamond-studio.json";
+  link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.textContent="Draft prepared. Submit it through Studio Agent to commit.";
+ });
+ return details;
+}
 function render(container,value){
  if(!container||!container.ownerDocument)return "";
  const doc=container.ownerDocument,scope=container.getRootNode?.()||doc,parsed=blocks(value);
@@ -102,6 +147,10 @@ function render(container,value){
   else if(block.type==="list"){el=doc.createElement(block.ordered?"ol":"ul");if(block.ordered)el.start=block.start;for(const item of block.items){const li=doc.createElement("li");appendInline(li,item,doc);el.appendChild(li)}}
   else{el=doc.createElement("p");block.lines.forEach((line,index)=>{if(index)el.appendChild(doc.createElement("br"));appendInline(el,line,doc)})}
   container.appendChild(el);
+  if(block.type==="codeBlock" && block.closed && block.text.trim() && value.length<=MAX &&
+     doc.defaultView?.URL?.createObjectURL && !block.text.includes("\0") && new Blob([block.text]).size<=131072){
+   container.appendChild(draftControl(doc,block));
+  }
  }
  return plainBlocks(parsed);
 }
