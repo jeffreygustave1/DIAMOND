@@ -77,6 +77,11 @@ function style(doc,scope){
  .diamond-rendered-message code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em;white-space:pre-wrap;overflow-wrap:anywhere;background:rgba(170,150,110,.12);border-radius:4px;padding:.08em .24em}
  .diamond-rendered-message pre{margin:.55em 0;padding:10px 12px;border:1px solid rgba(170,150,110,.25);border-radius:10px;overflow:auto;scrollbar-width:none;background:rgba(170,150,110,.08);white-space:pre}
  .diamond-studio-draft{font:13px/1.5 system-ui;margin:6px 0 14px;white-space:normal}
+ .diamond-roblox{display:flex;gap:8px;flex-wrap:wrap;max-width:440px}
+ .diamond-roblox select{flex:1 1 120px;min-width:0;font:inherit;color:inherit;background:transparent;border:1px solid #b79050;border-radius:8px;padding:8px}
+ .diamond-roblox option{color:#222;background:white}
+ .diamond-roblox button{flex:1 1 155px}
+ .diamond-roblox small{flex-basis:100%}
  .diamond-studio-draft summary{cursor:pointer;color:var(--gold,#d8b77e)}
  .diamond-studio-draft form{display:grid;gap:10px;padding:10px 0;max-width:440px;grid-template-columns:minmax(0,1fr)}
  .diamond-studio-draft :is(input,button){box-sizing:border-box;width:100%;display:block;min-height:40px;padding:8px;border-radius:8px;border:1px solid #b79050;background:transparent;color:inherit;font:inherit}
@@ -96,6 +101,33 @@ function appendInline(parent,tokens,doc){
   if(token.children)appendInline(el,token.children,doc);else el.textContent=token.text||"";
   parent.appendChild(el);
  }
+}
+function robloxDownload(doc,text){
+ const box=doc.createElement("div"),kind=doc.createElement("select"),button=doc.createElement("button");
+ box.className="diamond-studio-draft diamond-roblox";
+ kind.setAttribute("aria-label","Roblox script type");
+ const types=["Script","LocalScript","ModuleScript"];
+ for(const name of types){
+  const option=doc.createElement("option");
+  option.value=name;option.textContent=name;kind.appendChild(option);
+ }
+ button.type="button";button.textContent="Download .rbxmx";
+ const help=doc.createElement("small");
+ help.textContent="Roblox Studio · Review before enabling or requiring the script.";
+ button.addEventListener("click",()=>{
+  const type=kind.value;
+  if(!types.includes(type))return;
+  const source=text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  const disabled=type==="ModuleScript"?"":'<bool name="Disabled">true</bool>';
+  const xml='<roblox version="4"><Item class="'+type+'" referent="RBX1"><Properties>'+
+   '<string name="Name">Diamond'+type+'</string>'+disabled+
+   '<ProtectedString name="Source">'+source+'</ProtectedString></Properties></Item></roblox>';
+  const link=doc.createElement("a"),url=URL.createObjectURL(new Blob([xml],{type:"application/octet-stream"}));
+  link.href=url;link.download="Diamond"+type+".rbxmx";
+  link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ });
+ box.append(kind,button,help);
+ return box;
 }
 function draftControl(doc,block){
  const details=doc.createElement("details");
@@ -149,6 +181,9 @@ function render(container,value){
   container.appendChild(el);
   if(block.type==="codeBlock" && block.closed && block.text.trim() && value.length<=MAX &&
      doc.defaultView?.URL?.createObjectURL && !block.text.includes("\0") && new Blob([block.text]).size<=131072){
+   if(/^(lua|luau|roblox)$/i.test(block.language)&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff\ud800-\udfff]/u.test(block.text)){
+    container.appendChild(robloxDownload(doc,block.text));
+   }
    container.appendChild(draftControl(doc,block));
   }
  }
