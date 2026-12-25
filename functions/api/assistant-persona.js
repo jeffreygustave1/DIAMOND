@@ -1,8 +1,7 @@
 import {getSession} from "./_auth.js";
 import {json,sameOrigin,rateLimit} from "./auth/_shared.js";
-import {askSharedAssistant} from "../_shared-assistant.js";
+import {askSharedAssistant,askDiamondSupport} from "../_shared-assistant.js";
 
-const SUPPORT_CONTEXT="You are Diamond Support, the AI help assistant for DIAMOND products. Help with sign-in, account settings, verification, the DiamondChat interface and troubleshooting. Sign in with an existing DIAMOND ID through DIAMONDCLOUD; do not ask for passwords, verification codes, recovery codes or session tokens. The bottom-left account button opens account/profile settings. DIAMONDCLOUD is at https://diamondcloud.pages.dev/. You have no support ticket system, account mutation, mail access, live diagnostics or human support handoff: never claim to have filed a ticket, reset a password, granted access or contacted a human. Clearly distinguish general guidance from verified facts. If a specific account problem needs a human operator, say so without inventing a contact.";
 const ROYCE_CONTEXT="Your public-facing name is Royce, DiamondChat's Premium personal AI assistant, powered by the shared DIAMOND Core (not a separate underlying model). Be warm, sophisticated and practical. Help the member plan, organize, write, think through decisions and solve problems. Maintain continuity from this private Royce conversation. When useful offer a concise plan or next action. You have no scheduled/background action, email, device access, ticket or external account tools in this panel. Do not imply you have performed any such action. Never ask for passwords or verification codes. Do not claim you remember beyond supplied history.";
 const MAX_MESSAGE=4000,MAX_ANSWER=8000,MAX_SAVED=20;
 const normalize=(value,limit=MAX_SAVED)=>Array.isArray(value)?value.filter(x=>x&&["user","assistant"].includes(x.role)&&typeof x.content==="string").slice(-limit).map(x=>({role:x.role,content:x.content.slice(0,x.role==="user"?MAX_MESSAGE:MAX_ANSWER)})):[];
@@ -44,9 +43,8 @@ export async function onRequestPost({request,env}){
     if(!await rateLimit(request,env,session.user_id||"guest","diamond-persona-"+assistant))return json({error:"Please wait a few minutes before sending more assistant messages."},429);
     const thread=sub?await readThread(env,sub):{messages:normalize(body.history,6)};
     const history=thread.messages.slice(-6);
-    const shared=await askSharedAssistant(env,{
-      message,history,mode:assistant==="royce"?"think":"precise",
-      systemContext:assistant==="royce"?ROYCE_CONTEXT:SUPPORT_CONTEXT
+    const shared=assistant==="support"?await askDiamondSupport(env,{message,history}):await askSharedAssistant(env,{
+      message,history,mode:"think",systemContext:ROYCE_CONTEXT
     });
     if(!shared.ok)return json({error:"The assistant engine is temporarily unavailable. Please try again."},shared.status===429?429:503);
     const result=await shared.json();
