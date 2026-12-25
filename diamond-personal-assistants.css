@@ -1,0 +1,27 @@
+/* DiamondChat-only branded assistant entries and responsive private chat panel. */
+.nav .diamond-persona-launch{display:flex;align-items:center;gap:10px;width:100%;min-height:39px;font:600 12px/1.25 system-ui,sans-serif;letter-spacing:.025em;text-align:left}
+.nav .diamond-persona-launch[hidden]{display:none!important}
+.diamond-persona-launch .diamond-persona-icon{font-size:21px;line-height:1;flex:0 0 28px;text-align:center}
+.diamond-persona-launch .diamond-persona-premium{margin-left:auto;font-size:9px;color:var(--gold);font-weight:600;letter-spacing:0}
+.diamond-persona-dialog{box-sizing:border-box;width:min(560px,calc(100vw - 24px));height:min(660px,calc(100dvh - 30px));max-height:calc(100dvh - 30px);padding:0;border:1px solid rgba(213,185,139,.50);border-radius:18px;background:var(--panel);color:var(--text);box-shadow:0 20px 60px #0009;overflow:hidden;font:14px/1.5 system-ui,sans-serif}
+.diamond-persona-dialog::backdrop{background:#000b;backdrop-filter:blur(5px)}
+.diamond-persona-dialog[open]{display:flex;flex-direction:column}
+.diamond-persona-heading{display:flex;align-items:center;gap:12px;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+.diamond-persona-heading>span{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:50%;border:1px solid #d8b77e66;background:#d8b77e0d;font-size:25px}
+.diamond-persona-heading h2{font:600 18px/1.2 Georgia,serif;margin:0;color:var(--gold)}
+.diamond-persona-heading p{font:11px/1.4 system-ui;margin:4px 0 0;color:var(--muted)}
+.diamond-persona-heading button{margin-left:auto;align-self:flex-start;background:transparent;border:1px solid var(--line);border-radius:50%;color:var(--text);width:34px;height:34px;flex:0 0 34px;cursor:pointer;font-size:20px}
+.diamond-persona-shortcuts{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0}
+.diamond-persona-shortcuts[hidden]{display:none}
+.diamond-persona-shortcuts button{border:1px solid #d8b77e50;background:transparent;color:var(--text);border-radius:9px;padding:8px;font:12px system-ui;cursor:pointer}
+.diamond-persona-transcript{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;padding:16px}
+.diamond-persona-message{max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
+.diamond-persona-message strong{display:block;color:var(--gold);font-size:11px;margin-bottom:4px}
+.diamond-persona-message.user{align-self:flex-end;max-width:90%;border:1px solid #d8b77e44;border-radius:12px;padding:9px 12px;background:#d8b77e0b}
+.diamond-persona-message.assistant{align-self:flex-start;padding:3px 1px}
+.diamond-persona-status{min-height:1.3em;margin:0;padding:0 16px;color:var(--muted);font-size:11px}
+.diamond-persona-form{display:flex;gap:8px;align-items:flex-end;padding:12px 14px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.diamond-persona-form textarea{flex:1;min-width:0;box-sizing:border-box;resize:vertical;max-height:120px;border-radius:12px;border:1px solid #d8b77e66;background:var(--bg);color:var(--text);padding:10px;font:16px/1.4 system-ui}
+.diamond-persona-form button{flex:0 0 auto;border-radius:10px;border:1px solid #d8b77e;color:var(--text);padding:10px 13px;background:#d8b77e1a;cursor:pointer;min-height:44px}
+.diamond-persona-form button:disabled{opacity:.5;cursor:wait}.diamond-persona-dialog button:focus-visible,.diamond-persona-dialog textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:720px){.diamond-persona-dialog{height:min(calc(var(--app-vh,100dvh) - 18px),660px);max-height:calc(var(--app-vh,100dvh) - 18px);width:calc(100vw - 16px);border-radius:16px}.diamond-persona-heading{padding:12px}.diamond-persona-transcript{padding:12px}.diamond-persona-form{padding:10px 12px max(12px,env(safe-area-inset-bottom))}}
