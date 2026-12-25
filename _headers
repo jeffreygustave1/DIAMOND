@@ -52,3 +52,20 @@
 /diamond-appearance.js
   Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
+
+/diamond-support-owner.js
+  Cache-Control: no-store
+/diamond-install-context.js
+  Cache-Control: no-store
+/diamond-support-widget.js
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+/diamond-support-manifest.json
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+/diamond-assistant-widget.js
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+/diamond-watchdog-widget.js
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *

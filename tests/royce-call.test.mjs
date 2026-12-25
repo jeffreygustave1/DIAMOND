@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../diamond-royce-call.js';
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+function fixture(overrides={}){
+ const calls=[],recognitions=[],utterances=[],timers=new Map(),states=[];
+ const doc=new EventTarget();doc.hidden=false;
+ const host=new EventTarget();host.document=doc;host.navigator={language:'en-US'};
+ let premium=true,key='verified-subject',allow=true,ready=true,otherVoiceStops=0,next=0,cancels=0;
+ class Recognition{
+  constructor(){this.started=false;this.aborted=false;recognitions.push(this)}
+  start(){this.started=true;this.onstart?.()}
+  abort(){this.aborted=true;this.onend?.()}
+  final(text){this.onresult?.({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})}
+  finish(){this.onend?.()}
+ }
+ class Utterance{constructor(text){this.text=text}}
+ const synthesis={speak(u){utterances.push(u);u.onstart?.()},cancel(){cancels++}};
+ const sendTurn=(message,{signal})=>new Promise((resolve,reject)=>{calls.push({message,signal,resolve,reject})});
+ const controller=DiamondRoyceCall.createController({host,doc,Recognition,synthesis,Utterance,isEligible:()=>premium,getMemberKey:()=>key,canStart:()=>ready,consent:()=>allow,stopOtherVoice:()=>otherVoiceStops++,sendTurn,onState:s=>states.push(s),schedule:(fn,ms)=>{const i=++next;timers.set(i,{fn,ms});return i},clear:id=>timers.delete(id),...overrides});
+ return {controller,calls,recognitions,utterances,doc,host,timers,states,setPremium:v=>{premium=v},setKey:v=>{key=v},setAllow:v=>{allow=v},setReady:v=>{ready=v},get otherVoiceStops(){return otherVoiceStops},get cancels(){return cancels}};
+}
+test('Royce call starts only from consented visible verified account and ready conversation',()=>{
+ const t=fixture(); t.setPremium(false);assert.equal(t.controller.start(),false); assert.equal(t.recognitions.length,0);
+ t.setPremium(true); t.setKey('');assert.equal(t.controller.start(),false);t.setKey('owner');t.doc.hidden=true;assert.equal(t.controller.start(),false);t.doc.hidden=false;
+ t.setReady(false);assert.equal(t.controller.start(),false);t.setReady(true);t.setAllow(false);assert.equal(t.controller.start(),false);assert.equal(t.recognitions.length,0);
+ t.setAllow(true);assert.equal(t.controller.start(),true);assert.equal(t.otherVoiceStops,1);assert.equal(t.controller.state().phase,'listening');assert.equal(t.recognitions.length,1);t.controller.end();assert.equal(t.recognitions[0].aborted,true);
+});
+test('recognized turn auto-sends once to supplied private transport, speaks answer then resumes microphone',async()=>{
+ const t=fixture();t.controller.start();const rec=t.recognitions[0];rec.final('What is my agenda?');rec.finish();rec.finish();
+ assert.equal(t.calls.length,1);assert.equal(t.calls[0].message,'What is my agenda?');assert.equal(rec.aborted,true);assert.equal(t.controller.state().phase,'thinking');assert.equal(t.recognitions.length,1);
+ t.calls[0].resolve('Let’s make a plan.');await flush();assert.equal(t.utterances[0].text,'Let’s make a plan.');assert.equal(t.controller.state().phase,'speaking');assert.equal(t.recognitions.length,1);
+ t.utterances[0].onend();assert.equal(t.controller.state().phase,'listening');assert.equal(t.recognitions.length,2);t.controller.end();assert.equal(t.recognitions[1].aborted,true);assert.equal(t.controller.state().active,false);
+});
+test('mute aborts recognition and discards unsent partial or final text; unmute captures a new turn',()=>{
+ const t=fixture();t.controller.start();const rec=t.recognitions[0];rec.final('Do not send');const stale=rec.onend;t.controller.toggleMute();assert.equal(rec.aborted,true);stale();assert.equal(t.calls.length,0);assert.equal(t.controller.state().phase,'muted');assert.equal(t.controller.state().muted,true);
+ t.controller.toggleMute();assert.equal(t.recognitions.length,2);assert.equal(t.controller.state().phase,'listening');t.controller.end();
+});
+test('speaker off is spoken playback only; it cancels playback and does not send another transcript',async()=>{
+ const t=fixture();t.controller.start();t.recognitions[0].final('Hello');t.recognitions[0].finish();t.calls[0].resolve('Welcome');await flush();const stale=t.utterances[0].onend;
+ assert.equal(t.controller.state().speaker,true);t.controller.toggleSpeaker();assert.equal(t.controller.state().speaker,false);assert.equal(t.cancels,1);assert.equal(t.recognitions.length,2);stale();assert.equal(t.recognitions.length,2);
+ t.recognitions[1].final('Next');t.recognitions[1].finish();t.calls[1].resolve('Written only');await flush();assert.equal(t.utterances.length,1);assert.equal(t.recognitions.length,3);t.controller.end();
+});
+test('hang up cancels an in-flight request, ignores late response and releases resources',async()=>{
+ const t=fixture();t.controller.start();t.recognitions[0].final('Hello');t.recognitions[0].finish();t.controller.end();assert.equal(t.calls[0].signal.aborted,true);assert.equal(t.timers.size,0);t.calls[0].resolve('Too late');await flush();assert.equal(t.utterances.length,0);assert.equal(t.recognitions.length,1);
+});
+test('hang up while speaking and hidden/pagehide stop microphone or playback without restart',async()=>{
+ const t=fixture();t.controller.start();t.recognitions[0].final('Hi');t.recognitions[0].finish();t.calls[0].resolve('Hello');await flush();const stale=t.utterances[0].onend;t.doc.hidden=true;t.doc.dispatchEvent(new Event('visibilitychange'));assert.equal(t.controller.state().active,false);assert.equal(t.cancels,1);stale();assert.equal(t.recognitions.length,1);
+ t.doc.hidden=false;t.controller.start();t.host.dispatchEvent(new Event('pagehide'));assert.equal(t.recognitions[1].aborted,true);assert.equal(t.controller.state().active,false);
+});
+test('verified member change and entitlement loss stop call immediately, stale events ignored',()=>{
+ const t=fixture();t.controller.start();const stale=t.recognitions[0].onresult;t.setKey('different-owner');t.controller.sync();assert.equal(t.controller.state().active,false);assert.equal(t.recognitions[0].aborted,true);stale({results:[]});assert.equal(t.calls.length,0);
+ t.controller.start();t.setPremium(false);t.controller.sync();assert.equal(t.controller.state().active,false);assert.equal(t.recognitions[1].aborted,true);
+});
+test('no-speech, permission denial and oversized/partial speech never send',()=>{
+ const t=fixture();t.controller.start();t.recognitions[0].onerror({error:'no-speech'});assert.equal(t.controller.state().phase,'paused');assert.equal(t.calls.length,0);t.controller.resume();t.recognitions[1].final('x'.repeat(4001));t.recognitions[1].finish();assert.equal(t.controller.state().phase,'paused');assert.equal(t.calls.length,0);t.controller.resume();t.recognitions[2].onerror({error:'not-allowed'});assert.equal(t.controller.state().active,false);assert.equal(t.calls.length,0);
+});
+test('listening and entire call have bounded deadlines and never send interrupted text',()=>{
+ const t=fixture();t.controller.start();t.recognitions[0].final('Not completed');const listen=[...t.timers.values()].find(x=>x.ms===45000);listen.fn();assert.equal(t.controller.state().phase,'paused');assert.equal(t.calls.length,0);t.controller.resume();const limit=[...t.timers.values()].find(x=>x.ms===15*60*1000);limit.fn();assert.equal(t.controller.state().active,false);assert.equal(t.recognitions[1].aborted,true);
+});
+test('a browser without real recognition and TTS fails closed',()=>{
+ const t=fixture({Recognition:undefined,synthesis:null,Utterance:undefined});assert.equal(t.controller.state().supported,false);assert.equal(t.controller.start(),false);assert.equal(t.recognitions.length,0);
+});

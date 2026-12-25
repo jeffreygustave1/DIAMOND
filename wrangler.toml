@@ -10,6 +10,20 @@ binding = "DB"
 database_name = "diamondchat-data"
 database_id = "dbefe934-ead5-4c1c-8dc2-74632875b8cb"
 
+# Dedicated private Premium character storage, server-authorized before every read.
+[[kv_namespaces]]
+binding = "ROYES_MODEL_KV"
+id = "224308cb200a4a1f916c853be22cc656"
+
+# Dedicated website-owner data, isolated from DiamondChat account data.
+[[d1_databases]]
+binding = "SUPPORT_DB"
+database_name = "diamond-support-sites"
+database_id = "7697a194-6005-4692-89e0-55574c76852e"
+
+[vars]
+SUPPORT_WIDGET_ENABLED = "yes"
+
 # The Pages deployment reads this source file, overriding dashboard-only bindings.
 # Keep production and development attached to the canonical shared core.
 [[services]]
@@ -31,3 +45,7 @@ database_id = "dbefe934-ead5-4c1c-8dc2-74632875b8cb"
 binding = "ASSISTANT"
 service = "diamondsite-assistant-dev"
 environment = "production"
+
+# Preview must not have production character assets or enable registration.
+[env.preview.vars]
+SUPPORT_WIDGET_ENABLED = "no"

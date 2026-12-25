@@ -1,0 +1,13 @@
+/* Private Premium ROYCE foreground call row. Inherits DiamondChat glass theme. */
+.diamond-royce-call{flex:0 0 auto;box-sizing:border-box;margin:4px 14px 0;padding:10px 11px;border:1px solid #d8b77e44;border-radius:12px;background:transparent;color:var(--text);font:12px/1.4 system-ui,sans-serif}
+.diamond-royce-call[hidden],.diamond-royce-call button[hidden]{display:none!important}
+.diamond-royce-call-toolbar{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.diamond-royce-call-toolbar button{min-height:40px;box-sizing:border-box;flex:1 1 auto;padding:8px 11px;border:1px solid #d8b77e66;border-radius:10px;color:var(--text);background:transparent;font:600 12px/1.25 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.diamond-royce-call-toolbar button[aria-pressed="true"]{border-color:var(--gold);background:#d8b77e12}
+.diamond-royce-call-toolbar button:disabled{opacity:.55;cursor:default}
+.diamond-royce-call-toolbar .diamond-royce-call-start{border-color:var(--gold);color:var(--gold)}
+.diamond-royce-call-toolbar .diamond-royce-call-end{border-color:#db817b;color:#f2b7b1}
+.diamond-royce-call-status{margin:6px 0 0;color:var(--muted);font-size:11px;min-height:1.4em;overflow-wrap:anywhere}
+.diamond-royce-call[data-phase="listening"] .diamond-royce-call-status{color:var(--gold)}
+.diamond-royce-call[data-phase="speaking"] .diamond-royce-call-status{color:var(--gold)}
+@media(max-width:720px){.diamond-royce-call{margin:4px 12px 0;padding:8px}.diamond-royce-call-toolbar{gap:5px}.diamond-royce-call-toolbar button{min-height:44px;padding:7px 8px;font-size:11px}}
