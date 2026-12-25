@@ -4,6 +4,7 @@ import {getSession} from "../_auth.js";
 import {rateLimit} from "../auth/_shared.js";
 const ASSETS=Object.freeze({
  model:Object.freeze({parts:Object.freeze([Object.freeze({key:"royce-hd-rig-v1.glb.part.000",size:2949120}),Object.freeze({key:"royce-hd-rig-v1.glb.part.001",size:2183760})]),size:5132880,mime:"model/gltf-binary",sha256:"355721b380a009c0294f16b09756fb848592d75d05180700713faf3d9ebd63bb"}),
+ seated:Object.freeze({key:"royes-approved-seated-v1.png",size:1804257,mime:"image/png",sha256:"40ce40794389e82c3f9e29c6913914179115eff62f80e85063127ce417dbcef0"}),
  portrait:Object.freeze({key:"royce-approved-portrait-v1.png",size:1421968,mime:"image/png",sha256:"7674891ccdb3184ba98cbafd65771beeb40801f0c56814ed76b301cd17d4f43f"})
 });
 const headers=Object.freeze({"Cache-Control":"private, no-store, max-age=0","CDN-Cache-Control":"no-store","Vary":"Cookie","Cross-Origin-Resource-Policy":"same-origin","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY"});
@@ -16,7 +17,7 @@ const verified=async(env,session)=>{
 export async function onRequestGet({request,env}){
  const url=new URL(request.url),origin=request.headers.get("Origin"),site=request.headers.get("Sec-Fetch-Site");
  if(origin&&origin!==url.origin||site&&site!=="same-origin"&&site!=="none")return fail("Request origin is unavailable.",403);
- if(url.searchParams.get("character")!=="royce"||!Object.hasOwn(ASSETS,url.searchParams.get("format")||""))return fail("Unknown character asset.",400);
+ if(!((url.searchParams.get("character")==="royce"&&["model","portrait"].includes(url.searchParams.get("format")))||(url.searchParams.get("character")==="royes"&&url.searchParams.get("format")==="seated")))return fail("Unknown character asset.",400);
  if([...url.searchParams.keys()].some(k=>k!=="character"&&k!=="format")||url.searchParams.getAll("character").length!==1||url.searchParams.getAll("format").length!==1)return fail("Unknown character asset.",400);
  const format=url.searchParams.get("format"),asset=ASSETS[format];
  try{
