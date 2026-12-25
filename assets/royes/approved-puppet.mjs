@@ -30,10 +30,15 @@ void main(){
  // Hips and chair are stable. Shared posture bends from the seated waist,
  // so shoulders, neck and head follow together rather than sliding apart.
  vec2 orig=p;
+ // The unchanged chair/background and planted shoe need only one texture
+ // sample. Branches are coherent image bands, avoiding per-pixel limb math.
+ if(orig.x<150.||orig.x>900.||orig.y>1490.){gl_FragColor=pix(p);return;}
+ if(orig.y<850.){
  float upper=mask(p,vec2(520.,369.),vec2(355.,481.))*(1.-smoothstep(660.,810.,p.y));
  float neck=mask(p,vec2(512.,280.),vec2(220.,285.));
  p=turn(p,vec2(518.,760.),bodyPose.x*.020*upper);
  p.x-=bodyPose.x*2.8*neck;
+ if(orig.y>280.){
  float shoulderL=mask(orig,vec2(355.,442.),vec2(111.,147.));
  float shoulderR=mask(orig,vec2(686.,440.),vec2(110.,142.));
  float torso=mask(orig,vec2(519.,551.),vec2(150.,173.));
@@ -50,8 +55,11 @@ void main(){
  // in the original image and move together to preserve their silhouette.
  float arm=max(max(foreL,foreR),hands);
  p.y-=gesture.y*6.0*arm;p.x-=gesture.y*3.0*arm;
+ }
+ }
  // Crossed leg: proximal knee is the pivot; gradual arc through thigh,
  // shin and free heel. Other shoe remains planted; calf bends only slightly.
+ if(orig.y>750.){
  float upperCross=mask(orig,vec2(554.,896.),vec2(97.,132.));
  float shin=limb(orig,vec2(555.,944.),vec2(663.,1216.),81.);
  float freeFoot=limb(orig,vec2(663.,1216.),vec2(751.,1437.),68.);
@@ -60,16 +68,23 @@ void main(){
  p=turn(p,vec2(668.,1221.),gesture.z*.026*freeFoot);
  float calf=limb(orig,vec2(464.,1020.),vec2(329.,1326.),66.)*(1.-smoothstep(1270.,1390.,orig.y));
  p.x-=gesture.w*3.8*calf;p.y-=gesture.w*1.9*calf;
+ }
  // Shoulder and torso breathing has local weights; the outer chair remains anchored.
+ if(orig.y<740.){
  float breathing=bell(p,vec2(514.,510.),vec2(214.,210.))*(1.-smoothstep(600.,740.,p.y));
  p.y+=pose.z*3.2*breathing;p.x+=(p.x-514.)*pose.z*.0045*breathing;
+ }
  // Neck-centered articulated image-plane head pose. Smooth spatial falloff into neck and hair.
+ if(orig.y<490.){
  float w=bell(p,vec2(507.,208.),vec2(240.,243.))*(1.-smoothstep(295.,485.,p.y));
  vec2 pivot=vec2(515.,330.),q=p-pivot;
  p.y-=gesture.x*3.7*w;
  float ang=-pose.y*w,c=cos(ang),s=sin(ang);
  p=pivot+mat2(c,-s,s,c)*q;
  p.x-=pose.x*3.0*w;
+ }
+ // No facial math outside the finite facial area.
+ if(p.y>365.||p.x<315.||p.x>685.){gl_FragColor=pix(p);return;}
  // Small face yaw distortion moves the visible features without panning the body.
  float face=bell(p,vec2(500.,202.),vec2(92.,126.));
  p.x+=(p.x-500.)*pose.x*.011*face;
@@ -125,7 +140,7 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
  }
  function draw(t,staticPose=false){
   if(!renderer||!authorized)return;
-  const dt=lastMotionFrame===null?0:clamp((t-lastMotionFrame)/1000,0,.10);
+  const dt=lastMotionFrame===null?0:clamp((t-lastMotionFrame)/1000,0,.18);
   lastMotionFrame=t;
   if(!staticPose)motionTime+=dt;
   const seconds=motionTime;
@@ -199,7 +214,7 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
  function setSpeechAudio(element){
   if(element===externalAudio)return;
   try{externalSource?.disconnect();externalAnalyser?.disconnect()}catch{}
-  externalSource=null;externalAnalyser=null;externalSamples=null;externalAudio=null;smoothed=0;
+  externalSource=null;externalAnalyser=null;externalSamples=null;externalAudio=null;smoothed=0;react=0;
   if(!authorized||!element||element.tagName!=="AUDIO")return;
   externalAudio=element;
   try{audioCtx??=new AudioContext();const context=audioCtx;
@@ -211,7 +226,7 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
    }).catch(()=>{});
   }catch{}
  }
- function pause(){audio?.pause();speechActive=false;smoothed=0;}
+ function pause(){audio?.pause();speechActive=false;smoothed=0;react=0;}
  const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);if(!visible){cancelAnimationFrame(raf);raf=0;}else wake()});observer.observe(host);
  function visibility(){if(document.hidden){cancelAnimationFrame(raf);raf=0;pause();}else{void sync();wake();}}
  function motion(){cancelAnimationFrame(raf);raf=0;if(authorized&&renderer){draw(performance.now(),true);wake();}}
