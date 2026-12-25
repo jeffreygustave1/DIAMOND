@@ -229,6 +229,7 @@ function renderAccount(){
   $("diamondIdButton").hidden=authenticated&&!!accountDiamondId;
   $("profileEditor").hidden=!authenticated;
   $("githubAgent").hidden=!authenticated;
+  if(!$("diamondAppsPluginLink")){const link=document.createElement("a");link.id="diamondAppsPluginLink";link.href="/connectors.html";link.textContent="Manage other apps (Meshy 3D)";link.style.cssText="color:inherit;padding:10px 0";$("githubAgent").append(link)}$("diamondAppsPluginLink").hidden=!authenticated;
   $("storageMode").options[0].textContent=authenticated?"Cloud database":"Guest session only (not saved)";
   window.diamondWatchdogWorkspace?.syncEligibility();
 }
