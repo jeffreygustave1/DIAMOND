@@ -1,0 +1,37 @@
+name: Native voice foundation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-voice-foundation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shared-voice-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test native/voice-capability.test.mjs
+  ios-simulator-build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort -V | tail -n 1)/Contents/Developer"
+      - run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: native/ios
+        run: xcodegen generate
+      - name: Compile unsigned iOS simulator target
+        working-directory: native/ios
+        run: |
+          xcodebuild -project DiamondChat.xcodeproj -scheme DiamondChat \
+            -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build

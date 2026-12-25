@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:diamondchat:member-voice-question:v1",
+  "title": "DIAMOND member voice question (future authenticated read-only endpoint)",
+  "description": "All identity, entitlement and authorization derive from the verified server credential, never this payload. No action execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "kind",
+    "requestId",
+    "input",
+    "locale",
+    "invocation"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "read-only-question"
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{16,80}$"
+    },
+    "input": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "locale": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 35,
+      "pattern": "^[A-Za-z0-9-]+$"
+    },
+    "invocation": {
+      "enum": [
+        "foreground-member",
+        "system-assistant",
+        "desktop-awake"
+      ]
+    }
+  }
+}
