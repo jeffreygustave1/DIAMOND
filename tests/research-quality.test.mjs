@@ -127,3 +127,13 @@ test("research endpoint removes unsupplied URLs and reports link audit without e
   assert.equal(data.sources[0].url,"https://official.example/report");
  }finally{globalThis.fetch=oldFetch}
 });
+
+test("research audits never rewrite literal fenced code URLs or numeric arrays",()=>{
+ const fence="\x60\x60\x60";
+ const code=fence+"js\nconst x=[1, 99];\nconst example='https://example.invalid/api';\n"+fence;
+ const answer="Evidence [1](https://official.example/report), invented https://fake.example/path.\n"+code;
+ const links=validateResearchLinks(answer,[{url:"https://official.example/report"}]);
+ const checked=validateResearchCitations(links.answer,1);
+ assert.equal(links.invalidLinks,1);assert.equal(checked.invalid,0);assert.ok(checked.answer.includes(code));
+ assert.doesNotMatch(checked.answer,/fake\.example/);assert.match(checked.answer,/Evidence \[1\]/);
+});

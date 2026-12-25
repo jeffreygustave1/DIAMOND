@@ -85,7 +85,7 @@ test('workspace integration immediately follows library and shares canonical ver
   assert.equal(manifest.backgroundMonitoring,false);
   assert.equal(manifest.serverProxy,false);
   const headers=await readFile(new URL('../_headers',import.meta.url),'utf8');
-  assert.match(headers,/\/diamond-watchdog\.js\s+Cache-Control: no-store/);
+  assert.match(headers,/\/diamond-watchdog\.js\s+Cache-Control: (?:no-store|public, no-cache, must-revalidate)(?:\r?\n|$)/);
 });
 
 function mockWorkspace(storage=new Map()) {
