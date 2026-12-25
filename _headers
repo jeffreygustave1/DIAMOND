@@ -1,54 +1,54 @@
 /diamond-ai-controls.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
 
 /diamond-watchdog.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 /diamond-watchdog-manifest.json
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 /diamond-watchdog.gif
   Cache-Control: no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /diamond-wake-listener.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
 /
   Cache-Control: no-cache, must-revalidate
 /index.html
   Cache-Control: no-cache, must-revalidate
 
 /diamond-message-actions.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /diamond-gif-fit.css
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /diamond-voice-composer.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /diamond-composer.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 /diamond-composer.css
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /diamond-browser-intents.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /diamond-message-renderer.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /diamond-favicon.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /diamond-appearance.js
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Cache-Control: public, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
