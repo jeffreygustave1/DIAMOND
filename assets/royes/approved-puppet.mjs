@@ -9,46 +9,82 @@ varying vec2 uv;
 uniform sampler2D portrait;
 uniform vec4 pose; // yaw, tilt radians, breath, blink
 uniform vec4 bodyPose; // torso lean, shoulder shift, hands rest, ankles flex
+uniform vec4 gesture; // nod, arm emphasis, free foot pivot, grounded calf
 uniform vec3 facial; // gaze horizontal/vertical and real audio energy
 const vec2 DIM=vec2(1024.,1536.);
 float bell(vec2 p,vec2 center,vec2 radius){vec2 q=(p-center)/radius;return exp(-dot(q,q)*2.);}
 vec4 pix(vec2 p){return texture2D(portrait,clamp(p/DIM,0.,1.));}
 float mask(vec2 p,vec2 center,vec2 radius){return 1.-smoothstep(.65,1.,length((p-center)/radius));}
+float limb(vec2 p,vec2 a,vec2 b,float r){
+ vec2 d=b-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);
+ return 1.-smoothstep(.44,1.,length(p-a-t*d)/r);
+}
+vec2 turn(vec2 p,vec2 pivot,float a){
+ vec2 d=p-pivot;float c=cos(a),s=sin(a);return pivot+mat2(c,-s,s,c)*d;
+}
 void main(){
  vec2 p=uv*DIM;
  // Anatomical zones deform locally and decay to zero before the chair edges.
  // The seated pelvis and frame stay anchored; separate shoulders, elbows,
  // hands, crossed upper legs and ankles shift in the image plane.
- float shoulderL=mask(p,vec2(378.,438.),vec2(106.,122.));
- float shoulderR=mask(p,vec2(660.,442.),vec2(107.,124.));
- float torso=mask(p,vec2(526.,558.),vec2(126.,139.));
- float elbowL=mask(p,vec2(310.,653.),vec2(57.,85.));
- float elbowR=mask(p,vec2(773.,651.),vec2(59.,82.));
- float forearms=mask(p,vec2(479.,720.),vec2(128.,41.));
- float fingers=mask(p,vec2(596.,768.),vec2(92.,54.));
- float lap=mask(p,vec2(510.,862.),vec2(152.,62.));
- float upperCross=mask(p,vec2(586.,948.),vec2(66.,111.));
- float lowerCross=mask(p,vec2(623.,1107.),vec2(59.,83.));
- float otherShin=mask(p,vec2(412.,1175.),vec2(63.,117.));
- float ankleL=mask(p,vec2(319.,1390.),vec2(41.,99.));
- float ankleR=mask(p,vec2(704.,1329.),vec2(42.,95.));
- p.x-=bodyPose.x*(4.2*torso+3.4*shoulderL+3.4*shoulderR);
- p.y-=bodyPose.y*(4.8*shoulderL-3.7*shoulderR+2.0*torso);
- p.x-=bodyPose.y*(3.8*elbowL-3.4*elbowR);
- p.y-=bodyPose.z*(4.0*forearms+5.2*fingers);
- p.x-=bodyPose.z*(2.7*forearms+3.5*fingers);
- p.y-=bodyPose.w*(3.1*lap+4.0*upperCross+3.2*lowerCross-2.2*otherShin);
- p.x-=bodyPose.w*(3.0*upperCross+4.7*lowerCross-4.0*otherShin+4.1*ankleR-4.0*ankleL);
- p.y-=bodyPose.w*(2.6*ankleL-3.1*ankleR);
+ // Hips and chair are stable. Shared posture bends from the seated waist,
+ // so shoulders, neck and head follow together rather than sliding apart.
+ vec2 orig=p;
+ // The unchanged chair/background and planted shoe need only one texture
+ // sample. Branches are coherent image bands, avoiding per-pixel limb math.
+ if(orig.x<150.||orig.x>900.||orig.y>1490.){gl_FragColor=pix(p);return;}
+ if(orig.y<850.){
+ float upper=mask(p,vec2(520.,369.),vec2(355.,481.))*(1.-smoothstep(660.,810.,p.y));
+ float neck=mask(p,vec2(512.,280.),vec2(220.,285.));
+ p=turn(p,vec2(518.,760.),bodyPose.x*.020*upper);
+ p.x-=bodyPose.x*2.8*neck;
+ if(orig.y>280.){
+ float shoulderL=mask(orig,vec2(355.,442.),vec2(111.,147.));
+ float shoulderR=mask(orig,vec2(686.,440.),vec2(110.,142.));
+ float torso=mask(orig,vec2(519.,551.),vec2(150.,173.));
+ float elbowL=limb(orig,vec2(325.,543.),vec2(304.,671.),66.);
+ float elbowR=limb(orig,vec2(729.,526.),vec2(769.,655.),68.);
+ float foreL=limb(orig,vec2(306.,674.),vec2(487.,739.),57.);
+ float foreR=limb(orig,vec2(769.,655.),vec2(651.,748.),55.);
+ float hands=mask(orig,vec2(578.,755.),vec2(127.,67.));
+ p.y-=bodyPose.y*(5.2*shoulderL-4.7*shoulderR+2.1*torso);
+ p.x-=bodyPose.y*(3.5*elbowL-3.5*elbowR);
+ p.y-=bodyPose.z*(4.1*(foreL+foreR)+4.8*hands);
+ p.x-=bodyPose.z*(2.8*(foreL+foreR)+3.3*hands);
+ // Gentle resting-hand emphasis propagates from each elbow; hands overlap
+ // in the original image and move together to preserve their silhouette.
+ float arm=max(max(foreL,foreR),hands);
+ p.y-=gesture.y*6.0*arm;p.x-=gesture.y*3.0*arm;
+ }
+ }
+ // Crossed leg: proximal knee is the pivot; gradual arc through thigh,
+ // shin and free heel. Other shoe remains planted; calf bends only slightly.
+ if(orig.y>750.){
+ float upperCross=mask(orig,vec2(554.,896.),vec2(97.,132.));
+ float shin=limb(orig,vec2(555.,944.),vec2(663.,1216.),81.);
+ float freeFoot=limb(orig,vec2(663.,1216.),vec2(751.,1437.),68.);
+ float freeLeg=max(upperCross*.63,max(shin,freeFoot));
+ p=turn(p,vec2(535.,838.),bodyPose.w*.013*freeLeg);
+ p=turn(p,vec2(668.,1221.),gesture.z*.026*freeFoot);
+ float calf=limb(orig,vec2(464.,1020.),vec2(329.,1326.),66.)*(1.-smoothstep(1270.,1390.,orig.y));
+ p.x-=gesture.w*3.8*calf;p.y-=gesture.w*1.9*calf;
+ }
  // Shoulder and torso breathing has local weights; the outer chair remains anchored.
+ if(orig.y<740.){
  float breathing=bell(p,vec2(514.,510.),vec2(214.,210.))*(1.-smoothstep(600.,740.,p.y));
- p.y+=pose.z*2.1*breathing;p.x+=(p.x-514.)*pose.z*.0035*breathing;
+ p.y+=pose.z*3.2*breathing;p.x+=(p.x-514.)*pose.z*.0045*breathing;
+ }
  // Neck-centered articulated image-plane head pose. Smooth spatial falloff into neck and hair.
+ if(orig.y<490.){
  float w=bell(p,vec2(507.,208.),vec2(240.,243.))*(1.-smoothstep(295.,485.,p.y));
  vec2 pivot=vec2(515.,330.),q=p-pivot;
+ p.y-=gesture.x*3.7*w;
  float ang=-pose.y*w,c=cos(ang),s=sin(ang);
  p=pivot+mat2(c,-s,s,c)*q;
  p.x-=pose.x*3.0*w;
+ }
+ // No facial math outside the finite facial area.
+ if(p.y>365.||p.x<315.||p.x>685.){gl_FragColor=pix(p);return;}
  // Small face yaw distortion moves the visible features without panning the body.
  float face=bell(p,vec2(500.,202.),vec2(92.,126.));
  p.x+=(p.x-500.)*pose.x*.011*face;
@@ -59,7 +95,7 @@ void main(){
  // Lip articulation is bounded and derives only from actual measured playback.
  vec2 mouth=vec2(494.,232.);
  float speech=clamp(facial.z,0.,1.),lip=bell(p,mouth,vec2(43.,19.));
- p.y=mouth.y+(p.y-mouth.y)/(1.+speech*.53*lip);
+ p.y=mouth.y+(p.y-mouth.y)/(1.+speech*.72*lip);
  vec4 color=pix(p);
  // Brief blink closes eyelids locally inside the glasses. Sample existing
  // surrounding skin color; do not alter the rest of the face or lens frame.
@@ -76,7 +112,7 @@ void main(){
  // A subtle opening on the existing lip seam, not an invented talking face.
  // No mouth motion in the absence of actual playing audio or on reduced motion.
  vec2 lipP=p-mouth;float seam=lipP.y+lipP.x*.085-1.0;
- float opening=1.-smoothstep(.72,1.,length(vec2(lipP.x/(21.+speech*3.),seam/(.42+speech*4.7))));
+ float opening=1.-smoothstep(.72,1.,length(vec2(lipP.x/(21.+speech*3.),seam/(.42+speech*5.9))));
  float audible=smoothstep(.07,.30,speech);
  color.rgb=mix(color.rgb,pix(vec2(494.,233.)).rgb*.38,opening*audible*.87);
  gl_FragColor=color;
@@ -88,29 +124,47 @@ function setup(canvas,image){
  const program=gl.createProgram();gl.attachShader(program,shader(gl,gl.VERTEX_SHADER,VERT));gl.attachShader(program,shader(gl,gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,"position");gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
- const bodyPose=gl.getUniformLocation(program,"bodyPose"),pose=gl.getUniformLocation(program,"pose"),facial=gl.getUniformLocation(program,"facial");
- return {render(p,f,b){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform4fv(pose,p);gl.uniform4fv(bodyPose,b);gl.uniform3fv(facial,f);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);},dispose(){gl.deleteTexture(tex);gl.deleteBuffer(buf);gl.deleteProgram(program);gl.getExtension("WEBGL_lose_context")?.loseContext();}};
+ const gesture=gl.getUniformLocation(program,"gesture"),bodyPose=gl.getUniformLocation(program,"bodyPose"),pose=gl.getUniformLocation(program,"pose"),facial=gl.getUniformLocation(program,"facial");
+ return {render(p,f,b,g){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform4fv(pose,p);gl.uniform4fv(bodyPose,b);gl.uniform3fv(facial,f);gl.uniform4fv(gesture,g);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);},dispose(){gl.deleteTexture(tex);gl.deleteBuffer(buf);gl.deleteProgram(program);gl.getExtension("WEBGL_lose_context")?.loseContext();}};
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/private/royes.png",audio,onReady=()=>{},onRelease=()=>{}}){
+export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/private/royes.png",audio,getMotionState=()=>"idle",onReady=()=>{},onRelease=()=>{}}){
  if(typeof verifyPremium!=="function"||!host||!profileHost)throw Error("Verified host required");
  let speechActive=false,externalAudio=null,externalSource=null,externalAnalyser=null,externalSamples=null;
+ let motionTime=0,lastMotionFrame=null,react=0,attend=0,ponder=0;
  let generation=0,authorized=false,controller=null,objectURL="",cropURL="",canvas=null,renderer=null,raf=0,visible=true,checking=false,frameCount=0,audioCtx=null,analyser=null,samples=null,source=null,lastFrame=0,smoothed=0,snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:0};
  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
  const still=()=>authorized&&!document.hidden&&visible;
  function release(){
-  speechActive=false;setSpeechAudio(null);generation++;controller?.abort();controller=null;authorized=false;cancelAnimationFrame(raf);raf=0;renderer?.dispose();renderer=null;host.replaceChildren();profileHost.replaceChildren();canvas=null;audio?.pause();if(cropURL)URL.revokeObjectURL(cropURL);cropURL="";onRelease();if(objectURL)URL.revokeObjectURL(objectURL);objectURL="";snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:frameCount};
+  speechActive=false;setSpeechAudio(null);react=attend=ponder=0;motionTime=0;lastMotionFrame=null;generation++;controller?.abort();controller=null;authorized=false;cancelAnimationFrame(raf);raf=0;renderer?.dispose();renderer=null;host.replaceChildren();profileHost.replaceChildren();canvas=null;audio?.pause();if(cropURL)URL.revokeObjectURL(cropURL);cropURL="";onRelease();if(objectURL)URL.revokeObjectURL(objectURL);objectURL="";snapshot={authorized:false,head:0,blink:0,mouth:0,breath:0,gaze:0,frames:frameCount};
  }
  function draw(t,staticPose=false){
   if(!renderer||!authorized)return;
-  const seconds=t/1000;
-  let breath=0,yaw=0,head=0,blink=0,gaze=0,gazeY=0,energy=0,lean=0,shoulders=0,hands=0,legs=0;
+  const dt=lastMotionFrame===null?0:clamp((t-lastMotionFrame)/1000,0,.18);
+  lastMotionFrame=t;
+  if(!staticPose)motionTime+=dt;
+  const seconds=motionTime;
+  let breath=0,yaw=0,head=0,blink=0,gaze=0,gazeY=0,energy=0,lean=0,shoulders=0,hands=0,legs=0,nod=0,arm=0,ankle=0,calf=0;
   if(!staticPose){
-   // Independent slow, eased posture changes with restful pauses.
-   const ease=x=>Math.sin(x)*(.72+.28*Math.sin(x)*Math.sin(x));
-   lean=ease(seconds*.22);shoulders=ease(seconds*.31+.7);hands=ease(seconds*.37+1.8);legs=ease(seconds*.19+2.1);
-   breath=Math.sin(seconds*.77);yaw=Math.sin(seconds*.48)*.72+Math.sin(seconds*.19)*.28;head=Math.sin(seconds*.42)*.011+Math.sin(seconds*.17)*.005;
-   const cycle=seconds%5.8;blink=Math.exp(-Math.pow((cycle-3.5)/.082,2.0));gaze=Math.sin(seconds*.59)*.8;gazeY=Math.sin(seconds*.37)*.42;
+   // Independent nonperiodic eased keyframes with a rest interval at each
+   // end. No metronomic head/leg wobble. Motion is continuous across layouts.
+   const ease=(v)=>v*v*v*(v*(v*6-15)+10);
+   const drift=(rate,seed)=>{const x=seconds*rate+seed,n=Math.floor(x),u=clamp((x-n-.16)/.67,0,1);
+    const val=i=>Math.sin(i*2.173+seed*8.317)*.72+Math.sin(i*4.37+seed*2.4)*.28;return val(n)+(val(n+1)-val(n))*ease(u)};
+   const approach=(v,target,rate)=>v+(target-v)*(1-Math.exp(-dt*rate));
+   const phase=getMotionState();
+   attend=approach(attend,phase==="listening"?1:0,3.1);
+   ponder=approach(ponder,phase==="waiting"||phase==="thinking"?1:0,2.4);
+   lean=drift(.28,2.8)*.92+attend*.15;
+   shoulders=drift(.34,.8)*.88;hands=drift(.37,1.6)*.85;
+   legs=drift(.29,3.9)*.88;ankle=drift(.48,1.4)*.78;calf=drift(.31,2.2)*.80;
+   breath=Math.sin(seconds*1.39+.11*Math.sin(seconds*.21));
+   yaw=drift(.43,1.9)*.72;head=drift(.31,4.7)*.020+ponder*.008;
+   gaze=drift(.86,3.7)*.86;gazeY=drift(.63,6.2)*.51-ponder*.18;
+   // Varied blink timing and fast closure/softer opening.
+   const tBlink=seconds%8.71, blinkAt=3.05+.38*Math.sin(Math.floor(seconds/8.71)*2.8);
+   const bDelta=tBlink-blinkAt;blink=Math.exp(-Math.pow(bDelta/(bDelta<0?.058:.096),2));
+   nod=drift(.38,5.6)*.45+attend*.26;arm=drift(.47,2.3)*.55;
    if(analyser&&audio&&!audio.paused&&!audio.ended&&!audio.seeking&&audio.readyState>=2&&audioCtx?.state==="running"){
     analyser.getFloatTimeDomainData(samples);let mean=0;for(const x of samples)mean+=x*x;const rms=Math.sqrt(mean/samples.length);const measured=clamp((rms-.008)*5.4,0,1);smoothed+=(measured-smoothed)*(measured>smoothed?.48:.24);energy=smoothed;
    }else if(externalAnalyser&&externalAudio&&!externalAudio.paused&&!externalAudio.ended&&externalAudio.readyState>=2&&audioCtx?.state==="running"){
@@ -120,11 +174,17 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
     // not a waveform measurement or phoneme synchronization.
     smoothed=0;energy=.19+.27*Math.abs(Math.sin(seconds*8.7)*Math.sin(seconds*3.1));
    }else smoothed=0;
-  }else smoothed=0;
-  renderer.render([yaw,head,breath,blink],[gaze,gazeY,energy],[lean,shoulders,hands,legs]);frameCount++;snapshot={authorized,head,blink,mouth:energy,breath,gaze,lean,shoulders,hands,legs,frames:frameCount};
+   // Speech gestures respond to actual output, not input recording, typing,
+   // or pending requests. The torso reacts more slowly than the lips.
+   react=approach(react,energy,energy>react?4.2:2.4);
+   const phrasing=.6+.4*drift(1.13,3.8);
+   nod+=react*phrasing*.75;arm+=react*phrasing*.78;
+   shoulders+=react*.23*drift(.85,7.2);lean+=react*.22;ankle+=react*.24*drift(.54,4.1);
+  }else {smoothed=0;react=attend=ponder=0;}
+  renderer.render([yaw,head,breath,blink],[gaze,gazeY,energy],[lean,shoulders,hands,legs],[nod,arm,ankle,calf]);frameCount++;snapshot={authorized,head,blink,mouth:energy,breath,gaze,lean,shoulders,hands,legs,nod,arm,ankle,calf,react,attend,ponder,frames:frameCount};
  }
- function tick(t){raf=0;if(!still())return;if(reduced.matches){draw(t,true);return;}if(t-lastFrame>=1000/24){lastFrame=t;draw(t);}raf=requestAnimationFrame(tick);}
- function wake(){if(raf||!still()||!renderer)return;raf=requestAnimationFrame(tick);}
+ function tick(t){raf=0;if(!still())return;if(reduced.matches){draw(t,true);return;}if(t-lastFrame>=1000/30-1){lastFrame=t;draw(t);}raf=requestAnimationFrame(tick);}
+ function wake(){if(raf||!still()||!renderer)return;lastMotionFrame=null;raf=requestAnimationFrame(tick);}
  async function sync(){
   if(checking)return;checking=true;const at=generation;
   try{
@@ -150,11 +210,11 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
    await audio.play();return true;
   }catch{return false;}
  }
- function setSpeechActive(value){speechActive=value===true&&authorized;if(!speechActive)smoothed=0;wake()}
+ function setSpeechActive(value){speechActive=value===true&&authorized;if(!speechActive){smoothed=0;react=0;}wake()}
  function setSpeechAudio(element){
   if(element===externalAudio)return;
   try{externalSource?.disconnect();externalAnalyser?.disconnect()}catch{}
-  externalSource=null;externalAnalyser=null;externalSamples=null;externalAudio=null;smoothed=0;
+  externalSource=null;externalAnalyser=null;externalSamples=null;externalAudio=null;smoothed=0;react=0;
   if(!authorized||!element||element.tagName!=="AUDIO")return;
   externalAudio=element;
   try{audioCtx??=new AudioContext();const context=audioCtx;
@@ -166,7 +226,7 @@ export function mountRoyePuppet(host,{profileHost,verifyPremium,assetPath="/priv
    }).catch(()=>{});
   }catch{}
  }
- function pause(){audio?.pause();speechActive=false;smoothed=0;}
+ function pause(){audio?.pause();speechActive=false;smoothed=0;react=0;}
  const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);if(!visible){cancelAnimationFrame(raf);raf=0;}else wake()});observer.observe(host);
  function visibility(){if(document.hidden){cancelAnimationFrame(raf);raf=0;pause();}else{void sync();wake();}}
  function motion(){cancelAnimationFrame(raf);raf=0;if(authorized&&renderer){draw(performance.now(),true);wake();}}
