@@ -10,9 +10,11 @@ const help={
 function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=()=>{}}){
   if(!dialog||!supportButton||!royceButton)return null;
   const $=id=>dialog.querySelector("#"+id),form=$("diamondPersonaForm"),input=$("diamondPersonaInput"),submit=$("diamondPersonaSend"),transcript=$("diamondPersonaTranscript"),status=$("diamondPersonaStatus"),shortcuts=$("diamondPersonaShortcuts");
-  let active="",key="",epoch=0,controller=null,busy=false,allow=false,threads={support:[],royce:[]};
+  let active="",key="",epoch=0,controller=null,busy=false,allow=false,voiceCall=null,threads={support:[],royce:[]};
   const eligible=()=>isPremium()===true;
-  function abort(){epoch++;controller?.abort();controller=null;busy=false;input.disabled=false;submit.disabled=false}
+  function syncControls(){const blocked=busy||voiceCall?.state().active===true;input.disabled=blocked;submit.disabled=blocked}
+  function syncCall(){syncControls();voiceCall?.sync()}
+  function abort(){epoch++;controller?.abort();controller=null;busy=false;syncCall()}
   function render(pending=""){
     transcript.replaceChildren();
     const doc=dialog.ownerDocument,config=labels[active];
@@ -22,42 +24,48 @@ function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=(
     if(pending)bubble("user",pending);
     transcript.scrollTop=transcript.scrollHeight;
   }
-  function close(){abort();active="";input.value="";status.textContent="";transcript.replaceChildren();if(dialog.open)dialog.close()}
+  function close(){voiceCall?.end();abort();active="";input.value="";status.textContent="";transcript.replaceChildren();if(dialog.open)dialog.close();syncCall()}
   function sync(){
     const next=String(getMemberKey()||""),premium=eligible();
     if(next!==key){close();threads={support:[],royce:[]};key=next;}
     if(allow&&!premium){threads.royce=[];if(active==="royce")close();}
-    allow=premium;royceButton.hidden=!premium;royceButton.disabled=!premium;
+    allow=premium;royceButton.hidden=!premium;royceButton.disabled=!premium;syncCall();
   }
   async function open(assistant){
     sync();if(assistant==="royce"&&!eligible())return;
-    abort();active=assistant;const config=labels[active];input.value="";status.textContent="";
+    voiceCall?.end();abort();active=assistant;const config=labels[active];input.value="";status.textContent="";
     $("diamondPersonaTitle").textContent=config.title;$("diamondPersonaIcon").textContent=config.emoji;$("diamondPersonaNote").textContent=config.note;
     dialog.setAttribute("data-assistant",assistant);shortcuts.hidden=assistant!=="support";
     if(assistant==="royce")threads.royce=[];
-    render();onOpen();if(!dialog.open)dialog.showModal();
+    render();onOpen();if(!dialog.open)dialog.showModal();syncCall();
     if(assistant!=="royce")return;
-    const turn=epoch;controller=new AbortController();busy=true;input.disabled=true;submit.disabled=true;status.textContent="Loading your private conversation…";
+    const turn=epoch;controller=new AbortController();busy=true;syncCall();status.textContent="Loading your private conversation…";
     try{
       const response=await root.fetch("/api/assistant-persona?assistant=royce",{cache:"no-store",signal:controller.signal});
       const data=await response.json();if(!response.ok)throw Error(data.error||"Royce could not load.");
       if(epoch!==turn||active!=="royce"||!eligible())return;
       threads.royce=Array.isArray(data.messages)?data.messages:[];render();status.textContent="";
     }catch(error){if(epoch===turn){status.textContent=error.message||"Royce could not load. Reopen to retry.";}}
-    finally{if(epoch===turn){controller=null;busy=false;input.disabled=false;submit.disabled=false;}}
+    finally{if(epoch===turn){controller=null;busy=false;syncCall();}}
   }
-  form.addEventListener("submit",async event=>{
-    event.preventDefault();if(busy||!active)return;if(active==="royce"&&!eligible()){sync();return;}
-    const message=input.value.trim();if(!message)return;
-    const assistant=active,turn=++epoch,history=threads[assistant];busy=true;input.disabled=true;submit.disabled=true;controller=new AbortController();status.textContent=labels[assistant].title+" is thinking…";render(message);
+  async function sendMessage(message,{signal,source="text"}={}){
+    if(signal?.aborted||busy||!active)throw Error("The conversation is not ready.");
+    if(active==="royce"&&!eligible()){sync();throw Object.assign(Error("Royce requires verified Premium access."),{status:403})}
+    if(source==="call"&&(active!=="royce"||!voiceCall?.state().active))throw Error("The Royce call ended.");
+    if(source!=="call"&&voiceCall?.state().active)throw Error("Hang up before typing a message.");
+    message=String(message||"").trim();if(!message||message.length>4000)throw Error("Enter a message of up to 4,000 characters.");
+    const assistant=active,turn=++epoch,history=threads[assistant],requestController=new AbortController();controller=requestController;busy=true;syncCall();
+    const abortRequest=()=>requestController.abort();signal?.addEventListener("abort",abortRequest,{once:true});if(signal?.aborted)abortRequest();
+    status.textContent=labels[assistant].title+" is thinking…";render(message);
     try{
-      const response=await root.fetch("/api/assistant-persona",{method:"POST",headers:{"content-type":"application/json"},signal:controller.signal,body:JSON.stringify({assistant,message,...(assistant==="support"?{history:history.slice(-6)}:{})})});
-      const data=await response.json();if(!response.ok)throw Error(data.error||"The assistant is unavailable.");
-      if(epoch!==turn||active!==assistant||assistant==="royce"&&!eligible())return;
-      threads[assistant]=Array.isArray(data.messages)?data.messages:[...history,{role:"user",content:message},{role:"assistant",content:data.answer}];input.value="";render();status.textContent="";
-    }catch(error){if(epoch===turn){render();status.textContent=error.message||"Message could not be sent. Try again.";}}
-    finally{if(epoch===turn){busy=false;controller=null;input.disabled=false;submit.disabled=false;}}
-  });
+      const response=await root.fetch("/api/assistant-persona",{method:"POST",headers:{"content-type":"application/json"},signal:requestController.signal,body:JSON.stringify({assistant,message,...(assistant==="support"?{history:history.slice(-6)}:{})})});
+      const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error||"The assistant is unavailable."),{status:response.status});
+      if(requestController.signal.aborted||epoch!==turn||active!==assistant||assistant==="royce"&&!eligible())throw Error("The conversation ended.");
+      threads[assistant]=Array.isArray(data.messages)?data.messages:[...history,{role:"user",content:message},{role:"assistant",content:data.answer}];if(source!=="call")input.value="";render();status.textContent="";return data.answer;
+    }catch(error){if(epoch===turn){render();status.textContent=requestController.signal.aborted?"":error.message||"Message could not be sent. Try again."}throw error;}
+    finally{signal?.removeEventListener("abort",abortRequest);if(epoch===turn){busy=false;controller=null;syncCall();}}
+  }
+  form.addEventListener("submit",event=>{event.preventDefault();if(!input.value.trim())return;void sendMessage(input.value).catch(()=>{});});
   shortcuts.addEventListener("click",event=>{
     const button=event.target.closest("[data-diamond-help]");if(!button||active!=="support"||busy)return;
     const key=button.dataset.diamondHelp;if(!help[key])return;
@@ -67,6 +75,7 @@ function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=(
   $("diamondPersonaClose").addEventListener("click",close);
   dialog.addEventListener("cancel",event=>{event.preventDefault();close()});
   dialog.addEventListener("close",()=>{if(!dialog.open&&active)close()});
+  voiceCall=root.DiamondRoyceCall?.mount({dialog,isEligible:()=>active==="royce"&&dialog.open&&eligible(),getMemberKey,canStart:()=>!busy,sendTurn:(message,{signal})=>sendMessage(message,{signal,source:"call"}),stopOtherVoice:()=>{root.diamondWakeWorkspace?.stop("Wake listening stopped for the Royce call.");root.diamondComposerWorkspace?.reset("Foreground voice stopped for the Royce call.")},onActive:syncControls})||null;
   sync();return Object.freeze({sync,close});
 }
 root.DiamondPersonaPanel=Object.freeze({mount});
