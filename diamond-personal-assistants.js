@@ -76,7 +76,7 @@ function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=(
   dialog.addEventListener("cancel",event=>{event.preventDefault();close()});
   dialog.addEventListener("close",()=>{if(!dialog.open&&active)close()});
   voiceCall=root.DiamondRoyceCall?.mount({dialog,isEligible:()=>active==="royce"&&dialog.open&&eligible(),getMemberKey,canStart:()=>!busy,verifySession:async({signal})=>{
-    const response=await root.fetch("/api/auth/me",{cache:"no-store",signal});
+    const response=await root.fetch("/api/auth/me?scope=premium-check",{cache:"no-store",signal});
     if(!response.ok){if(response.status===401||response.status===403)return false;throw Error("Account verification unavailable.")}
     const data=await response.json();
     return data?.authenticated===true&&data?.entitlements?.premium===true&&String(data.diamondId||data.email||"")===String(getMemberKey()||"");

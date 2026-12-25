@@ -18,7 +18,7 @@ try {
   window.confirm=()=>true;
   window.fetch=async(path,init={})=>{
    if(path==='/api/assistant-persona?assistant=royce')return Response.json({assistant:'royce',messages:[]});
-   if(path==='/api/auth/me'){checks++;return Response.json({authenticated:verified,entitlements:{premium:verified},diamondId:member})}
+   if(path==='/api/auth/me?scope=premium-check'){checks++;return Response.json({authenticated:verified,entitlements:{premium:verified},diamondId:member})}
    throw Error('Unexpected route');
   };
   window.panel=DiamondPersonaPanel.mount({dialog:document.getElementById('diamondAssistantDialog'),supportButton:document.getElementById('support'),royceButton:document.getElementById('royce'),isPremium:()=>true,getMemberKey:()=>member});

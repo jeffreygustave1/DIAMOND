@@ -3,7 +3,8 @@ import {json} from "./_shared.js";
 
 export async function onRequestGet({request,env}){
   try{
-    const session=await getSession(request,env);
+    const premiumCheck=new URL(request.url).searchParams.get("scope")==="premium-check";
+    const session=await getSession(request,env,{strict:premiumCheck});
     if(!session?.user_id)return json({authenticated:false,workspace:"guest"});
     const user=await env.DB.prepare("SELECT email FROM users WHERE id=?").bind(session.user_id).first();
     if(!user)return json({authenticated:false,workspace:"guest"});
@@ -22,6 +23,9 @@ export async function onRequestGet({request,env}){
         premium=grant?.premium===1;
       }catch{}
     }
+    // Frequent foreground-call checks need only the same authenticated account
+    // identity and current grant. Do not fetch profile photos or linked metadata.
+    if(premiumCheck)return json({authenticated:true,email:identity?.diamond_id?null:user.email,diamondId:identity?.diamond_id||null,entitlements:{premium}});
     try{
       const rows=await env.DB.prepare("SELECT provider,provider_email FROM identity_links WHERE user_id=?").bind(session.user_id).all();
       for(const row of rows.results||[])linked.push({provider:String(row.provider),identifier:String(row.provider_email||"")});

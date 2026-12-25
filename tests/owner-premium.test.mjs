@@ -15,20 +15,20 @@ async function fixture(t,{withGrants=true}={}){
     INSERT INTO users VALUES ('owner','owner@identity.invalid'),('member','member@identity.invalid'),('local','local@example.invalid');
     INSERT INTO diamond_identity_links VALUES ('owner-sub','owner','owner-name'),('other-sub','member','owner-name');`);
   if(withGrants){raw.exec(schema);raw.prepare("INSERT INTO diamond_owner_premium_grants VALUES (?,?)").run("owner-sub",new Date().toISOString());}
-  const DB={prepare(sql){return {args:[],bind(...args){this.args=args;return this;},async first(){return raw.prepare(sql).get(...this.args)||null;},async all(){return {results:raw.prepare(sql).all(...this.args)};}};}};
+  const queries=[];const DB={prepare(sql){queries.push(sql);return {args:[],bind(...args){this.args=args;return this;},async first(){return raw.prepare(sql).get(...this.args)||null;},async all(){return {results:raw.prepare(sql).all(...this.args)};}};}};
   const tokens={owner:"o".repeat(43),member:"m".repeat(43),local:"l".repeat(43),guest:"g".repeat(43),expired:"e".repeat(43)};
   for(const [key,token] of Object.entries(tokens)){
     const user=key==="guest"?null:key==="expired"?"owner":key;
     raw.prepare("INSERT INTO guest_sessions VALUES (?,?,?,?)").run(await hashSecret(token),user||"guest",user,key==="expired"?"2000-01-01T00:00:00Z":"2099-01-01T00:00:00Z");
   }
-  async function me(key,extra={}){
-    const request=new Request("https://diamondchat.pages.dev/api/auth/me?premium=true",{headers:{...(tokens[key]?{cookie:"diamond_guest="+tokens[key]}:{}),...extra}});
+  async function me(key,extra={},scope="premium=true"){
+    const request=new Request("https://diamondchat.pages.dev/api/auth/me?"+scope,{headers:{...(tokens[key]?{cookie:"diamond_guest="+tokens[key]}:{}),...extra}});
     const response=await onRequestGet({request,env:{DB}});
     assert.equal(response.status,200);
     assert.equal(response.headers.get("cache-control"),"no-store");
     return response.json();
   }
-  return {raw,me};
+  return {raw,me,queries};
 }
 test("owner grant follows the verified DIAMOND subject across refresh and rename, not username",async t=>{
   const {raw,me}=await fixture(t);
@@ -55,4 +55,16 @@ test("grant revocation and missing storage fail closed without breaking member s
   const result=await b.me("owner");
   assert.equal(result.authenticated,true);
   assert.equal(result.entitlements.premium,false);
+});
+
+test("lightweight Premium scope requires same live cookie and omits profile, linked metadata and raw subject",async t=>{
+ const {raw,me,queries}=await fixture(t);queries.length=0;
+ const result=await me("owner",{},"scope=premium-check");
+ assert.deepEqual(result,{authenticated:true,email:null,diamondId:"owner-name",entitlements:{premium:true}});
+ assert.equal(queries.length,4);assert.ok(!queries.some(sql=>sql.includes("user_profiles")||sql.includes("provider_email")));
+ assert.equal((await me("member",{"x-diamond-premium":"true"},"scope=premium-check")).entitlements.premium,false);
+ assert.equal((await me("guest",{"x-diamond-premium":"true"},"scope=premium-check")).authenticated,false);
+ assert.equal((await me("expired",{},"scope=premium-check")).authenticated,false);
+ raw.prepare("DELETE FROM diamond_owner_premium_grants WHERE sub=?").run("owner-sub");
+ assert.equal((await me("owner",{},"scope=premium-check")).entitlements.premium,false);
 });
