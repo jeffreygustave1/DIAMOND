@@ -4,12 +4,12 @@ import {readFile} from "node:fs/promises";
 await import("../diamond-wake-listener.js");
 const {mount,parseWake,allowedName,desktopBrowser}=globalThis.DiamondWakeListener;
 function fixture({supported=true,consent=true,installed=true,desktop=false,premium=false}={}){
- let member=false,picker=null,pickerVisible=false,visibility,signins=0,installs=0,flashes=0,clears=0,created=0,recorder,aborted=0,drafts=[],scheduled=new Map(),serial=0,spoken=[],utterance,attrs={},listeners={};const status={textContent:""};
+ let member=false,picker=null,pickerVisible=false,visibility,signins=0,installs=0,flashes=0,clears=0,created=0,recorder,aborted=0,drafts=[],scheduled=new Map(),serial=0,spoken=[],utterance,clock=0,consents=0,signals=[],attrs={},listeners={};const status={textContent:""};
  const button={addEventListener(event,fn){listeners[event]=fn},setAttribute(k,v){attrs[k]=v},classList:{add(){},remove(){}}};
  const doc={hidden:false,addEventListener(_event,fn){visibility=fn}};
  class Recognition{constructor(){created++;recorder=this}start(){this.onstart()}abort(){aborted++}}
- const w=mount({button,status,isMember:()=>member,getMemberKey:()=>member?"test-member":"",hasVerifiedPremium:()=>premium,onPickerVisibility:value=>pickerVisible=value,onPicker:item=>picker=item,onClosePicker:()=>{picker=null},readPreference:async()=>({value:"",save(){}}),isInstalled:()=>installed,isDesktop:()=>desktop,install:note=>{installs++;note("Add DIAMOND as an app")},onFlash:()=>flashes++,clearFlash:()=>clears++,onSignIn:()=>signins++,onCommand:async x=>{drafts.push(x);return "answer "+x},synthesis:{speak(u){utterance=u;spoken.push(u.text)},cancel(){utterance=null}},Utterance:class{constructor(text){this.text=text}},doc,Recognition:supported?Recognition:null,confirm:()=>consent,schedule:(fn,ms)=>{const id=++serial;scheduled.set(id,{fn,ms});return id},cancel:id=>scheduled.delete(id)});
- return {w,attrs,status,drafts,spoken,finish:async()=>{await Promise.resolve();utterance?.onend()},click:()=>listeners.click(),pointer:(kind,event={})=>listeners[kind]?.({button:0,clientX:0,clientY:0,preventDefault(){},...event}),get picker(){return picker},get pickerVisible(){return pickerVisible},setPremium(value){premium=value;w.sync()},get installs(){return installs},get flashes(){return flashes},get clears(){return clears},get signins(){return signins},get created(){return created},get aborted(){return aborted},get recorder(){return recorder},member(value){member=value;w.sync()},hidden(){doc.hidden=true;visibility()},expire(){const found=[...scheduled].sort((a,b)=>a[1].ms-b[1].ms)[0];if(found){scheduled.delete(found[0]);found[1].fn()}},result(text){recorder.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})}};
+ const w=mount({button,status,isMember:()=>member,getMemberKey:()=>member?"test-member":"",hasVerifiedPremium:()=>premium,onPickerVisibility:value=>pickerVisible=value,onPicker:item=>picker=item,onClosePicker:()=>{picker=null},readPreference:async()=>({value:"",save(){}}),isInstalled:()=>installed,isDesktop:()=>desktop,install:note=>{installs++;note("Add DIAMOND as an app")},onFlash:()=>flashes++,clearFlash:()=>clears++,onSignIn:()=>signins++,onCommand:async(x,{signal})=>{drafts.push(x);signals.push(signal);return "answer "+x},synthesis:{speak(u){utterance=u;spoken.push(u.text)},cancel(){utterance=null}},Utterance:class{constructor(text){this.text=text}},doc,Recognition:supported?Recognition:null,confirm:()=>{consents++;return consent},now:()=>clock,schedule:(fn,ms)=>{const id=++serial;scheduled.set(id,{fn,ms});return id},cancel:id=>scheduled.delete(id)});
+ return {w,attrs,status,drafts,spoken,signals,scheduled,get consents(){return consents},advance(ms){clock+=ms},finish:async()=>{await Promise.resolve();utterance?.onend()},click:()=>listeners.click(),pointer:(kind,event={})=>listeners[kind]?.({button:0,clientX:0,clientY:0,preventDefault(){},...event}),get picker(){return picker},get pickerVisible(){return pickerVisible},setPremium(value){premium=value;w.sync()},get installs(){return installs},get flashes(){return flashes},get clears(){return clears},get signins(){return signins},get created(){return created},get aborted(){return aborted},get recorder(){return recorder},member(value){member=value;w.sync()},hidden(){doc.hidden=true;visibility()},expire(ms){const found=ms===undefined?[...scheduled].sort((a,b)=>a[1].ms-b[1].ms)[0]:[...scheduled].find(x=>x[1].ms===ms);if(found){scheduled.delete(found[0]);clock+=found[1].ms;found[1].fn()}},result(text){recorder.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})}};
 }
 test("guest never constructs speech recognizer; consent refusal and unsupported browser do not start",()=>{
  const a=fixture();a.click();assert.equal(a.signins,1);assert.equal(a.created,0);
@@ -20,17 +20,17 @@ test("wake prefix is anchored and command is dispatched and spoken",async()=>{
  assert.equal(parseWake("I saw Diamond"),null);assert.equal(parseWake("diamondback"),null);
  const a=fixture();a.member(true);a.click();assert.equal(a.attrs["aria-pressed"],"true");
  a.expire();a.result("I saw Diamond");assert.equal(a.drafts.length,0);
- a.result("Okay Diamond, hello there");assert.deepEqual(a.drafts,["hello there"]);assert.equal(a.aborted,1);await a.finish();assert.deepEqual(a.spoken,["answer hello there"]);assert.equal(a.w.active,false);
+ a.result("Okay Diamond, hello there");assert.deepEqual(a.drafts,["hello there"]);assert.equal(a.aborted,1);await a.finish();assert.deepEqual(a.spoken,["answer hello there"]);assert.equal(a.w.active,true);assert.equal(a.created,2);a.click();assert.equal(a.w.active,false);
 });
 test("exact wake grants a bounded next-command window; other ambient phrases ignored",()=>{
- const a=fixture();a.member(true);a.click();a.result("Hey Diamond");assert.match(a.status.textContent,/command/);a.expire();a.result("Ambient speech");assert.equal(a.drafts.length,0);
+ const a=fixture();a.member(true);a.click();a.result("Hey Diamond");assert.match(a.status.textContent,/7 seconds/);a.expire();a.result("Ambient speech");assert.equal(a.drafts.length,0);
  a.result("Diamond");a.result("What's the weather?");assert.deepEqual(a.drafts,["What's the weather?"]);
 });
-test("second tap, hidden page, error, end and membership loss stop recognition",()=>{
+test("second tap, hidden page, denied permission and membership loss stop recognition",()=>{
  const a=fixture();a.member(true);a.click();a.click();assert.equal(a.w.active,false);
  a.click();a.member(false);assert.equal(a.w.active,false);a.member(true);a.click();a.hidden();assert.equal(a.w.active,false);
  const b=fixture();b.member(true);b.click();b.recorder.onerror({error:"not-allowed"});assert.equal(b.w.active,false);assert.match(b.status.textContent,/denied/);
- b.click();b.recorder.onend();assert.equal(b.w.active,false);
+ b.click();b.recorder.onerror({error:"network"});assert.equal(b.w.active,false);
 });
 test("Awakening uses separate authorized chat turn and never writes the composer",async()=>{
  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
@@ -107,4 +107,27 @@ test("verified desktop member may foreground listen without app; guest remains g
 test("explicit tap accepts first question directly and speaks without draft; hiding cancels pending speech",async()=>{
  const a=fixture();a.member(true);a.click();a.result("what time is it");assert.deepEqual(a.drafts,["what time is it"]);assert.equal(a.aborted,1);await Promise.resolve();assert.deepEqual(a.spoken,["answer what time is it"]);a.hidden();assert.equal(a.w.active,false);
  const b=fixture();b.member(true);b.click();b.result("hello");b.hidden();await Promise.resolve();assert.equal(b.spoken.length,0);
+});
+
+test("one activation retains visible session; seven-second follow-ups auto-send, expiry restores wake-only, no repeated consent",async()=>{
+ const a=fixture();a.member(true);a.click();assert.equal(a.consents,1);
+ a.result("first");assert.equal(a.created,1);await a.finish();assert.equal(a.created,2);assert.equal(a.attrs["aria-pressed"],"true");
+ assert.ok([...a.scheduled.values()].some(t=>t.ms===7000));a.result("second");assert.deepEqual(a.drafts,["first","second"]);
+ await a.finish();a.expire(7000);a.result("ambient speech");assert.deepEqual(a.drafts,["first","second"]);
+ a.result("Okay Diamond, third");await a.finish();assert.deepEqual(a.drafts,["first","second","third"]);assert.equal(a.consents,1);
+ a.click();assert.equal(a.w.active,false);assert.equal(a.attrs["aria-pressed"],"false");assert.equal(a.scheduled.size,0);
+});
+test("normal speech-service endings rearm once without new consent; repeated rapid endings back off and stop",()=>{
+ const a=fixture();a.member(true);a.click();a.advance(5000);a.recorder.onend();assert.equal(a.w.active,true);a.expire(250);assert.equal(a.created,2);assert.equal(a.consents,1);
+ for(const delay of [500,1000,2000,2000]){a.recorder.onend();a.expire(delay)}
+ a.recorder.onend();assert.equal(a.w.active,false);assert.match(a.status.textContent,/repeatedly stopped/);
+ const b=fixture();b.member(true);b.click();b.recorder.onerror({error:"no-speech"});b.hidden();b.expire(500);assert.equal(b.created,1);assert.equal(b.w.active,false);
+});
+test("a follow-up that starts before expiry can finish afterward; ambient speech starting later is ignored",async()=>{
+ const a=fixture();a.member(true);a.click();a.result("first");await a.finish();a.recorder.onspeechstart();a.expire(7000);a.result("late final");assert.deepEqual(a.drafts,["first","late final"]);await a.finish();
+ a.expire(7000);a.recorder.onspeechstart();a.result("ambient after expiry");assert.equal(a.drafts.length,2);a.click();
+});
+test("manual off aborts pending turn and prevents late response and stale recognizer restart",async()=>{
+ const a=fixture();a.member(true);a.click();a.result("first");a.click();assert.equal(a.signals[0].aborted,true);await Promise.resolve();assert.equal(a.spoken.length,0);assert.equal(a.created,1);
+ const b=fixture();b.member(true);b.click();const stale=b.recorder.onresult;b.recorder.onend();b.expire(500);stale({resultIndex:0,results:[Object.assign([{transcript:"Hey Diamond, old"}],{isFinal:true})]});assert.equal(b.w.active,true);assert.equal(b.drafts.length,0);b.click();
 });
