@@ -86,6 +86,10 @@ function style(doc,scope){
  .diamond-studio-draft form{display:grid;gap:10px;padding:10px 0;max-width:440px;grid-template-columns:minmax(0,1fr)}
  .diamond-studio-draft :is(input,button){box-sizing:border-box;width:100%;display:block;min-height:40px;padding:8px;border-radius:8px;border:1px solid #b79050;background:transparent;color:inherit;font:inherit}
  .diamond-studio-draft button{cursor:pointer;background:#aa824522}
+ .diamond-code-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+ .diamond-code-actions button{border:1px solid rgba(170,150,110,.45);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.84em;padding:7px 10px;cursor:pointer}
+ .diamond-code-actions button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+ .diamond-code-actions span{font-size:.84em;flex-basis:100%}
  .diamond-rendered-message pre::-webkit-scrollbar{display:none}
  .diamond-rendered-message pre code{display:block;padding:0;background:none;white-space:pre;overflow-wrap:normal}
  .diamond-rendered-message a{color:var(--gold,#d8b77e);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
@@ -101,6 +105,45 @@ function appendInline(parent,tokens,doc){
   if(token.children)appendInline(el,token.children,doc);else el.textContent=token.text||"";
   parent.appendChild(el);
  }
+}
+function codeActions(doc,block){
+ const box=doc.createElement("div"),copy=doc.createElement("button"),status=doc.createElement("span");
+ box.className="diamond-code-actions";
+ box.setAttribute("role","group");
+ box.setAttribute("aria-label","Code block actions");
+ status.setAttribute("role","status");
+ copy.type="button";
+ copy.textContent="Copy code";
+ copy.addEventListener("click",async()=>{
+  try{
+   const clipboard=doc.defaultView?.navigator?.clipboard;
+   if(!clipboard?.writeText)throw new Error("Clipboard unavailable");
+   await clipboard.writeText(block.text);
+   status.textContent="Code copied.";
+  }catch{status.textContent="Could not copy automatically. Select the code to copy manually."}
+ });
+ box.appendChild(copy);
+ if(/^(lua|luau|roblox)$/i.test(block.language)){
+  const download=doc.createElement("button");
+  download.type="button";
+  download.textContent="Download .luau";
+  download.addEventListener("click",()=>{
+   const urls=doc.defaultView.URL;
+   let url;
+   try{
+    url=urls.createObjectURL(new Blob([block.text],{type:"text/plain;charset=utf-8"}));
+    const link=doc.createElement("a");
+    link.href=url;
+    link.download="DiamondScript.luau";
+    link.click();
+    status.textContent="Luau source downloaded. Review before running in Roblox Studio.";
+   }catch{status.textContent="Could not download the file. Copy the code instead."}
+   finally{if(url)doc.defaultView.setTimeout?.(()=>urls.revokeObjectURL(url),30000)}
+  });
+  box.appendChild(download);
+ }
+ box.appendChild(status);
+ return box;
 }
 function robloxDownload(doc,text){
  const box=doc.createElement("div"),kind=doc.createElement("select"),button=doc.createElement("button");
@@ -181,6 +224,7 @@ function render(container,value){
   container.appendChild(el);
   if(block.type==="codeBlock" && block.closed && block.text.trim() && value.length<=MAX &&
      doc.defaultView?.URL?.createObjectURL && !block.text.includes("\0") && new Blob([block.text]).size<=131072){
+   container.appendChild(codeActions(doc,block));
    if(/^(lua|luau|roblox)$/i.test(block.language)&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff\ud800-\udfff]/u.test(block.text)){
     container.appendChild(robloxDownload(doc,block.text));
    }
