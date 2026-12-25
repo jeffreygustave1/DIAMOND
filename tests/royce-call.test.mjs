@@ -17,7 +17,7 @@ function fixture(overrides={}){
  class Utterance{constructor(text){this.text=text}}
  const synthesis={speak(u){utterances.push(u);u.onstart?.()},cancel(){cancels++}};
  const sendTurn=(message,{signal})=>new Promise((resolve,reject)=>{calls.push({message,signal,resolve,reject})});
- const controller=DiamondRoyceCall.createController({host,doc,Recognition,synthesis,Utterance,isEligible:()=>premium,getMemberKey:()=>key,canStart:()=>ready,consent:()=>allow,stopOtherVoice:()=>otherVoiceStops++,sendTurn,onState:s=>states.push(s),schedule:(fn,ms)=>{const i=++next;timers.set(i,{fn,ms});return i},clear:id=>timers.delete(id),...overrides});
+ const controller=DiamondRoyceCall.createController({host,doc,Recognition,synthesis,Utterance,isEligible:()=>premium,getMemberKey:()=>key,canStart:()=>ready,consent:()=>allow,stopOtherVoice:()=>otherVoiceStops++,sendTurn,onState:s=>states.push(s),schedule:(fn,ms)=>{const i=++next;timers.set(i,{fn:()=>{timers.delete(i);fn()},ms});return i},clear:id=>timers.delete(id),...overrides});
  return {controller,calls,recognitions,utterances,doc,host,timers,states,setPremium:v=>{premium=v},setKey:v=>{key=v},setAllow:v=>{allow=v},setReady:v=>{ready=v},get otherVoiceStops(){return otherVoiceStops},get cancels(){return cancels}};
 }
 test('Royce call starts only from consented visible verified account and ready conversation',()=>{
@@ -56,7 +56,7 @@ test('no-speech, permission denial and oversized/partial speech never send',()=>
  const t=fixture();t.controller.start();t.recognitions[0].onerror({error:'no-speech'});assert.equal(t.controller.state().phase,'paused');assert.equal(t.calls.length,0);t.controller.resume();t.recognitions[1].final('x'.repeat(4001));t.recognitions[1].finish();assert.equal(t.controller.state().phase,'paused');assert.equal(t.calls.length,0);t.controller.resume();t.recognitions[2].onerror({error:'not-allowed'});assert.equal(t.controller.state().active,false);assert.equal(t.calls.length,0);
 });
 test('listening and entire call have bounded deadlines and never send interrupted text',()=>{
- const t=fixture();t.controller.start();t.recognitions[0].final('Not completed');const listen=[...t.timers.values()].find(x=>x.ms===45000);listen.fn();assert.equal(t.controller.state().phase,'paused');assert.equal(t.calls.length,0);t.controller.resume();const limit=[...t.timers.values()].find(x=>x.ms===15*60*1000);limit.fn();assert.equal(t.controller.state().active,false);assert.equal(t.recognitions[1].aborted,true);
+ const t=fixture();t.controller.start();t.recognitions[0].final('Not completed');const listen=[...t.timers.values()].find(x=>x.ms===45000);listen.fn();assert.equal(t.controller.state().phase,'paused');assert.equal(t.calls.length,0);t.controller.resume();const limit=[...t.timers.values()].find(x=>x.ms===5*60*60*1000);limit.fn();assert.equal(t.controller.state().active,false);assert.equal(t.recognitions[1].aborted,true);
 });
 test('a browser without real recognition and TTS fails closed',()=>{
  const t=fixture({Recognition:undefined,synthesis:null,Utterance:undefined});assert.equal(t.controller.state().supported,false);assert.equal(t.controller.start(),false);assert.equal(t.recognitions.length,0);
@@ -68,4 +68,24 @@ test("Interrupt cancels current TTS before listening again, preserves speaker, i
  assert.equal(t.cancels,1);assert.equal(t.controller.state().speaker,true);assert.equal(t.recognitions.length,2);stale();assert.equal(t.recognitions.length,2);
  t.recognitions[1].final("Follow-up");t.recognitions[1].finish();t.calls[1].resolve("Reply two");await flush();assert.equal(t.utterances[1].text,"Reply two");
  t.controller.toggleMute();assert.equal(t.controller.interrupt(),false);assert.equal(t.controller.state().phase,"muted");assert.equal(t.recognitions.length,2);t.controller.end();
+});
+
+test("ongoing calls can exceed two hours but end at five hours; after hangup a new call can start",()=>{
+ const t=fixture();t.controller.start();const limit=[...t.timers.values()].find(x=>x.ms===5*60*60*1000);assert.ok(limit);assert.ok(![...t.timers.values()].some(x=>x.ms===15*60*1000));
+ t.controller.end();assert.equal(t.timers.size,0);assert.equal(t.controller.start(),true);assert.equal(t.recognitions.length,2);t.controller.end();
+});
+test("periodic authenticated check ends a revoked call even while muted; reconnect starts fresh",async()=>{
+ let allowed=true,checks=0;const t=fixture({verifySession:async()=>{checks++;return allowed}});
+ t.controller.start();t.controller.toggleMute();let verify=[...t.timers.values()].find(x=>x.ms===5*60*1000);verify.fn();await flush();
+ assert.equal(checks,1);assert.equal(t.controller.state().active,true);assert.equal(t.controller.state().muted,true);
+ allowed=false;verify=[...t.timers.values()].find(x=>x.ms===5*60*1000);verify.fn();await flush();
+ assert.equal(t.controller.state().active,false);assert.match(t.controller.state().note,/Premium session ended/);
+ allowed=true;assert.equal(t.controller.start(),false);t.setKey("");t.controller.sync();t.setKey("verified-subject");t.controller.sync();assert.equal(t.controller.start(),true);t.controller.end();
+});
+test("verification network failure or hung check ends safely; hangup cancels verification and stale result cannot affect new call",async()=>{
+ const checks=[];const t=fixture({verifySession:({signal})=>new Promise(resolve=>checks.push({signal,resolve}))});
+ t.controller.start();let verify=[...t.timers.values()].find(x=>x.ms===5*60*1000);verify.fn();assert.equal(checks.length,1);
+ t.controller.end();assert.equal(checks[0].signal.aborted,true);t.controller.start();checks[0].resolve(false);await flush();assert.equal(t.controller.state().active,true);
+ verify=[...t.timers.values()].find(x=>x.ms===5*60*1000);verify.fn();const deadline=[...t.timers.values()].find(x=>x.ms===10000);deadline.fn();assert.equal(checks[1].signal.aborted,true);assert.equal(t.controller.state().active,false);assert.match(t.controller.state().note,/timed out/);
+ const b=fixture({verifySession:async()=>{throw Error("offline")}});b.controller.start();[...b.timers.values()].find(x=>x.ms===5*60*1000).fn();await flush();assert.equal(b.controller.state().active,false);assert.match(b.controller.state().note,/reconnect/);
 });
