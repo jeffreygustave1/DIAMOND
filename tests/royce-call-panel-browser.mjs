@@ -21,7 +21,7 @@ try{
   };
   window.panel=DiamondPersonaPanel.mount({dialog:document.getElementById('diamondAssistantDialog'),supportButton:document.getElementById('support'),royceButton:document.getElementById('royce'),isPremium:()=>window.premium,getMemberKey:()=>window.member});
  });
- await page.locator('#royce').click(); const callButton=page.getByRole('button',{name:'Call Royce'});await callButton.waitFor();await callButton.click();
+ await page.locator('#royce').click(); const callButton=page.getByRole('button',{name:'Call ROYES'});await callButton.waitFor();await callButton.click();
  assert.equal(await page.locator('#diamondPersonaInput').isDisabled(),true);assert.equal(await page.evaluate(()=>window.stopped),2);
  await page.evaluate(()=>window.recognitions.at(-1).finish('Hello privately'));
  await page.waitForFunction(()=>window.utterances.length===1);

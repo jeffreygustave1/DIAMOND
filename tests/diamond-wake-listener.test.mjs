@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 await import("../diamond-wake-listener.js");
 const {mount,parseWake,allowedName,desktopBrowser}=globalThis.DiamondWakeListener;
-function fixture({supported=true,consent=true,installed=true,desktop=false,premium=false}={}){
- let member=false,picker=null,pickerVisible=false,visibility,signins=0,installs=0,flashes=0,clears=0,created=0,recorder,aborted=0,drafts=[],scheduled=new Map(),serial=0,spoken=[],utterance,clock=0,consents=0,signals=[],attrs={},listeners={};const status={textContent:""};
+function fixture({supported=true,consent=true,installed=true,desktop=false,premium=false,savedName=""}={}){
+ let saved=[],member=false,picker=null,pickerVisible=false,visibility,signins=0,installs=0,flashes=0,clears=0,created=0,recorder,aborted=0,drafts=[],scheduled=new Map(),serial=0,spoken=[],utterance,clock=0,consents=0,signals=[],attrs={},listeners={};const status={textContent:""};
  const button={addEventListener(event,fn){listeners[event]=fn},setAttribute(k,v){attrs[k]=v},classList:{add(){},remove(){}}};
  const doc={hidden:false,addEventListener(_event,fn){visibility=fn}};
  class Recognition{constructor(){created++;recorder=this}start(){this.onstart()}abort(){aborted++}}
- const w=mount({button,status,isMember:()=>member,getMemberKey:()=>member?"test-member":"",hasVerifiedPremium:()=>premium,onPickerVisibility:value=>pickerVisible=value,onPicker:item=>picker=item,onClosePicker:()=>{picker=null},readPreference:async()=>({value:"",save(){}}),isInstalled:()=>installed,isDesktop:()=>desktop,install:note=>{installs++;note("Add DIAMOND as an app")},onFlash:()=>flashes++,clearFlash:()=>clears++,onSignIn:()=>signins++,onCommand:async(x,{signal})=>{drafts.push(x);signals.push(signal);return "answer "+x},synthesis:{speak(u){utterance=u;spoken.push(u.text)},cancel(){utterance=null}},Utterance:class{constructor(text){this.text=text}},doc,Recognition:supported?Recognition:null,confirm:()=>{consents++;return consent},now:()=>clock,schedule:(fn,ms)=>{const id=++serial;scheduled.set(id,{fn,ms});return id},cancel:id=>scheduled.delete(id)});
- return {w,attrs,status,drafts,spoken,signals,scheduled,get consents(){return consents},advance(ms){clock+=ms},finish:async()=>{await Promise.resolve();utterance?.onend()},click:()=>listeners.click(),pointer:(kind,event={})=>listeners[kind]?.({button:0,clientX:0,clientY:0,preventDefault(){},...event}),get picker(){return picker},get pickerVisible(){return pickerVisible},setPremium(value){premium=value;w.sync()},get installs(){return installs},get flashes(){return flashes},get clears(){return clears},get signins(){return signins},get created(){return created},get aborted(){return aborted},get recorder(){return recorder},member(value){member=value;w.sync()},hidden(){doc.hidden=true;visibility()},expire(ms){const found=ms===undefined?[...scheduled].sort((a,b)=>a[1].ms-b[1].ms)[0]:[...scheduled].find(x=>x[1].ms===ms);if(found){scheduled.delete(found[0]);clock+=found[1].ms;found[1].fn()}},result(text){recorder.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})}};
+ const w=mount({button,status,isMember:()=>member,getMemberKey:()=>member?"test-member":"",hasVerifiedPremium:()=>premium,onPickerVisibility:value=>pickerVisible=value,onPicker:item=>picker=item,onClosePicker:()=>{picker=null},readPreference:async()=>({value:savedName,save(value){saved.push(value)}}),isInstalled:()=>installed,isDesktop:()=>desktop,install:note=>{installs++;note("Add DIAMOND as an app")},onFlash:()=>flashes++,clearFlash:()=>clears++,onSignIn:()=>signins++,onCommand:async(x,{signal})=>{drafts.push(x);signals.push(signal);return "answer "+x},synthesis:{speak(u){utterance=u;spoken.push(u.text)},cancel(){utterance=null}},Utterance:class{constructor(text){this.text=text}},doc,Recognition:supported?Recognition:null,confirm:()=>{consents++;return consent},now:()=>clock,schedule:(fn,ms)=>{const id=++serial;scheduled.set(id,{fn,ms});return id},cancel:id=>scheduled.delete(id)});
+ return {w,attrs,status,drafts,spoken,signals,scheduled,saved,get consents(){return consents},advance(ms){clock+=ms},finish:async()=>{await Promise.resolve();utterance?.onend()},click:()=>listeners.click(),pointer:(kind,event={})=>listeners[kind]?.({button:0,clientX:0,clientY:0,preventDefault(){},...event}),get picker(){return picker},get pickerVisible(){return pickerVisible},setPremium(value){premium=value;w.sync()},get installs(){return installs},get flashes(){return flashes},get clears(){return clears},get signins(){return signins},get created(){return created},get aborted(){return aborted},get recorder(){return recorder},member(value){member=value;w.sync()},hidden(){doc.hidden=true;visibility()},expire(ms){const found=ms===undefined?[...scheduled].sort((a,b)=>a[1].ms-b[1].ms)[0]:[...scheduled].find(x=>x[1].ms===ms);if(found){scheduled.delete(found[0]);clock+=found[1].ms;found[1].fn()}},result(text){recorder.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})}};
 }
 test("guest never constructs speech recognizer; consent refusal and unsupported browser do not start",()=>{
  const a=fixture();a.click();assert.equal(a.signins,1);assert.equal(a.created,0);
@@ -57,16 +57,16 @@ test("viewport feedback is a one-second pointer-transparent white edge trace, re
  assert.match(html,/wakeTraceTimer=setTimeout\(clearWakeTrace,1000\)/);
 });
 test("Premium long press opens picker without mic; free long press suppresses click with no picker",()=>{
- const a=fixture({premium:true});a.member(true);a.pointer("pointerdown");a.expire();assert.deepEqual(a.picker.premium,["ROYES","ROYCE"]);assert.equal(a.picker.current,"Diamond");a.pointer("pointerup");a.click();assert.equal(a.created,0);
+ const a=fixture({premium:true});a.member(true);a.pointer("pointerdown");a.expire();assert.deepEqual(a.picker.premium,["ROYES"]);assert.equal(a.picker.current,"Diamond");a.pointer("pointerup");a.click();assert.equal(a.created,0);
  a.pointer("pointerdown");a.pointer("pointerup");a.click();assert.equal(a.created,1);
  const b=fixture();b.member(true);assert.equal(b.pickerVisible,false);b.pointer("pointerdown");b.expire();b.pointer("pointerup");b.click();assert.equal(b.picker,null);assert.equal(b.created,0);
  b.pointer("pointerdown");b.pointer("pointerup");b.click();assert.equal(b.created,1);
 });
 test("only verified Premium picker offers all three allowlisted wake names",()=>{
- assert.equal(allowedName("Custom",true),"");assert.equal(allowedName("ROYES",false),"");assert.equal(allowedName("ROYCE",true),"ROYCE");assert.equal(allowedName("ROYES",true),"ROYES");assert.equal(allowedName("ROYES",1),"");
- const a=fixture({premium:true});a.member(true);assert.equal(a.pickerVisible,true);a.w.openPicker();assert.deepEqual(a.picker.premium,["ROYES","ROYCE"]);assert.equal(a.picker.save("Custom"),"Choose an available wake name.");assert.equal(a.picker.save("ROYES"),"");
+ assert.equal(allowedName("Custom",true),"");assert.equal(allowedName("ROYES",false),"");assert.equal(allowedName("ROYCE",true),"");assert.equal(allowedName("ROYES",true),"ROYES");assert.equal(allowedName("ROYES",1),"");
+ const a=fixture({premium:true});a.member(true);assert.equal(a.pickerVisible,true);a.w.openPicker();assert.deepEqual(a.picker.premium,["ROYES"]);assert.equal(a.picker.save("Custom"),"Choose an available wake name.");assert.equal(a.picker.save("ROYES"),"");
  a.click();a.expire();a.result("Hey Royce, wrong");assert.equal(a.drafts.length,0);a.result("Hey Royes, hello");assert.deepEqual(a.drafts,["hello"]);
- a.w.openPicker();assert.equal(a.picker.save("ROYCE"),"");a.click();a.result("Hey Royce, hello again");assert.deepEqual(a.drafts,["hello","hello again"]);
+ a.w.openPicker();assert.equal(a.picker.save("ROYCE"),"Choose an available wake name.");assert.equal(a.picker.save("Diamond"),"");a.click();a.result("Hey Diamond, hello again");assert.deepEqual(a.drafts,["hello","hello again"]);
  a.setPremium(false);a.w.openPicker();assert.equal(a.picker,null);assert.equal(a.pickerVisible,false);a.click();a.result("Hey Diamond, free");assert.deepEqual(a.drafts,["hello","hello again","free"]);
  a.member(false);assert.equal(a.picker,null);a.w.openPicker();assert.equal(a.pickerVisible,false);
  const b=fixture({premium:"true"});b.member(true);b.w.openPicker();assert.equal(b.picker,null);assert.equal(b.pickerVisible,false);
@@ -99,7 +99,7 @@ test("desktop browser eligibility needs nonmobile desktop UA, fine pointer and h
 });
 test("verified desktop member may foreground listen without app; guest remains gated; Premium right-click opens names",()=>{
  const a=fixture({installed:false,desktop:true,premium:true});a.click();assert.equal(a.signins,1);assert.equal(a.created,0);a.member(true);
- let prevented=false;a.pointer("contextmenu",{preventDefault(){prevented=true}});assert.equal(prevented,true);assert.deepEqual(a.picker.premium,["ROYES","ROYCE"]);
+ let prevented=false;a.pointer("contextmenu",{preventDefault(){prevented=true}});assert.equal(prevented,true);assert.deepEqual(a.picker.premium,["ROYES"]);
  a.pointer("pointerdown");a.pointer("pointerup");a.click();assert.equal(a.w.active,true);assert.equal(a.installs,0);a.hidden();assert.equal(a.w.active,false);
  const b=fixture({installed:false,desktop:true});b.member(true);let freePrevented=false;b.pointer("contextmenu",{preventDefault(){freePrevented=true}});assert.equal(freePrevented,false);assert.equal(b.picker,null);b.click();assert.equal(b.w.active,true);
 });
@@ -130,4 +130,10 @@ test("a follow-up that starts before expiry can finish afterward; ambient speech
 test("manual off aborts pending turn and prevents late response and stale recognizer restart",async()=>{
  const a=fixture();a.member(true);a.click();a.result("first");a.click();assert.equal(a.signals[0].aborted,true);await Promise.resolve();assert.equal(a.spoken.length,0);assert.equal(a.created,1);
  const b=fixture();b.member(true);b.click();const stale=b.recorder.onresult;b.recorder.onend();b.expire(500);stale({resultIndex:0,results:[Object.assign([{transcript:"Hey Diamond, old"}],{isFinal:true})]});assert.equal(b.w.active,true);assert.equal(b.drafts.length,0);b.click();
+});
+
+test("a previously stored male wake preference migrates to ROYES and cannot be selected again",async()=>{
+ const a=fixture({premium:true,savedName:"ROYCE"});a.member(true);await new Promise(resolve=>setImmediate(resolve));
+ a.w.openPicker();assert.equal(a.picker.current,"ROYES");assert.deepEqual(a.picker.premium,["ROYES"]);assert.deepEqual(a.saved,["ROYES"]);
+ assert.equal(a.picker.save("ROYCE"),"Choose an available wake name.");assert.equal(a.created,0);
 });

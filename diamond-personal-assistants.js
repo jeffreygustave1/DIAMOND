@@ -1,7 +1,7 @@
-/* Dedicated DiamondChat assistant panels. The server—not these controls—authorizes Royce. */
+/* Dedicated DiamondChat assistant panels. The server—not these controls—authorizes ROYES. */
 (function(root){
 "use strict";
-const labels={support:{title:"Diamond Support",emoji:"",intro:"How can I help with your DIAMOND account or apps?",note:"AI-powered support · This conversation is not saved."},royce:{title:"Royce",emoji:"",intro:"Hi! What would you like to work on today?",note:"Premium personal assistant · Your last 20 messages are saved to your account."}};
+const labels={support:{title:"Diamond Support",emoji:"",intro:"How can I help with your DIAMOND account or apps?",note:"AI-powered support · This conversation is not saved."},royce:{title:"ROYES",emoji:"",intro:"Hi! What would you like to work on today?",note:"Premium personal assistant · Your last 20 messages are saved to your account."}};
 const help={
   signin:"If you already have a DIAMOND ID, open the bottom-left account menu and choose Continue with DIAMOND. Use your full DIAMOND ID and complete verification through DIAMONDCLOUD.",
   verify:"Open DIAMONDCLOUD and check your security messages or Mail. If you no longer have access to your trusted device, use the account recovery options there. Never share your six-digit code in this chat.",
@@ -42,16 +42,16 @@ function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=(
     const turn=epoch;controller=new AbortController();busy=true;syncCall();status.textContent="Loading your private conversation…";
     try{
       const response=await root.fetch("/api/assistant-persona?assistant=royce",{cache:"no-store",signal:controller.signal});
-      const data=await response.json();if(!response.ok)throw Error(data.error||"Royce could not load.");
+      const data=await response.json();if(!response.ok)throw Error(data.error||"ROYES could not load.");
       if(epoch!==turn||active!=="royce"||!eligible())return;
       threads.royce=Array.isArray(data.messages)?data.messages:[];render();status.textContent="";
-    }catch(error){if(epoch===turn){status.textContent=error.message||"Royce could not load. Reopen to retry.";}}
+    }catch(error){if(epoch===turn){status.textContent=error.message||"ROYES could not load. Reopen to retry.";}}
     finally{if(epoch===turn){controller=null;busy=false;syncCall();}}
   }
   async function sendMessage(message,{signal,source="text"}={}){
     if(signal?.aborted||busy||!active)throw Error("The conversation is not ready.");
-    if(active==="royce"&&!eligible()){sync();throw Object.assign(Error("Royce requires verified Premium access."),{status:403})}
-    if(source==="call"&&(active!=="royce"||!voiceCall?.state().active))throw Error("The Royce call ended.");
+    if(active==="royce"&&!eligible()){sync();throw Object.assign(Error("ROYES requires verified Premium access."),{status:403})}
+    if(source==="call"&&(active!=="royce"||!voiceCall?.state().active))throw Error("The ROYES call ended.");
     if(source!=="call"&&voiceCall?.state().active)throw Error("Hang up before typing a message.");
     message=String(message||"").trim();if(!message||message.length>4000)throw Error("Enter a message of up to 4,000 characters.");
     const assistant=active,turn=++epoch,history=threads[assistant],requestController=new AbortController();controller=requestController;busy=true;syncCall();
@@ -80,7 +80,7 @@ function mount({dialog,supportButton,royceButton,isPremium,getMemberKey,onOpen=(
     if(!response.ok){if(response.status===401||response.status===403)return false;throw Error("Account verification unavailable.")}
     const data=await response.json();
     return data?.authenticated===true&&data?.entitlements?.premium===true&&String(data.diamondId||data.email||"")===String(getMemberKey()||"");
-  },sendTurn:(message,{signal})=>sendMessage(message,{signal,source:"call"}),stopOtherVoice:()=>{root.diamondWakeWorkspace?.stop("Wake listening stopped for the Royce call.");root.diamondComposerWorkspace?.reset("Foreground voice stopped for the Royce call.")},onActive:syncControls})||null;
+  },sendTurn:(message,{signal})=>sendMessage(message,{signal,source:"call"}),stopOtherVoice:()=>{root.diamondWakeWorkspace?.stop("Wake listening stopped for the ROYES call.");root.diamondComposerWorkspace?.reset("Foreground voice stopped for the ROYES call.")},onActive:syncControls})||null;
   sync();return Object.freeze({sync,close});
 }
 root.DiamondPersonaPanel=Object.freeze({mount});

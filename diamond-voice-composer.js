@@ -34,8 +34,8 @@ function createController({host=root,doc=host.document,Recognition=host.SpeechRe
  function speakReply(text,token){
   if(token===null||token!==generation||!conversation||doc?.hidden||!speechAvailable||listening||typeof text!=="string"||!text.trim())return false;
   if(utterance){try{synthesis.cancel()}catch{}}
-  try{const u=new Utterance(text.slice(0,4000));utterance=u;u.lang=host.navigator?.language||"en-US";
-   u.onstart=()=>{if(utterance===u){note("Diamond is speaking. Tap Stop voice to stop.");render()}};
+  try{const u=new Utterance(text.slice(0,4000));utterance=u;u.lang=host.navigator?.language||"en-US";const femaleDevice=root.DiamondDeviceVoice?.apply(u,synthesis,u.lang)===true;
+   u.onstart=()=>{if(utterance===u){note((femaleDevice?"Speaking using the temporary female device voice.":"Speaking using the temporary default device voice (female voice unavailable).")+" Tap Stop voice to stop.");render()}};
    u.onend=()=>{if(utterance===u){utterance=null;note("Ready for your next spoken turn.");render()}};
    u.onerror=()=>{if(utterance===u){utterance=null;note("Spoken reply unavailable. The written answer is still visible.");render()}};
    synthesis.speak(u);render();return true;

@@ -38,7 +38,7 @@ try {
    window.fetch=async(path,init={})=>{const result=await invokePersona(path,init.method||'GET',init.body);return Response.json(result.body,{status:result.status})};
    window.panel=DiamondPersonaPanel.mount({dialog:document.getElementById('diamondAssistantDialog'),supportButton:document.getElementById('support'),royceButton:document.getElementById('royce'),isPremium:()=>true,getMemberKey:()=>'fixture'});
  });
- await page.locator('#royce').click();await page.getByRole('button',{name:'Call Royce'}).click();
+ await page.locator('#royce').click();await page.getByRole('button',{name:'Call ROYES'}).click();
  await page.evaluate(()=>recognitions.at(-1).finish('I am building Suncoast.'));
  await page.waitForFunction(()=>utterances.length===1);
  assert.equal(await page.evaluate(()=>recognitions.length),1);assert.equal(await page.evaluate(()=>recognitions[0].aborted),true);
