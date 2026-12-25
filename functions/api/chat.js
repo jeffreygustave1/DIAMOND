@@ -1,3 +1,16 @@
+const memorySchemaReady = new WeakMap();
+function ensureMemorySchema(db){
+  let pending=memorySchemaReady.get(db);
+  if(!pending){
+    pending=(async()=>{
+      await db.prepare("CREATE TABLE IF NOT EXISTS user_memories (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_user_memories_owner_updated ON user_memories(owner_id,updated_at DESC)").run();
+    })().catch(error=>{memorySchemaReady.delete(db);throw error;});
+    memorySchemaReady.set(db,pending);
+  }
+  return pending;
+}
+
 import {getSession,getSessionOwner} from "./_auth.js";
 import {askSharedAssistant} from "../_shared-assistant.js";
 import {ensureGithubTables,githubConfigured} from "./github/_shared.js";
@@ -81,7 +94,7 @@ export async function onRequestPost({request,env,data}) {
 
     if(canPersist){
       try{
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS user_memories (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
+        await ensureMemorySchema(env.DB);
         const rememberMatch=body.regenerateOnly?null:message.match(/^(?:please\s+)?(?:remember|save|keep in mind|don't forget|do not forget)(?:\s+that)?[,: ]+(.{3,1800})$/i);
         const forgetMatch=body.regenerateOnly?null:message.match(/^(?:please\s+)?(?:forget|delete|remove)\s+(?:that\s+)?memory(?:\s+about)?\s+(.{2,300})$/i);
         if(rememberMatch){
