@@ -632,7 +632,8 @@ export default {
           ...history,
           { role: "user", content: message+pageReference }
         ];
-        const expandedCoding=Boolean(coding&&["auto","think","intelligent"].includes(mode));
+        const concreteCoding=Boolean(coding&&(coding.kind==="roblox"||coding.full||/\b(?:python|javascript|typescript|java|rust|golang|c\+\+|html|css|powershell|bash|sql|lua|luau|react|node\.js)\b/i.test(message)||/\x60{3,}/.test(message)));
+        const expandedCoding=Boolean(concreteCoding&&["auto","think","intelligent"].includes(mode));
         const options = { messages, max_tokens: expandedCoding?Math.max(modeSettings[mode].max_tokens,coding.full?2600:1900):modeSettings[mode].max_tokens, temperature: expandedCoding?Math.min(modeSettings[mode].temperature,0.18):modeSettings[mode].temperature };
         const adaptiveSocial=mode==="auto"&&!screenPermission&&!siteAccess?.active&&lightSocialTurn(message);
         const groundedSearch=!screenPermission&&!siteAccess?.active&&isGroundedSiteSearch(body,message,mode);
